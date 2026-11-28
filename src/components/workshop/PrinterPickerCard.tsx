@@ -45,6 +45,16 @@ interface InkjetTestResult {
   message: string;
 }
 
+function formatEtaRemaining(minutes?: number | null): string | null {
+  if (!minutes || minutes <= 0) return null;
+  const hrs = Math.floor(minutes / 60);
+  const mins = Math.round(minutes % 60);
+  if (hrs > 0) {
+    return `~${hrs}h ${mins.toString().padStart(2, '0')}m left`;
+  }
+  return `~${mins}m left`;
+}
+
 export const PrinterPickerCard: React.FC<PrinterPickerCardProps> = ({
   printers,
   selectedPrinterId,
@@ -496,37 +506,51 @@ export const PrinterPickerCard: React.FC<PrinterPickerCardProps> = ({
                   </div>
                 )}
 
-                {isPrinting && live && (
-                  <div className="space-y-1.5 pt-1">
-                    <div
-                      className="h-1.5 w-full overflow-hidden rounded-full"
-                      style={{ backgroundColor: 'var(--bg-canvas)' }}
-                    >
+                {isPrinting && live && (() => {
+                  const etaText = formatEtaRemaining(live.etaMinutes);
+                  return (
+                    <div className="space-y-1.5 pt-1">
                       <div
-                        className="h-full rounded-full transition-all duration-500"
-                        style={{
-                          width: `${live.progressPercent ?? 10}%`,
-                          backgroundColor: 'var(--accent-primary)',
-                        }}
-                      />
+                        className="h-1.5 w-full overflow-hidden rounded-full"
+                        style={{ backgroundColor: 'var(--bg-canvas)' }}
+                      >
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{
+                            width: `${live.progressPercent ?? 10}%`,
+                            backgroundColor: 'var(--accent-primary)',
+                          }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-[10px]">
+                        <span className="truncate" style={{ color: 'var(--ink-secondary)' }}>
+                          {live.statusLabel || `Printing ${live.progressPercent ?? 0}%`}
+                          {live.activePlateTitle ? ` · ${live.activePlateTitle}` : ''}
+                        </span>
+                        <div className="flex shrink-0 items-center gap-2">
+                          {etaText && (
+                            <span
+                              className="font-mono-stamp"
+                              style={{ color: 'var(--ink-secondary)' }}
+                            >
+                              {etaText}
+                            </span>
+                          )}
+                          {!live.telemetryLive && (
+                            <button
+                              type="button"
+                              onClick={() => onFinishNow(cfg.id as BambuPrinterId)}
+                              className="font-semibold underline"
+                              style={{ color: 'var(--accent-primary)' }}
+                            >
+                              Finish Demo
+                            </button>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    <div className="flex items-center justify-between text-[10px]">
-                      <span style={{ color: 'var(--ink-secondary)' }}>
-                        {live.statusLabel || `Printing ${live.progressPercent ?? 0}%`}
-                      </span>
-                      {!live.telemetryLive && (
-                        <button
-                          type="button"
-                          onClick={() => onFinishNow(cfg.id as BambuPrinterId)}
-                          className="font-semibold underline"
-                          style={{ color: 'var(--accent-primary)' }}
-                        >
-                          Finish Demo
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
             );
           })}
