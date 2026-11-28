@@ -17,6 +17,7 @@ RUN apt-get update \
        cups \
        cups-client \
        cups-filters \
+    && cp -a /etc/cups /etc/cups-defaults \
     && rm -rf /var/lib/apt/lists/*
 
 COPY backend/requirements.txt ./backend/requirements.txt
