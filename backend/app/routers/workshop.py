@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, Response, UploadFile
 
 from .. import config
 from ..database import DEFAULT_ADMIN_CONFIG, db_session, reset_library
@@ -193,7 +193,7 @@ def download_arranged_plate_stl(
 
 
 @router.post("/restock")
-def start_restock(payload: RestockRequest):
+def start_restock(payload: RestockRequest, background_tasks: BackgroundTasks):
     with db_session() as conn:
         cfg = _load_admin_config(conn)
     try:
@@ -204,10 +204,13 @@ def start_restock(payload: RestockRequest):
             cfg,
             ams_tray_index=payload.amsTrayIndex,
             uploaded_plate_id=payload.uploadedPlateId,
+            background_tasks=background_tasks,
         )
     except ValueError as exc:
+        print(f"[workshop] Restock blocked: {exc}", flush=True)
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
+        print(f"[workshop] Restock error: {exc}", flush=True)
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 

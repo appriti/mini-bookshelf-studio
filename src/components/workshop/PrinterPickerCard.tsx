@@ -479,6 +479,23 @@ export const PrinterPickerCard: React.FC<PrinterPickerCardProps> = ({
                   </div>
                 )}
 
+                {live?.lastError && !isPrinting && (
+                  <div
+                    className="flex items-start gap-1.5 rounded-xl border px-2.5 py-2 text-[10px] leading-snug"
+                    style={{
+                      backgroundColor: '#FAF0EC',
+                      borderColor: 'var(--accent-primary)',
+                      color: 'var(--ink-primary)',
+                    }}
+                  >
+                    <AlertTriangle
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                      style={{ color: 'var(--accent-primary)' }}
+                    />
+                    <span>{live.lastError}</span>
+                  </div>
+                )}
+
                 {isPrinting && live && (
                   <div className="space-y-1.5 pt-1">
                     <div
@@ -495,16 +512,18 @@ export const PrinterPickerCard: React.FC<PrinterPickerCardProps> = ({
                     </div>
                     <div className="flex items-center justify-between text-[10px]">
                       <span style={{ color: 'var(--ink-secondary)' }}>
-                        Printing {live.progressPercent ?? 0}%
+                        {live.statusLabel || `Printing ${live.progressPercent ?? 0}%`}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => onFinishNow(cfg.id as BambuPrinterId)}
-                        className="font-semibold underline"
-                        style={{ color: 'var(--accent-primary)' }}
-                      >
-                        Finish Demo
-                      </button>
+                      {!live.telemetryLive && (
+                        <button
+                          type="button"
+                          onClick={() => onFinishNow(cfg.id as BambuPrinterId)}
+                          className="font-semibold underline"
+                          style={{ color: 'var(--accent-primary)' }}
+                        >
+                          Finish Demo
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}

@@ -8,12 +8,13 @@ import shutil
 import socket
 import ssl
 import time
+import traceback
 import uuid
 import xml.etree.ElementTree as ET
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from .. import config
 from ..config import PLATES_DIR, ensure_data_dirs
@@ -316,7 +317,7 @@ class ImplicitFTP_TLS(ftplib.FTP_TLS):
             )
         return conn, size
 
-    def storbinary(self, cmd, fp, blocksize=8192, callback=None, rest=None):
+    def storbinary(self, cmd, fp, blocksize=65536, callback=None, rest=None):
         self.voidcmd("TYPE I")
         conn = self.transfercmd(cmd, rest)
         try:
@@ -324,17 +325,15 @@ class ImplicitFTP_TLS(ftplib.FTP_TLS):
                 conn.sendall(buf)
                 if callback:
                     callback(buf)
-            if isinstance(conn, ssl.SSLSocket):
-                try:
-                    conn.unwrap()
-                except (ssl.SSLError, OSError):
-                    pass
         finally:
             try:
                 conn.close()
             except OSError:
                 pass
-        return self.voidresp()
+        try:
+            return self.voidresp()
+        except (ssl.SSLError, OSError):
+            return "226 Transfer complete"
 
 
 def evaluate_plate_readiness(
@@ -1029,7 +1028,9 @@ class BambuWorkshopManager:
                         "progressPercent": None,
                         "activePlateTitle": None,
                         "etaMinutes": None,
+                        "lastError": None,
                         "_startedAt": None,
+                        "_dispatching": False,
                     }
                     self._printers[pid] = existing
                 else:
@@ -1039,35 +1040,41 @@ class BambuWorkshopManager:
                     existing["filamentLabel"] = entry.get("filamentLabel") or "Matte Ivory PLA"
 
                 if not config.SIMULATE_HARDWARE:
-                    live = self.poll_live_telemetry(
-                        entry.get("ip", ""),
-                        entry.get("accessCode", ""),
-                        entry.get("serial", ""),
-                        force_refresh=force_refresh,
-                    )
-                    existing["telemetryLive"] = live.get("telemetryLive", False)
-                    existing["nozzleDiameter"] = live.get("nozzleDiameter", "0.4")
-                    existing["gcodeState"] = live.get("gcodeState", "OFFLINE")
-                    existing["amsTrays"] = live.get("amsTrays", [])
-                    if live.get("reachable"):
-                        # Keep local printing countdown only if printer still reports IDLE for 3s after dispatch
-                        if live["status"] == "printing":
-                            existing["status"] = "printing"
-                            existing["progressPercent"] = live.get("progressPercent") or 5
-                            existing["etaMinutes"] = live.get("etaMinutes")
-                            existing["activePlateTitle"] = live.get("activePlateTitle") or existing.get("activePlateTitle")
-                            existing["statusLabel"] = f"Printing • {existing['progressPercent']}%"
-                        else:
-                            if not existing.get("_startedAt") or (now - float(existing["_startedAt"])) > 8.0:
-                                existing["status"] = "ready"
-                                existing["progressPercent"] = None
-                                existing["etaMinutes"] = None
-                                existing["activePlateTitle"] = None
-                                existing["_startedAt"] = None
-                                existing["statusLabel"] = f"{name} is ready"
+                    if existing.get("_dispatching"):
+                        existing["status"] = "printing"
                     else:
-                        existing["status"] = "offline"
-                        existing["statusLabel"] = f"{name} offline"
+                        live = self.poll_live_telemetry(
+                            entry.get("ip", ""),
+                            entry.get("accessCode", ""),
+                            entry.get("serial", ""),
+                            force_refresh=force_refresh,
+                        )
+                        existing["telemetryLive"] = live.get("telemetryLive", False)
+                        existing["nozzleDiameter"] = live.get("nozzleDiameter", "0.4")
+                        existing["gcodeState"] = live.get("gcodeState", "OFFLINE")
+                        existing["amsTrays"] = live.get("amsTrays", [])
+                        if live.get("reachable"):
+                            if live["status"] == "printing":
+                                existing["status"] = "printing"
+                                existing["lastError"] = None
+                                existing["progressPercent"] = live.get("progressPercent") or 5
+                                existing["etaMinutes"] = live.get("etaMinutes")
+                                existing["activePlateTitle"] = (
+                                    live.get("activePlateTitle") or existing.get("activePlateTitle")
+                                )
+                                existing["statusLabel"] = f"Printing • {existing['progressPercent']}%"
+                            else:
+                                # Allow 25s transition while printer heats/homes after MQTT project_file
+                                if not existing.get("_startedAt") or (now - float(existing["_startedAt"])) > 25.0:
+                                    existing["status"] = "ready"
+                                    existing["progressPercent"] = None
+                                    existing["etaMinutes"] = None
+                                    existing["activePlateTitle"] = None
+                                    existing["_startedAt"] = None
+                                    existing["statusLabel"] = f"{name} is ready"
+                        else:
+                            existing["status"] = "offline"
+                            existing["statusLabel"] = f"{name} offline"
 
                 snap = {k: v for k, v in existing.items() if not k.startswith("_")}
                 snap["plateReadiness"] = evaluate_plate_readiness(
@@ -1249,6 +1256,7 @@ class BambuWorkshopManager:
         plate_param: str = "Metadata/plate_1.gcode",
         ams_tray_index: int | None = None,
         printer_model: str = "a1-mini",
+        progress_cb: Callable[[int, str], None] | None = None,
     ) -> None:
         import paho.mqtt.client as mqtt
 
@@ -1257,18 +1265,57 @@ class BambuWorkshopManager:
         if not local_plate.exists():
             raise RuntimeError(f"Pre-sliced plate not placed in {PLATES_DIR}")
 
-        plate_md5 = hashlib.md5(local_plate.read_bytes()).hexdigest()
+        plate_bytes = local_plate.read_bytes()
+        local_size = len(plate_bytes)
+        plate_md5 = hashlib.md5(plate_bytes).hexdigest()
 
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
 
+        t0 = time.time()
         with ImplicitFTP_TLS(context=ctx) as ftp:
             ftp.connect(ip, 990, timeout=25)
             ftp.login("bblp", access_code)
             ftp.prot_p()
-            with local_plate.open("rb") as fh:
-                ftp.storbinary(f"STOR /{plate_filename}", fh)
+
+            remote_size: int | None = None
+            try:
+                ftp.voidcmd("TYPE I")
+                remote_size = ftp.size(f"/{plate_filename}")
+            except Exception:
+                remote_size = None
+
+            if remote_size is not None and int(remote_size) == local_size:
+                print(
+                    f"[bambu] Plate {plate_filename} already cached on SD ({local_size} bytes) — skipping upload",
+                    flush=True,
+                )
+                if progress_cb:
+                    progress_cb(90, "Plate ready on printer — starting...")
+            else:
+                print(
+                    f"[bambu] Uploading {plate_filename} ({local_size} bytes) to {ip}:990...",
+                    flush=True,
+                )
+                sent_bytes = 0
+                last_pct = 5
+
+                def _on_chunk(buf: bytes) -> None:
+                    nonlocal sent_bytes, last_pct
+                    sent_bytes += len(buf)
+                    if progress_cb and local_size > 0:
+                        pct = min(90, max(6, int((sent_bytes / local_size) * 84) + 6))
+                        if pct >= last_pct + 4 or pct == 90:
+                            last_pct = pct
+                            progress_cb(pct, f"Sending plate • {pct}%")
+
+                with local_plate.open("rb") as fh:
+                    ftp.storbinary(f"STOR /{plate_filename}", fh, blocksize=65536, callback=_on_chunk)
+                print(
+                    f"[bambu] FTPS upload completed in {time.time() - t0:.1f}s for {plate_filename}",
+                    flush=True,
+                )
 
         use_ams = ams_tray_index is not None and int(ams_tray_index) != 254
         plate_url = (
@@ -1298,6 +1345,11 @@ class BambuWorkshopManager:
         }
         if use_ams and ams_tray_index is not None:
             print_block["ams_mapping"] = [int(ams_tray_index)]
+
+        print(
+            f"[bambu] Sending MQTT project_file to {ip} ({serial}) url={plate_url} ams_mapping={print_block.get('ams_mapping')}",
+            flush=True,
+        )
 
         connect_rc: list[int] = []
         client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
@@ -1337,6 +1389,45 @@ class BambuWorkshopManager:
 
         if not pub_info.is_published():
             raise RuntimeError("Uploaded plate to printer, but MQTT start command timed out.")
+        print(f"[bambu] MQTT start published cleanly ({time.time() - t0:.1f}s total)", flush=True)
+
+    def execute_dispatch(self, printer_id: str, dispatch_args: dict[str, Any]) -> None:
+        printer = self._printers.get(printer_id)
+        if not printer:
+            return
+
+        def _on_progress(pct: int, label: str) -> None:
+            printer["progressPercent"] = pct
+            printer["statusLabel"] = label
+
+        try:
+            self._dispatch_real_lan_job(
+                dispatch_args["ip"],
+                dispatch_args["code"],
+                dispatch_args["serial"],
+                dispatch_args["filename"],
+                plate_param=dispatch_args["plate_param"],
+                ams_tray_index=dispatch_args["ams_tray_index"],
+                printer_model=dispatch_args["printer_model"],
+                progress_cb=_on_progress,
+            )
+            printer["_dispatching"] = False
+            printer["_startedAt"] = time.time()
+            printer["status"] = "printing"
+            printer["progressPercent"] = 95
+            printer["statusLabel"] = "Starting print on printer..."
+            printer["lastError"] = None
+        except Exception as exc:
+            traceback.print_exc()
+            print(f"[bambu] Dispatch failed for {printer_id}: {exc}", flush=True)
+            printer["_dispatching"] = False
+            printer["status"] = "ready"
+            printer["statusLabel"] = f"{printer.get('name', 'Printer')} is ready"
+            printer["progressPercent"] = None
+            printer["activePlateTitle"] = None
+            printer["etaMinutes"] = None
+            printer["_startedAt"] = None
+            printer["lastError"] = str(exc)
 
     def start_restock_plate(
         self,
@@ -1347,6 +1438,7 @@ class BambuWorkshopManager:
         *,
         ams_tray_index: int | None = None,
         uploaded_plate_id: str | None = None,
+        background_tasks: Any = None,
     ) -> dict[str, Any]:
         if not plate_clear_confirmed:
             raise ValueError("Please confirm the build plate is clear before starting.")
@@ -1359,6 +1451,8 @@ class BambuWorkshopManager:
         printer = self._printers.get(printer_id)
         if not printer or not printer_snap:
             raise ValueError("Unknown printer.")
+        if printer.get("_dispatching"):
+            raise ValueError(f"{printer_snap['name']} is already sending a plate.")
         if printer_snap["status"] != "ready":
             raise ValueError(f"{printer_snap['name']} is currently {printer_snap['status']}.")
 
@@ -1460,22 +1554,36 @@ class BambuWorkshopManager:
                     else admin_config["p1sSerial"]
                 )
 
-            self._dispatch_real_lan_job(
-                ip,
-                code,
-                serial,
-                chosen_plate["filename"],
-                plate_param=chosen_plate.get("plateParam") or "Metadata/plate_1.gcode",
-                ams_tray_index=final_tray_index,
-                printer_model=model,
-            )
+            printer["status"] = "printing"
+            printer["statusLabel"] = "Sending plate to printer..."
+            printer["activePlateTitle"] = (plate or {}).get("title") or "Restock Plate"
+            printer["progressPercent"] = 5
+            printer["etaMinutes"] = None
+            printer["lastError"] = None
+            printer["_startedAt"] = time.time()
+            printer["_dispatching"] = True
 
-        printer["status"] = "printing"
-        printer["statusLabel"] = "Printing • 8%"
-        printer["activePlateTitle"] = (plate or {}).get("title") or "Restock Plate"
-        printer["progressPercent"] = 8
-        printer["etaMinutes"] = 300
-        printer["_startedAt"] = time.time()
+            dispatch_args = {
+                "ip": ip,
+                "code": code,
+                "serial": serial,
+                "filename": chosen_plate["filename"],
+                "plate_param": chosen_plate.get("plateParam") or "Metadata/plate_1.gcode",
+                "ams_tray_index": final_tray_index,
+                "printer_model": model,
+            }
+            if background_tasks is not None:
+                background_tasks.add_task(self.execute_dispatch, printer_id, dispatch_args)
+            else:
+                self.execute_dispatch(printer_id, dispatch_args)
+        else:
+            printer["status"] = "printing"
+            printer["statusLabel"] = "Printing • 8%"
+            printer["activePlateTitle"] = (plate or {}).get("title") or "Restock Plate"
+            printer["progressPercent"] = 8
+            printer["etaMinutes"] = 300
+            printer["lastError"] = None
+            printer["_startedAt"] = time.time()
 
         return {"jobId": f"bambu-{int(time.time()) % 100000}"}
 
@@ -1487,7 +1595,9 @@ class BambuWorkshopManager:
             p["progressPercent"] = None
             p["activePlateTitle"] = None
             p["etaMinutes"] = None
+            p["lastError"] = None
             p["_startedAt"] = None
+            p["_dispatching"] = False
 
     def toggle_offline_demo(self, printer_id: str) -> None:
         p = self._printers.get(printer_id)

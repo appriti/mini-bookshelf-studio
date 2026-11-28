@@ -7,7 +7,7 @@ interface BuildPlateSafetyModalProps {
   printer?: BambuPrinterState;
   plate: RestockPlate | null;
   onCancel: () => void;
-  onConfirmStart: (amsTrayIndex?: number, uploadedPlateId?: string) => void;
+  onConfirmStart: (amsTrayIndex?: number, uploadedPlateId?: string) => Promise<void> | void;
 }
 
 export const BuildPlateSafetyModal: React.FC<BuildPlateSafetyModalProps> = ({
@@ -21,6 +21,7 @@ export const BuildPlateSafetyModal: React.FC<BuildPlateSafetyModalProps> = ({
   const titleId = useId();
   const [plateClearChecked, setPlateClearChecked] = useState(false);
   const [selectedTrayIndex, setSelectedTrayIndex] = useState<number | undefined>(undefined);
+  const [submitting, setSubmitting] = useState(false);
 
   const readiness = plate && printer ? printer.plateReadiness?.[plate.id] : undefined;
   const compatibleTrays = readiness?.compatibleTrays ?? [];
@@ -36,11 +37,13 @@ export const BuildPlateSafetyModal: React.FC<BuildPlateSafetyModalProps> = ({
 
     if (open && !dialog.open) {
       setPlateClearChecked(false);
+      setSubmitting(false);
       setSelectedTrayIndex(fallbackTray);
       dialog.showModal();
     } else if (open && dialog.open && selectedTrayIndex === undefined && fallbackTray !== undefined) {
       setSelectedTrayIndex(fallbackTray);
     } else if (!open && dialog.open) {
+      setSubmitting(false);
       dialog.close();
     }
   }, [open, readiness?.recommendedTrayIndex, compatibleTrays, selectedTrayIndex]);
@@ -181,18 +184,23 @@ export const BuildPlateSafetyModal: React.FC<BuildPlateSafetyModalProps> = ({
           </button>
           <button
             type="button"
-            disabled={!plateClearChecked}
-            onClick={() => {
+            disabled={!plateClearChecked || submitting}
+            onClick={async () => {
+              setSubmitting(true);
               const effectiveTrayIndex =
                 selectedTrayIndex ??
                 readiness?.recommendedTrayIndex ??
                 compatibleTrays[0]?.trayIndex;
-              onConfirmStart(effectiveTrayIndex, readiness?.matchedPlateId ?? undefined);
+              try {
+                await onConfirmStart(effectiveTrayIndex, readiness?.matchedPlateId ?? undefined);
+              } finally {
+                setSubmitting(false);
+              }
             }}
             className="min-h-[46px] flex-1 rounded-xl text-xs font-semibold text-white transition-opacity disabled:opacity-40"
             style={{ backgroundColor: 'var(--accent-primary)' }}
           >
-            Start Printing
+            {submitting ? 'Starting...' : 'Start Printing'}
           </button>
         </div>
       </div>

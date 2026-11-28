@@ -62,6 +62,7 @@ export interface BambuPrinterState {
   progressPercent?: number;
   activePlateTitle?: string;
   etaMinutes?: number;
+  lastError?: string | null;
 }
 
 export interface RestockPlateCount {

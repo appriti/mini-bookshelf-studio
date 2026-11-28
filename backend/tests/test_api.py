@@ -23,9 +23,13 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     import app.config as config
     import app.database as database
     import app.main as main
+    import app.services.bambu as bambu
 
     importlib.reload(config)
     monkeypatch.setattr(config, "DEFAULT_PLATES_DIR", tmp_path / "default_plates")
+    bambu.bambu_manager._telemetry_cache.clear()
+    for pid in list(bambu.bambu_manager._printers):
+        bambu.bambu_manager.finish_demo(pid)
     importlib.reload(database)
     importlib.reload(main)
 
