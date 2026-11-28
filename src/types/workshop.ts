@@ -1,0 +1,51 @@
+import type { BackCoverStyle } from './book';
+
+export type BambuPrinterId = 'a1-mini' | 'p1s';
+
+export type PrinterStatus = 'ready' | 'printing' | 'offline';
+
+export interface BambuPrinterState {
+  id: BambuPrinterId;
+  name: string;
+  roleLabel: string;
+  bedSizeLabel: string;
+  status: PrinterStatus;
+  statusLabel: string;
+  filamentLabel: string;
+  progressPercent?: number;
+  activePlateTitle?: string;
+  etaMinutes?: number;
+}
+
+export interface RestockPlateCount {
+  total: number;
+  thin: number;
+  standard: number;
+  brick: number;
+  estHours: string;
+}
+
+export interface RestockPlate {
+  id: string;
+  title: string;
+  subtitle: string;
+  countsByPrinter: Record<BambuPrinterId, RestockPlateCount>;
+}
+
+export type BookSizeMode = 'dimensional' | 'standard-only';
+
+export interface AdminConfig {
+  a1MiniIp: string;
+  a1MiniAccessCode: string;
+  a1MiniSerial: string;
+  p1sIp: string;
+  p1sAccessCode: string;
+  p1sSerial: string;
+  cupsPrinterName: string;
+  inkjetIp?: string;
+  nfcPoolTotal: number;
+  nfcPoolPaired: number;
+  bookSizeMode: BookSizeMode;
+  nfcEnabled: boolean;
+  defaultBackCoverStyle: BackCoverStyle;
+}

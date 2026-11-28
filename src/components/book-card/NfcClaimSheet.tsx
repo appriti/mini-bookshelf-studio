@@ -1,0 +1,199 @@
+import React, { useMemo, useState } from 'react';
+import { CheckCircle2, Nfc, Search } from 'lucide-react';
+import { useStudio } from '../../state/StudioContext';
+import type { Book } from '../../types/book';
+import { getEffectiveTier, TIER_DIMENSIONS } from '../../utils/bookGeometry';
+import { BookCoverArt } from '../common/BookCoverArt';
+
+interface NfcClaimSheetProps {
+  tagId: string;
+  onClaimed: (book: Book) => void;
+}
+
+export const NfcClaimSheet: React.FC<NfcClaimSheetProps> = ({ tagId, onClaimed }) => {
+  const { books, claimNfcTag, bookSizeMode } = useStudio();
+  const [search, setSearch] = useState('');
+  const [claimingId, setClaimingId] = useState<string | null>(null);
+
+  const recentPrintedBooks = useMemo(() => {
+    const candidates = [...books].sort((a, b) => {
+      // Prioritize printed/queued books, then newest printedAt
+      const aWaiting = a.status === 'printed' ? 2 : a.status === 'queued' ? 1 : 0;
+      const bWaiting = b.status === 'printed' ? 2 : b.status === 'queued' ? 1 : 0;
+      if (aWaiting !== bWaiting) return bWaiting - aWaiting;
+      return (b.printedAt || b.finishDate).localeCompare(a.printedAt || a.finishDate);
+    });
+    return candidates.slice(0, 4);
+  }, [books]);
+
+  const filteredBooks = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return recentPrintedBooks;
+    return books.filter(
+      (b) => b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q)
+    );
+  }, [books, recentPrintedBooks, search]);
+
+  const handlePick = async (book: Book) => {
+    setClaimingId(book.id);
+    try {
+      await claimNfcTag(tagId, book.id);
+      onClaimed(book);
+    } finally {
+      setClaimingId(null);
+    }
+  };
+
+  return (
+    <div className="px-4 py-5 pb-12 space-y-5">
+      {/* Cozy NFC Hero Banner */}
+      <div
+        className="rounded-3xl border p-5 text-center space-y-2.5"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-hairline)',
+          boxShadow: '0 8px 24px rgba(36, 31, 28, 0.06)',
+        }}
+      >
+        <div
+          className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl"
+          style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-primary)' }}
+        >
+          <Nfc className="h-6 w-6" />
+        </div>
+
+        <span
+          className="font-mono-stamp inline-block rounded-full px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider"
+          style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--ink-secondary)' }}
+        >
+          Mini Book Tag #{tagId}
+        </span>
+
+        <h1
+          className="font-serif-editorial text-[22px] font-semibold leading-snug"
+          style={{ color: 'var(--ink-primary)' }}
+        >
+          New mini book! Which one is this?
+        </h1>
+
+        <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+          Tap the cover you just wrapped. This physical miniature will stay paired to its library
+          card forever.
+        </p>
+      </div>
+
+      {/* Quick Search */}
+      <div className="relative">
+        <Search
+          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2"
+          style={{ color: 'var(--ink-secondary)' }}
+        />
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search all books on your shelf..."
+          className="min-h-[46px] w-full rounded-2xl border pl-10 pr-4 text-sm focus:outline-2"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-hairline)',
+            color: 'var(--ink-primary)',
+          }}
+        />
+      </div>
+
+      {/* 4 Most Recently Printed / Matching Tappable Cards */}
+      <section className="space-y-2.5">
+        <h2
+          className="text-xs font-semibold uppercase tracking-wider px-1"
+          style={{ color: 'var(--ink-secondary)' }}
+        >
+          {search.trim() ? 'Matching Books' : 'Recently Printed Covers'}
+        </h2>
+
+        <div className="space-y-2.5">
+          {filteredBooks.map((book) => {
+            const tier = TIER_DIMENSIONS[getEffectiveTier(book.thicknessTier, bookSizeMode)];
+            const isClaiming = claimingId === book.id;
+            return (
+              <button
+                key={book.id}
+                type="button"
+                disabled={Boolean(claimingId)}
+                onClick={() => handlePick(book)}
+                className="w-full flex items-center gap-3.5 rounded-2xl border p-3 text-left transition-all hover:border-[#B85D3B] active:scale-[0.99]"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-hairline)',
+                  boxShadow: '0 2px 8px rgba(36, 31, 28, 0.04)',
+                }}
+              >
+                {/* Color-matched spine + cover thumbnail */}
+                <div className="flex h-20 shrink-0 overflow-hidden rounded-lg shadow-sm">
+                  <div className="w-2.5 h-full" style={{ backgroundColor: book.spineColor }} />
+                  <div className="w-14 h-full">
+                    <BookCoverArt
+                      title={book.title}
+                      author={book.author}
+                      paletteSwatches={book.paletteSwatches}
+                      coverAccent={book.coverAccent}
+                      coverPattern={book.coverPattern}
+                      coverMode={book.coverMode}
+                      publisherCoverUrl={book.publisherCoverUrl}
+                      customCoverUrl={book.customCoverUrl}
+                      compact
+                      className="h-full w-full"
+                    />
+                  </div>
+                </div>
+
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p
+                    className="font-serif-editorial text-base font-semibold leading-snug line-clamp-2"
+                    style={{ color: 'var(--ink-primary)' }}
+                  >
+                    {book.title}
+                  </p>
+                  <p className="text-xs truncate" style={{ color: 'var(--ink-secondary)' }}>
+                    {book.author}
+                  </p>
+                  <div className="flex items-center gap-2 pt-0.5">
+                    <span
+                      className="font-mono-stamp rounded px-1.5 py-0.5 text-[10px]"
+                      style={{
+                        backgroundColor: 'var(--bg-canvas)',
+                        color: 'var(--ink-secondary)',
+                      }}
+                    >
+                      {tier.label}
+                    </span>
+                    {book.status === 'printed' && (
+                      <span
+                        className="font-mono-stamp text-[10px] font-medium"
+                        style={{ color: 'var(--accent-primary)' }}
+                      >
+                        Just printed
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <span
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                  style={{
+                    backgroundColor: 'var(--accent-soft)',
+                    color: 'var(--accent-primary)',
+                  }}
+                >
+                  <CheckCircle2 className="h-5 w-5" />
+                </span>
+
+                {isClaiming && <span className="sr-only">Pairing...</span>}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    </div>
+  );
+};

@@ -1,0 +1,47 @@
+import type { BookDraft, BookSearchResult } from './book';
+import type { SheetMode } from './print';
+import type { BambuPrinterId, BambuPrinterState } from './workshop';
+
+export interface BookIntakeAdapter {
+  searchBooks(query: string): Promise<BookSearchResult[]>;
+  importGoodreadsCsv(file: File): Promise<{ added: number; updated: number; skipped: number }>;
+  ingestSharedPayload(payload: { title?: string; text?: string; url?: string }): Promise<BookDraft>;
+}
+
+export interface InkjetPrintResult {
+  jobId: string;
+  status: 'sent' | 'manual-required';
+  dispatchMode?: string;
+  needsBrowserPrint?: boolean;
+  pendingCommit?: boolean;
+  usedSlots?: number[];
+  printedBookIds?: string[];
+  pendingBookIds?: string[];
+  message?: string;
+}
+
+export interface StickerPrintAdapter {
+  getLetterUsedSlots(): Promise<number[]>;
+  resetLetterSheet(): Promise<void>;
+  generateWrapPdf(bookIds: string[], mode: SheetMode): Promise<Blob>;
+  sendToInkjet(bookIds: string[], mode: SheetMode): Promise<InkjetPrintResult>;
+  confirmPrintedSheet?: (
+    bookIds: string[],
+    mode: SheetMode,
+    jobId?: string
+  ) => Promise<{ usedSlots: number[]; committedBookIds: string[] }>;
+}
+
+export interface BambuPrinterAdapter {
+  getPrinters(): Promise<BambuPrinterState[]>;
+  startRestockPlate(
+    printerId: BambuPrinterId,
+    plateId: string,
+    plateClearConfirmed: boolean
+  ): Promise<{ jobId: string }>;
+}
+
+export interface NfcTagAdapter {
+  resolveTag(tagId: string): Promise<{ status: 'unclaimed' } | { status: 'claimed'; bookId: string }>;
+  claimTag(tagId: string, bookId: string): Promise<void>;
+}

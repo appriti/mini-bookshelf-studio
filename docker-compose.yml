@@ -1,0 +1,18 @@
+services:
+  mini-bookshelf-studio:
+    image: ghcr.io/appriti/mini-bookshelf-studio:latest
+    build: .
+    container_name: mini-bookshelf-studio
+    restart: unless-stopped
+    ports:
+      - "8000:8000" # Web App (PWA)
+      - "631:631"   # Built-in CUPS Web Admin (http://<unraid-ip>:631)
+    environment:
+      - STUDIO_DATA_DIR=/app/data
+      - SIMULATE_HARDWARE=false
+      - SEED_DEMO_BOOKS=false
+      - CUPS_PRINTER_NAME=EPSON_ET_3600
+      # - INKJET_IPP_URI=ipp://192.168.1.50:631/ipp/print
+    volumes:
+      - ./data:/app/data
+      - ./cups-config:/etc/cups

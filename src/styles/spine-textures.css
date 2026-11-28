@@ -1,0 +1,129 @@
+/* Warm paper grain canvas overlay */
+.paper-grain {
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(255, 253, 249, 0.72), transparent 55%),
+    radial-gradient(circle at 85% 88%, rgba(229, 220, 203, 0.35), transparent 50%),
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 140 140' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
+}
+
+/* Tactile convex cylindrical lighting for shelved physical miniature spines */
+.book-spine-convex {
+  position: relative;
+  border-radius: 3px 3px 2px 2px;
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.08) 14%,
+    rgba(255, 255, 255, 0.16) 28%,
+    rgba(0, 0, 0, 0) 56%,
+    rgba(0, 0, 0, 0.14) 86%,
+    rgba(0, 0, 0, 0.26) 100%
+  );
+  box-shadow:
+    inset 0 2px 2px rgba(255, 255, 255, 0.18),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.2),
+    1px 3px 6px rgba(36, 31, 28, 0.22);
+}
+
+.book-spine-convex::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.03) 0px,
+    rgba(255, 255, 255, 0.03) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  pointer-events: none;
+}
+
+/* Ghost book waiting to be printed/paired */
+.book-spine-ghost {
+  position: relative;
+  border-radius: 3px 3px 2px 2px;
+  border: 1.5px dashed rgba(107, 98, 89, 0.55);
+  background-image:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 253, 249, 0.38) 0px,
+      rgba(255, 253, 249, 0.38) 4px,
+      rgba(229, 220, 203, 0.25) 4px,
+      rgba(229, 220, 203, 0.25) 8px
+    );
+  box-shadow: 0 2px 4px rgba(36, 31, 28, 0.07);
+}
+
+/* Warm oak & linen horizontal shelf ledge */
+.shelf-ledge {
+  position: relative;
+  height: 15px;
+  border-radius: 3px;
+  background: linear-gradient(
+    180deg,
+    #EFE6D6 0%,
+    #DFD2BC 34%,
+    #CEBE9F 82%,
+    #BBA887 100%
+  );
+  border-top: 1px solid rgba(255, 253, 249, 0.8);
+  box-shadow:
+    0 6px 12px -2px rgba(36, 31, 28, 0.16),
+    0 2px 3px rgba(36, 31, 28, 0.12);
+}
+
+.shelf-ledge::after {
+  content: "";
+  position: absolute;
+  inset: 3px 8px auto 8px;
+  height: 1px;
+  background: rgba(107, 98, 89, 0.18);
+}
+
+/* 3D-tilted miniature book hero for Vintage Library Card */
+.book-3d-stage {
+  perspective: 900px;
+}
+
+.book-3d-object {
+  position: relative;
+  display: inline-flex;
+  transform-style: preserve-3d;
+  transform: rotateY(-18deg) rotateX(4deg);
+  transition: transform 0.35s ease;
+  filter: drop-shadow(0 16px 20px rgba(36, 31, 28, 0.22));
+}
+
+.book-3d-object:hover {
+  transform: rotateY(-10deg) rotateX(2deg);
+}
+
+.book-3d-spine {
+  transform-origin: right center;
+  transform: rotateY(-62deg);
+  margin-right: -1px;
+}
+
+.book-3d-pages {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  right: -7px;
+  width: 8px;
+  background: repeating-linear-gradient(
+    90deg,
+    #F8F2E6 0px,
+    #F8F2E6 1.5px,
+    #E2D7C5 1.5px,
+    #E2D7C5 3px
+  );
+  border-top: 1px solid #D5C8B3;
+  border-bottom: 1px solid #D5C8B3;
+  border-right: 1px solid #C6B79F;
+  border-radius: 0 2px 2px 0;
+  transform: rotateY(40deg);
+  transform-origin: left center;
+}

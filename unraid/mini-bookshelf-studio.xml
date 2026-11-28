@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>mini-bookshelf-studio</Name>
+  <Repository>ghcr.io/appriti/mini-bookshelf-studio:latest</Repository>
+  <Registry>https://ghcr.io/appriti/mini-bookshelf-studio</Registry>
+  <Project>https://github.com/appriti/mini-bookshelf-studio</Project>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Overview>Ex Libris — Mini Bookshelf Studio PWA with SQLite persistence, 300 DPI sticker wrap PDF engine, built-in CUPS inkjet bridge, and Bambu Lab LAN restock support.</Overview>
+  <Category>Productivity: HomeAutomation:</Category>
+  <WebUI>http://[IP]:[PORT:8000]</WebUI>
+  <Icon>https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/book-open.svg</Icon>
+  <Config Name="Web App Port" Target="8000" Default="8000" Mode="tcp" Description="Ex Libris PWA &amp; API Port" Type="Port" Display="always" Required="true" Mask="false">8000</Config>
+  <Config Name="CUPS Admin Port" Target="631" Default="631" Mode="tcp" Description="Built-in CUPS Printer Admin UI (http://unraid-ip:631)" Type="Port" Display="always" Required="true" Mask="false">631</Config>
+  <Config Name="App Data" Target="/app/data" Default="/mnt/user/appdata/mini-bookshelf-studio/data" Mode="rw" Description="SQLite database, cached covers, and pre-sliced .gcode.3mf plates" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/mini-bookshelf-studio/data</Config>
+  <Config Name="CUPS Config" Target="/etc/cups" Default="/mnt/user/appdata/mini-bookshelf-studio/cups" Mode="rw" Description="Persistent CUPS printer queues" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/mini-bookshelf-studio/cups</Config>
+  <Config Name="Inkjet Queue Name" Target="CUPS_PRINTER_NAME" Default="EPSON_ET_3600" Mode="" Description="CUPS queue name automatically relayed into Workshop settings" Type="Variable" Display="always" Required="false" Mask="false">EPSON_ET_3600</Config>
+  <Config Name="Inkjet IPP URI (Optional)" Target="INKJET_IPP_URI" Default="" Mode="" Description="Optional IPP URL (e.g. ipp://192.168.1.50:631/ipp/print) to auto-create the driverless CUPS printer on boot" Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="Seed Demo Books" Target="SEED_DEMO_BOOKS" Default="false" Mode="" Description="Keep false for a clean empty library on first boot" Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
+  <Config Name="Simulate Hardware" Target="SIMULATE_HARDWARE" Default="false" Mode="" Description="Set false for live Bambu A1 Mini / P1S LAN printing" Type="Variable" Display="advanced" Required="true" Mask="false">false</Config>
+</Container>
