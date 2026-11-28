@@ -4,14 +4,59 @@ export type BambuPrinterId = 'a1-mini' | 'p1s';
 
 export type PrinterStatus = 'ready' | 'printing' | 'offline';
 
+export interface AmsTrayInfo {
+  trayIndex: number;
+  amsId: number;
+  slotId: number;
+  label: string;
+  material: string;
+  subBrand: string;
+  colorHex: string;
+  remainPercent: number;
+  isExternal?: boolean;
+}
+
+export interface UploadedPlate {
+  id: string;
+  plateCategory: 'mixed-jar' | 'standard-only' | 'brick-only' | 'custom';
+  title: string;
+  filename: string;
+  plateParam: string;
+  printerModel: BambuPrinterId;
+  nozzleDiameter: string;
+  filamentType: string;
+  predictionSeconds: number;
+  estHours: string;
+  weightGrams: number;
+  uploadedAt: string;
+}
+
+export interface PlateReadiness {
+  compatible: boolean;
+  blockReason: string | null;
+  matchedPlateId: string | null;
+  matchedPlateFilename: string | null;
+  matchedMaterial: string | null;
+  matchedNozzle: string | null;
+  matchedEstHours: string | null;
+  recommendedTrayIndex: number | null;
+  compatibleTrays: AmsTrayInfo[];
+}
+
 export interface BambuPrinterState {
   id: BambuPrinterId;
+  model?: BambuPrinterId;
   name: string;
   roleLabel: string;
   bedSizeLabel: string;
   status: PrinterStatus;
   statusLabel: string;
   filamentLabel: string;
+  nozzleDiameter?: string;
+  gcodeState?: string;
+  amsTrays?: AmsTrayInfo[];
+  telemetryLive?: boolean;
+  plateReadiness?: Record<string, PlateReadiness>;
   progressPercent?: number;
   activePlateTitle?: string;
   etaMinutes?: number;

@@ -59,8 +59,10 @@ export const PrinterPickerCard: React.FC<PrinterPickerCardProps> = ({
     remove3dPrinter,
     updateAdminConfig,
     removeInkjetPrinter,
+    refreshPrinters,
     pushToast,
   } = useStudio();
+  const [refreshingTelemetry, setRefreshingTelemetry] = useState(false);
 
   // 3D Printer Add/Edit modal state
   const [bambuModalOpen, setBambuModalOpen] = useState(false);
@@ -290,8 +292,10 @@ export const PrinterPickerCard: React.FC<PrinterPickerCardProps> = ({
             const selected = selectedPrinterId === cfg.id;
             const status = live?.status ?? 'ready';
             const isPrinting = status === 'printing';
+            const isOffline = status === 'offline';
             const testState = status3dById[cfg.id];
             const isTesting = testing3dId === cfg.id;
+            const amsTrays = live?.amsTrays ?? [];
 
             return (
               <div
@@ -322,13 +326,67 @@ export const PrinterPickerCard: React.FC<PrinterPickerCardProps> = ({
                       >
                         {cfg.model === 'p1s' ? 'P1S • 256mm' : 'A1 Mini • 180mm'}
                       </span>
+                      {live?.nozzleDiameter && (
+                        <span
+                          className="font-mono-stamp rounded-full px-2 py-0.5 text-[9px] font-medium"
+                          style={{
+                            backgroundColor: 'rgba(94, 114, 97, 0.12)',
+                            color: 'var(--accent-sage)',
+                          }}
+                        >
+                          {live.nozzleDiameter} mm
+                        </span>
+                      )}
+                      {live && (
+                        <span
+                          className="font-mono-stamp rounded-full px-2 py-0.5 text-[9px] font-semibold"
+                          style={{
+                            backgroundColor: isOffline
+                              ? '#FAF0EC'
+                              : isPrinting
+                                ? 'var(--accent-soft)'
+                                : '#EDF3EE',
+                            color: isOffline || isPrinting
+                              ? 'var(--accent-primary)'
+                              : 'var(--accent-sage)',
+                          }}
+                        >
+                          {isOffline
+                            ? 'Offline'
+                            : isPrinting
+                              ? `Printing ${live.progressPercent ?? 0}%`
+                              : 'Ready'}
+                        </span>
+                      )}
                     </div>
                     <p className="font-mono-stamp text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
-                      {cfg.ip} • {cfg.filamentLabel || 'Matte Ivory PLA'}
+                      {cfg.ip}
+                      {amsTrays.length === 0 ? ` • ${cfg.filamentLabel || 'Matte Ivory PLA'}` : ''}
                     </p>
                   </button>
 
                   <div className="flex items-center gap-1 shrink-0">
+                    {backendConnected && (
+                      <button
+                        type="button"
+                        disabled={refreshingTelemetry}
+                        aria-label={`Refresh live telemetry for ${cfg.name}`}
+                        title="Refresh live nozzle & AMS"
+                        onClick={async () => {
+                          setRefreshingTelemetry(true);
+                          await refreshPrinters(true);
+                          setRefreshingTelemetry(false);
+                        }}
+                        className="flex h-[30px] w-[30px] items-center justify-center rounded-lg border"
+                        style={{
+                          backgroundColor: 'var(--bg-canvas)',
+                          borderColor: 'var(--border-hairline)',
+                          color: 'var(--ink-secondary)',
+                        }}
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${refreshingTelemetry ? 'animate-spin' : ''}`} />
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={isTesting}
@@ -373,6 +431,33 @@ export const PrinterPickerCard: React.FC<PrinterPickerCardProps> = ({
                     </button>
                   </div>
                 </div>
+
+                {amsTrays.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    {amsTrays.map((tray) => (
+                      <span
+                        key={tray.trayIndex}
+                        className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px]"
+                        style={{
+                          backgroundColor: 'var(--bg-canvas)',
+                          borderColor: 'var(--border-hairline)',
+                          color: 'var(--ink-primary)',
+                        }}
+                        title={`${tray.label}: ${tray.subBrand || tray.material}${
+                          tray.remainPercent >= 0 ? ` (${tray.remainPercent}%)` : ''
+                        }`}
+                      >
+                        <span
+                          className="h-2.5 w-2.5 rounded-full border border-black/15 shrink-0"
+                          style={{ backgroundColor: tray.colorHex }}
+                          aria-hidden="true"
+                        />
+                        <span className="font-mono-stamp font-semibold">{tray.label}</span>
+                        <span style={{ color: 'var(--ink-secondary)' }}>{tray.material}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
 
                 {testState && (
                   <div

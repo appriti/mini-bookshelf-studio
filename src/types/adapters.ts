@@ -33,11 +33,15 @@ export interface StickerPrintAdapter {
 }
 
 export interface BambuPrinterAdapter {
-  getPrinters(): Promise<BambuPrinterState[]>;
+  getPrinters(refresh?: boolean): Promise<BambuPrinterState[]>;
   startRestockPlate(
     printerId: BambuPrinterId,
     plateId: string,
-    plateClearConfirmed: boolean
+    plateClearConfirmed: boolean,
+    options?: {
+      amsTrayIndex?: number;
+      uploadedPlateId?: string;
+    }
   ): Promise<{ jobId: string }>;
 }
 

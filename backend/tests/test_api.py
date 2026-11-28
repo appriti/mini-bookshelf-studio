@@ -514,3 +514,217 @@ def test_clean_search_ipp_426_fallback_cover_heal_and_bambu_test(
     assert cal.content.startswith(b"%PDF-")
 
     assert config.SIMULATE_HARDWARE is True
+
+
+def test_stl_generator_manifold_and_endpoints(client: TestClient):
+    import collections
+    import struct
+    import zipfile
+    from app.services.stl_generator import BOOK_TIER_SPECS
+
+    def assert_valid_2_manifold_stl(data: bytes, expected_bounds: tuple[tuple[float, float], ...]):
+        count = struct.unpack("<I", data[80:84])[0]
+        assert count > 20
+        assert len(data) == 84 + count * 50
+        edges: collections.Counter = collections.Counter()
+        xs, ys, zs = [], [], []
+        for idx in range(count):
+            off = 84 + idx * 50
+            vals = struct.unpack("<12fH", data[off : off + 50])
+            v0 = tuple(round(x, 4) for x in vals[3:6])
+            v1 = tuple(round(x, 4) for x in vals[6:9])
+            v2 = tuple(round(x, 4) for x in vals[9:12])
+            for v in (v0, v1, v2):
+                xs.append(v[0])
+                ys.append(v[1])
+                zs.append(v[2])
+            for a, b in ((v0, v1), (v1, v2), (v2, v0)):
+                assert a != b
+                edges[(a, b)] += 1
+        bad = [e for e, c in edges.items() if c != 1 or edges[(e[1], e[0])] != 1]
+        assert not bad
+        actual_bounds = (
+            (round(min(xs), 2), round(max(xs), 2)),
+            (round(min(ys), 2), round(max(ys), 2)),
+            (round(min(zs), 2), round(max(zs), 2)),
+        )
+        assert actual_bounds == expected_bounds
+
+    for tier, spec in BOOK_TIER_SPECS.items():
+        for orientation in ("spine-down", "flat"):
+            expected = (
+                ((0.0, spec["height_mm"]), (0.0, spec["spine_mm"]), (0.0, spec["cover_mm"]))
+                if orientation == "spine-down"
+                else ((0.0, spec["cover_mm"]), (0.0, spec["height_mm"]), (0.0, spec["spine_mm"]))
+            )
+            for nfc_recess in (False, True):
+                resp = client.get(
+                    f"/api/workshop/stl?tier={tier}&orientation={orientation}&nfcRecess={'true' if nfc_recess else 'false'}"
+                )
+                assert resp.status_code == 200
+                assert_valid_2_manifold_stl(resp.content, expected)
+
+    zresp = client.get("/api/workshop/stl?tier=all&orientation=flat&nfcRecess=true")
+    assert zresp.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(zresp.content), "r") as zf:
+        names = zf.namelist()
+        assert len(names) == 3
+        assert any("thin" in n for n in names)
+        assert any("standard" in n for n in names)
+        assert any("brick" in n for n in names)
+
+
+def test_3mf_plate_upload_parsing_and_ams_safety_interlocks(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    import zipfile
+    import app.config as config
+    from app.services.bambu import bambu_manager
+
+    def make_sliced_3mf(
+        printer_model_id: str,
+        nozzle: str,
+        filament_type: str,
+        prediction_sec: int,
+        weight_g: float,
+    ) -> bytes:
+        slice_info = f'''<?xml version="1.0" encoding="UTF-8"?>
+<config>
+  <plate>
+    <metadata key="printer_model_id" value="{printer_model_id}"/>
+    <metadata key="nozzle_diameters" value="{nozzle}"/>
+    <metadata key="prediction" value="{prediction_sec}"/>
+    <metadata key="weight" value="{weight_g}"/>
+    <filament id="1" type="{filament_type}" color="#F4EFE6"/>
+  </plate>
+</config>'''
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("Metadata/slice_info.config", slice_info)
+            zf.writestr("Metadata/plate_1.gcode", "; Bambu Studio sliced gcode\nG28\n")
+        return buf.getvalue()
+
+    # Reject unsliced .3mf without Metadata/plate_*.gcode
+    unsliced_buf = io.BytesIO()
+    with zipfile.ZipFile(unsliced_buf, "w") as zf:
+        zf.writestr("3D/3dmodel.model", "<model/>")
+    bad_upload = client.post(
+        "/api/workshop/plates/upload",
+        data={"plateCategory": "mixed-jar"},
+        files={"file": ("raw_model.3mf", unsliced_buf.getvalue(), "application/octet-stream")},
+    )
+    assert bad_upload.status_code == 400
+    assert "not pre-sliced" in bad_upload.json()["detail"]
+
+    # Upload valid A1 Mini 0.4mm PLA plate
+    pla_bytes = make_sliced_3mf("N1", "0.4", "PLA", 13200, 98.0)
+    up_pla = client.post(
+        "/api/workshop/plates/upload",
+        data={"plateCategory": "mixed-jar", "title": "Mixed Jar PLA"},
+        files={"file": ("mixed_pla_a1mini.gcode.3mf", pla_bytes, "application/octet-stream")},
+    )
+    assert up_pla.status_code == 200
+    pla_plate = up_pla.json()
+    assert pla_plate["printerModel"] == "a1-mini"
+    assert pla_plate["nozzleDiameter"] == "0.4"
+    assert pla_plate["filamentType"] == "PLA"
+    assert pla_plate["estHours"] == "~3h 40m"
+    assert pla_plate["weightGrams"] == 98.0
+
+    # Configure a real A1 Mini entry in Workshop config
+    cfg = client.get("/api/workshop/config").json()
+    cfg["configured3dPrinters"] = [
+        {
+            "id": "a1-mini",
+            "model": "a1-mini",
+            "name": "Bambu A1 Mini",
+            "ip": "192.168.2.12",
+            "accessCode": "759ac8b0",
+            "serial": "0309CA3A1900698",
+            "filamentLabel": "Matte Ivory PLA",
+        }
+    ]
+    client.put("/api/workshop/config", json=cfg)
+
+    # Switch to real hardware checks with mocked telemetry and mocked FTPS/MQTT dispatch
+    monkeypatch.setattr(config, "SIMULATE_HARDWARE", False)
+
+    fake_telemetry = {
+        "reachable": True,
+        "telemetryLive": True,
+        "gcodeState": "IDLE",
+        "status": "ready",
+        "nozzleDiameter": "0.4",
+        "amsTrays": [
+            {"trayIndex": 3, "amsId": 0, "slotId": 3, "label": "A4", "material": "PLA", "subBrand": "Charcoal PLA", "colorHex": "#202020", "remainPercent": 80, "isExternal": False},
+            {"trayIndex": 2, "amsId": 0, "slotId": 2, "material": "PETG", "subBrand": "Clear PETG", "colorHex": "#DCE8F0", "remainPercent": 90, "isExternal": False},
+            {"trayIndex": 0, "amsId": 0, "slotId": 0, "material": "PLA", "subBrand": "Ivory PLA", "colorHex": "#F5EFE6", "remainPercent": 85, "isExternal": False},
+        ],
+    }
+    monkeypatch.setattr(bambu_manager, "poll_live_telemetry", lambda *args, **kwargs: dict(fake_telemetry))
+
+    dispatched: list[dict] = []
+    monkeypatch.setattr(
+        bambu_manager,
+        "_dispatch_real_lan_job",
+        lambda ip, code, serial, filename, plate_param="Metadata/plate_1.gcode", ams_tray_index=None: dispatched.append(
+            {"filename": filename, "plate_param": plate_param, "ams_tray_index": ams_tray_index}
+        ),
+    )
+
+    # 1) Smart auto-pick chooses Ivory PLA (tray 0) over Charcoal PLA (tray 3) and skips PETG (tray 2)
+    printers = client.get("/api/workshop/printers").json()
+    mixed_ready = printers[0]["plateReadiness"]["mixed-jar"]
+    assert mixed_ready["compatible"] is True
+    assert mixed_ready["recommendedTrayIndex"] == 0
+    assert [t["trayIndex"] for t in mixed_ready["compatibleTrays"]] == [0, 3]
+
+    # 2) Wrong nozzle (0.2 mm installed) blocks start with HTTP 400
+    fake_telemetry["nozzleDiameter"] = "0.2"
+    blocked_nozzle = client.post(
+        "/api/workshop/restock",
+        json={"printerId": "a1-mini", "plateId": "mixed-jar", "plateClearConfirmed": True},
+    )
+    assert blocked_nozzle.status_code == 400
+    assert "0.2 mm nozzle installed" in blocked_nozzle.json()["detail"]
+
+    # 3) Mismatched plastic (only ABS in AMS) blocks start with HTTP 400
+    fake_telemetry["nozzleDiameter"] = "0.4"
+    fake_telemetry["amsTrays"] = [
+        {"trayIndex": 1, "amsId": 0, "slotId": 1, "label": "A2", "material": "ABS", "subBrand": "Black ABS", "colorHex": "#1A1A1A", "remainPercent": 70, "isExternal": False},
+    ]
+    blocked_mat = client.post(
+        "/api/workshop/restock",
+        json={"printerId": "a1-mini", "plateId": "mixed-jar", "plateClearConfirmed": True},
+    )
+    assert blocked_mat.status_code == 400
+    assert "ABS" in blocked_mat.json()["detail"]
+
+    # 4) Upload PETG plate + load PETG in AMS slot A3 -> automatically switches to PETG plate and dispatches ams_tray_index=2
+    petg_bytes = make_sliced_3mf("N1", "0.4", "PETG", 14400, 102.0)
+    up_petg = client.post(
+        "/api/workshop/plates/upload",
+        data={"plateCategory": "mixed-jar", "title": "Mixed Jar PETG"},
+        files={"file": ("mixed_petg_a1mini.gcode.3mf", petg_bytes, "application/octet-stream")},
+    )
+    assert up_petg.status_code == 200
+    petg_plate = up_petg.json()
+
+    fake_telemetry["amsTrays"] = [
+        {"trayIndex": 2, "amsId": 0, "slotId": 2, "label": "A3", "material": "PETG", "subBrand": "Clear PETG", "colorHex": "#DCE8F0", "remainPercent": 90, "isExternal": False},
+    ]
+    ok_petg = client.post(
+        "/api/workshop/restock",
+        json={"printerId": "a1-mini", "plateId": "mixed-jar", "plateClearConfirmed": True},
+    )
+    assert ok_petg.status_code == 200
+    assert len(dispatched) == 1
+    assert dispatched[0]["filename"] == petg_plate["filename"]
+    assert dispatched[0]["ams_tray_index"] == 2
+
+    # Clean up uploaded test plates
+    assert client.delete(f"/api/workshop/plates/{pla_plate['id']}").status_code == 200
+    assert client.delete(f"/api/workshop/plates/{petg_plate['id']}").status_code == 200
+    assert client.get("/api/workshop/plates").json() == []
+    bambu_manager.finish_demo("a1-mini")
+

@@ -34,21 +34,27 @@ export const RESTOCK_PLATES: RestockPlate[] = [
 let mockPrinters: BambuPrinterState[] = [
   {
     id: 'a1-mini',
+    model: 'a1-mini',
     name: 'Bambu A1 Mini',
     roleLabel: 'Primary Desk Printer',
     bedSizeLabel: '180 × 180 mm',
     status: 'ready',
     statusLabel: 'A1 Mini is ready',
     filamentLabel: 'Matte Ivory PLA',
+    nozzleDiameter: '0.4',
+    telemetryLive: false,
   },
   {
     id: 'p1s',
+    model: 'p1s',
     name: 'Bambu P1S',
     roleLabel: 'Secondary High-Capacity',
     bedSizeLabel: '256 × 256 mm',
     status: 'ready',
     statusLabel: 'P1S is ready',
     filamentLabel: 'Warm Bone PLA',
+    nozzleDiameter: '0.4',
+    telemetryLive: false,
   },
 ];
 
@@ -60,7 +66,8 @@ export const mockBambuAdapter: BambuPrinterAdapter = {
   async startRestockPlate(
     printerId: BambuPrinterId,
     plateId: string,
-    plateClearConfirmed: boolean
+    plateClearConfirmed: boolean,
+    _options?: { amsTrayIndex?: number; uploadedPlateId?: string }
   ) {
     if (!plateClearConfirmed) {
       throw new Error('Build plate safety check is required before starting.');

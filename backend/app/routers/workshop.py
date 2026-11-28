@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
 
 from .. import config
 from ..database import DEFAULT_ADMIN_CONFIG, db_session, reset_library
@@ -18,6 +18,12 @@ from ..services.inkjet import (
     discover_available_printers,
     sync_cups_queue_uri,
     test_inkjet_connection,
+)
+from ..services.stl_generator import (
+    OrientationType,
+    TierType,
+    generate_all_tiers_zip,
+    generate_book_blank_stl,
 )
 
 router = APIRouter(prefix="/api/workshop", tags=["workshop"])
@@ -76,10 +82,80 @@ def test_bambu_printer(payload: BambuTestRequest):
 
 
 @router.get("/printers")
-def get_printers():
+def get_printers(refresh: bool = False):
     with db_session() as conn:
         cfg = _load_admin_config(conn)
-    return bambu_manager.get_printers(cfg)
+    return bambu_manager.get_printers(cfg, force_refresh=refresh)
+
+
+@router.get("/plates")
+def list_uploaded_plates():
+    return bambu_manager.list_plates()
+
+
+@router.post("/plates/upload")
+async def upload_restock_plate(
+    file: UploadFile = File(...),
+    plateCategory: str = Form("mixed-jar"),
+    title: str = Form(""),
+    printerModel: str = Form(""),
+    nozzleDiameter: str = Form(""),
+    filamentType: str = Form(""),
+):
+    content = await file.read()
+    try:
+        return bambu_manager.save_uploaded_plate(
+            file.filename or "plate.gcode.3mf",
+            content,
+            plate_category=plateCategory,
+            title=title,
+            printer_model_override=printerModel,
+            nozzle_override=nozzleDiameter,
+            material_override=filamentType,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/plates/{plate_id}")
+def delete_uploaded_plate(plate_id: str):
+    if not bambu_manager.delete_plate(plate_id):
+        raise HTTPException(status_code=404, detail="Uploaded plate not found.")
+    return {"ok": True, "id": plate_id}
+
+
+@router.get("/stl")
+def download_book_blank_stl(
+    tier: str = "standard",
+    orientation: str = "spine-down",
+    nfcRecess: bool = False,
+):
+    if orientation not in ("spine-down", "flat"):
+        raise HTTPException(status_code=400, detail="Invalid orientation (use spine-down or flat).")
+    ori_val: OrientationType = orientation  # type: ignore[assignment]
+    suffix = "nfc25" if nfcRecess else "solid"
+
+    if tier == "all":
+        zip_bytes = generate_all_tiers_zip(orientation=ori_val, nfc_recess=nfcRecess)
+        return Response(
+            content=zip_bytes,
+            media_type="application/zip",
+            headers={
+                "Content-Disposition": f'attachment; filename="mini_book_blanks_{ori_val}_{suffix}.zip"'
+            },
+        )
+
+    if tier not in ("thin", "standard", "brick"):
+        raise HTTPException(status_code=400, detail="Invalid tier (use thin, standard, brick, or all).")
+    tier_val: TierType = tier  # type: ignore[assignment]
+    stl_bytes = generate_book_blank_stl(tier=tier_val, orientation=ori_val, nfc_recess=nfcRecess)
+    return Response(
+        content=stl_bytes,
+        media_type="application/octet-stream",
+        headers={
+            "Content-Disposition": f'attachment; filename="book_blank_{tier_val}_{ori_val}_{suffix}.stl"'
+        },
+    )
 
 
 @router.post("/restock")
@@ -92,6 +168,8 @@ def start_restock(payload: RestockRequest):
             payload.plateId,
             payload.plateClearConfirmed,
             cfg,
+            ams_tray_index=payload.amsTrayIndex,
+            uploaded_plate_id=payload.uploadedPlateId,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

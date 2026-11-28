@@ -12,11 +12,15 @@ import { StudioPreferencesCard } from './StudioPreferencesCard';
 
 export const WorkshopScreen: React.FC = () => {
   const {
+    backendConnected,
     printers,
+    uploadedPlates,
     configured3dPrinters,
     selectedPrinterId,
     setSelectedPrinterId,
     startRestock,
+    uploadRestockPlate,
+    deleteRestockPlate,
     finishActivePrintNow,
     bookSizeMode,
   } = useStudio();
@@ -28,10 +32,18 @@ export const WorkshopScreen: React.FC = () => {
     [printers, selectedPrinterId]
   );
 
-  const handleConfirmRestock = async () => {
+  const handleConfirmRestock = async (amsTrayIndex?: number, uploadedPlateId?: string) => {
     if (!pendingPlate) return;
-    await startRestock(selectedPrinter?.id ?? selectedPrinterId, pendingPlate.id);
-    setPendingPlate(null);
+    try {
+      await startRestock(selectedPrinter?.id ?? selectedPrinterId, pendingPlate.id, {
+        amsTrayIndex,
+        uploadedPlateId,
+      });
+    } catch {
+      // toast already shown by StudioContext
+    } finally {
+      setPendingPlate(null);
+    }
   };
 
   return (
@@ -66,6 +78,10 @@ export const WorkshopScreen: React.FC = () => {
             selectedPrinter={selectedPrinter}
             printerId={(selectedPrinter?.id ?? selectedPrinterId) as 'a1-mini' | 'p1s'}
             bookSizeMode={bookSizeMode}
+            uploadedPlates={uploadedPlates}
+            backendConnected={backendConnected}
+            onUploadPlate={uploadRestockPlate}
+            onDeletePlate={deleteRestockPlate}
             onRequestStartPlate={setPendingPlate}
           />
         )}

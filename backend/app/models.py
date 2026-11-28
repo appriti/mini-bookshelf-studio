@@ -146,6 +146,8 @@ class RestockRequest(BaseModel):
     printerId: str
     plateId: str
     plateClearConfirmed: bool = False
+    amsTrayIndex: Optional[int] = None
+    uploadedPlateId: Optional[str] = None
 
 
 class Configured3dPrinter(BaseModel):

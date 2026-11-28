@@ -24,6 +24,7 @@ import type {
   BambuPrinterState,
   BookSizeMode,
   Configured3dPrinter,
+  UploadedPlate,
 } from '../types/workshop';
 import { inferThicknessTier } from '../utils/bookGeometry';
 
@@ -116,9 +117,17 @@ interface StudioContextValue {
   nfcBindings: Record<string, string>;
   claimNfcTag: (tagId: string, bookId: string) => Promise<void>;
   printers: BambuPrinterState[];
+  uploadedPlates: UploadedPlate[];
   selectedPrinterId: BambuPrinterId;
   setSelectedPrinterId: (id: BambuPrinterId) => void;
-  startRestock: (printerId: BambuPrinterId, plateId: string) => Promise<void>;
+  refreshPrinters: (force?: boolean) => Promise<void>;
+  uploadRestockPlate: (formData: FormData) => Promise<UploadedPlate>;
+  deleteRestockPlate: (plateId: string) => Promise<void>;
+  startRestock: (
+    printerId: BambuPrinterId,
+    plateId: string,
+    options?: { amsTrayIndex?: number; uploadedPlateId?: string }
+  ) => Promise<void>;
   finishActivePrintNow: (printerId: BambuPrinterId) => Promise<void>;
   togglePrinterOfflineMock: (printerId: BambuPrinterId) => Promise<void>;
   importBooksFromDrafts: (
@@ -154,6 +163,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   });
   const [nfcBindings, setNfcBindings] = useState<Record<string, string>>(INITIAL_NFC_BINDINGS);
   const [printers, setPrinters] = useState<BambuPrinterState[]>([]);
+  const [uploadedPlates, setUploadedPlates] = useState<UploadedPlate[]>([]);
   const [selectedPrinterId, setSelectedPrinterId] = useState<BambuPrinterId>('a1-mini');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [liveAnnouncement, setLiveAnnouncement] = useState<string>('');
@@ -192,12 +202,12 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       if (online) {
         try {
-          const [apiBooks, slotsRes, bindings, apiPrinters, apiCfg] = await Promise.all([
+          const [apiBooks, slotsRes, bindings, apiCfg, apiPlates] = await Promise.all([
             apiRequest<Book[]>('/api/books'),
             apiRequest<{ usedSlots: number[]; mode: SheetMode }>('/api/print/slots'),
             apiRequest<Record<string, string>>('/api/nfc'),
-            apiBambuAdapter.getPrinters(),
             apiRequest<AdminConfig>('/api/workshop/config'),
+            apiBambuAdapter.listPlates().catch(() => [] as UploadedPlate[]),
           ]);
           if (!active) return;
           setBooks(apiBooks);
@@ -215,8 +225,16 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           setUsedSlots(slotsRes.usedSlots);
           setSheetModeState(initMode);
           setNfcBindings(bindings);
-          setPrinters(apiPrinters);
           setAdminConfig(apiCfg);
+          setUploadedPlates(apiPlates);
+
+          // Poll printer LAN telemetry non-blocking so slow/offline printers never stall Workshop UI
+          apiBambuAdapter
+            .getPrinters()
+            .then((apiPrinters) => {
+              if (active) setPrinters(apiPrinters);
+            })
+            .catch(() => {});
           return;
         } catch {
           // Fall back cleanly to Phase 1 mock adapters
@@ -901,14 +919,63 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [backendConnected, books, nfcBindings, pushToast]
   );
 
+  const refreshPrinters = useCallback(
+    async (force = true) => {
+      if (!backendConnected) return;
+      try {
+        const [latestPrinters, latestPlates] = await Promise.all([
+          apiBambuAdapter.getPrinters(force),
+          apiBambuAdapter.listPlates(),
+        ]);
+        setPrinters(latestPrinters);
+        setUploadedPlates(latestPlates);
+      } catch {
+        // ignore transient refresh failure
+      }
+    },
+    [backendConnected]
+  );
+
+  const uploadRestockPlate = useCallback(
+    async (formData: FormData) => {
+      const saved = await apiBambuAdapter.uploadPlate(formData);
+      await refreshPrinters(false);
+      pushToast(
+        `Saved "${saved.title}" (${saved.nozzleDiameter}mm ${saved.filamentType})`,
+        'sage'
+      );
+      return saved;
+    },
+    [pushToast, refreshPrinters]
+  );
+
+  const deleteRestockPlate = useCallback(
+    async (plateId: string) => {
+      await apiBambuAdapter.deletePlate(plateId);
+      await refreshPrinters(false);
+      pushToast('Removed sliced plate');
+    },
+    [pushToast, refreshPrinters]
+  );
+
   const startRestock = useCallback(
-    async (printerId: BambuPrinterId, plateId: string) => {
+    async (
+      printerId: BambuPrinterId,
+      plateId: string,
+      options?: { amsTrayIndex?: number; uploadedPlateId?: string }
+    ) => {
       if (backendConnected) {
-        await apiBambuAdapter.startRestockPlate(printerId, plateId, true);
-        const latest = await apiBambuAdapter.getPrinters();
-        setPrinters(latest);
+        try {
+          await apiBambuAdapter.startRestockPlate(printerId, plateId, true, options);
+          const latest = await apiBambuAdapter.getPrinters(true);
+          setPrinters(latest);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Could not start 3D print job';
+          pushToast(msg);
+          throw err;
+        }
       } else {
-        await mockBambuAdapter.startRestockPlate(printerId, plateId, true);
+        await mockBambuAdapter.startRestockPlate(printerId, plateId, true, options);
         const plate = RESTOCK_PLATES.find((p) => p.id === plateId);
         setPrinters((prev) =>
           prev.map((p) =>
@@ -927,12 +994,13 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
 
       const plate = RESTOCK_PLATES.find((p) => p.id === plateId);
+      const targetPrinter = printers.find((p) => p.id === printerId);
       pushToast(
-        `Started "${plate?.title ?? 'Blanks'}" on ${printerId === 'a1-mini' ? 'A1 Mini' : 'P1S'}`,
+        `Started "${plate?.title ?? 'Blanks'}" on ${targetPrinter?.name ?? printerId}`,
         'sage'
       );
     },
-    [backendConnected, pushToast]
+    [backendConnected, printers, pushToast]
   );
 
   const finishActivePrintNow = useCallback(
@@ -1286,9 +1354,10 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         ...legacyPatch,
         configured3dPrinters: nextList,
       });
+      await refreshPrinters(true);
       pushToast(`Saved ${printer.name}`, 'sage');
     },
-    [adminConfig.configured3dPrinters, pushToast, updateAdminConfig]
+    [adminConfig.configured3dPrinters, pushToast, refreshPrinters, updateAdminConfig]
   );
 
   const remove3dPrinter = useCallback(
@@ -1296,9 +1365,10 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const existing = adminConfig.configured3dPrinters ?? [];
       const nextList = existing.filter((p) => p.id !== printerId);
       await updateAdminConfig({ configured3dPrinters: nextList });
+      await refreshPrinters(false);
       pushToast('Removed 3D printer from Workshop');
     },
-    [adminConfig.configured3dPrinters, pushToast, updateAdminConfig]
+    [adminConfig.configured3dPrinters, pushToast, refreshPrinters, updateAdminConfig]
   );
 
   const removeInkjetPrinter = useCallback(async () => {
@@ -1360,8 +1430,12 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     nfcBindings,
     claimNfcTag,
     printers,
+    uploadedPlates,
     selectedPrinterId,
     setSelectedPrinterId,
+    refreshPrinters,
+    uploadRestockPlate,
+    deleteRestockPlate,
     startRestock,
     finishActivePrintNow,
     togglePrinterOfflineMock,

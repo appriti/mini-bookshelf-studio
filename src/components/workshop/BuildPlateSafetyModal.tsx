@@ -1,13 +1,13 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Check, ShieldCheck } from 'lucide-react';
-import type { BambuPrinterState, RestockPlate } from '../../types/workshop';
+import type { BambuPrinterId, BambuPrinterState, RestockPlate } from '../../types/workshop';
 
 interface BuildPlateSafetyModalProps {
   open: boolean;
   printer?: BambuPrinterState;
   plate: RestockPlate | null;
   onCancel: () => void;
-  onConfirmStart: () => void;
+  onConfirmStart: (amsTrayIndex?: number, uploadedPlateId?: string) => void;
 }
 
 export const BuildPlateSafetyModal: React.FC<BuildPlateSafetyModalProps> = ({
@@ -20,7 +20,10 @@ export const BuildPlateSafetyModal: React.FC<BuildPlateSafetyModalProps> = ({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [plateClearChecked, setPlateClearChecked] = useState(false);
-  const [ivoryLoadedChecked, setIvoryLoadedChecked] = useState(false);
+  const [selectedTrayIndex, setSelectedTrayIndex] = useState<number | undefined>(undefined);
+
+  const readiness = plate && printer ? printer.plateReadiness?.[plate.id] : undefined;
+  const compatibleTrays = readiness?.compatibleTrays ?? [];
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -28,12 +31,16 @@ export const BuildPlateSafetyModal: React.FC<BuildPlateSafetyModalProps> = ({
 
     if (open && !dialog.open) {
       setPlateClearChecked(false);
-      setIvoryLoadedChecked(false);
+      setSelectedTrayIndex(
+        readiness?.recommendedTrayIndex !== null && readiness?.recommendedTrayIndex !== undefined
+          ? readiness.recommendedTrayIndex
+          : compatibleTrays[0]?.trayIndex
+      );
       dialog.showModal();
     } else if (!open && dialog.open) {
       dialog.close();
     }
-  }, [open]);
+  }, [open, readiness?.recommendedTrayIndex, compatibleTrays]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -50,8 +57,10 @@ export const BuildPlateSafetyModal: React.FC<BuildPlateSafetyModalProps> = ({
     return <dialog ref={dialogRef} className="center-dialog" aria-labelledby={titleId} />;
   }
 
-  const spec = plate.countsByPrinter[printer.id];
-  const readyToStart = plateClearChecked && ivoryLoadedChecked;
+  const modelKey: BambuPrinterId =
+    printer.model ?? (printer.id.includes('p1s') ? 'p1s' : 'a1-mini');
+  const spec = plate.countsByPrinter[modelKey] ?? plate.countsByPrinter['a1-mini'];
+  const selectedTray = compatibleTrays.find((t) => t.trayIndex === selectedTrayIndex);
 
   return (
     <dialog
@@ -68,7 +77,7 @@ export const BuildPlateSafetyModal: React.FC<BuildPlateSafetyModalProps> = ({
           >
             <ShieldCheck className="h-5 w-5" />
           </span>
-          <div>
+          <div className="min-w-0">
             <h1
               id={titleId}
               className="font-serif-editorial text-lg font-semibold leading-snug"
@@ -76,68 +85,83 @@ export const BuildPlateSafetyModal: React.FC<BuildPlateSafetyModalProps> = ({
             >
               Quick Safety Check
             </h1>
-            <p className="text-xs" style={{ color: 'var(--ink-secondary)' }}>
+            <p className="text-xs truncate" style={{ color: 'var(--ink-secondary)' }}>
               {printer.name} • {plate.title} ({spec.total} blanks)
             </p>
           </div>
         </div>
 
-        <p
-          className="rounded-2xl border p-3.5 text-sm font-medium leading-snug"
+        {/* Compatible AMS Filament Selector */}
+        {compatibleTrays.length > 0 && (
+          <div
+            className="rounded-2xl border p-3 space-y-2"
+            style={{
+              backgroundColor: 'var(--bg-canvas)',
+              borderColor: 'var(--border-hairline)',
+            }}
+          >
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-semibold" style={{ color: 'var(--ink-primary)' }}>
+                Matched {readiness?.matchedMaterial ?? 'PLA'} Spool (
+                {readiness?.matchedNozzle ?? printer.nozzleDiameter ?? '0.4'} mm)
+              </span>
+              {selectedTray && (
+                <span className="font-mono-stamp text-[10px]" style={{ color: 'var(--accent-sage)' }}>
+                  Auto: {selectedTray.label}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {compatibleTrays.map((tray) => {
+                const active = tray.trayIndex === selectedTrayIndex;
+                return (
+                  <button
+                    key={tray.trayIndex}
+                    type="button"
+                    onClick={() => setSelectedTrayIndex(tray.trayIndex)}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-medium transition-all"
+                    style={{
+                      backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
+                      borderColor: active ? 'var(--accent-sage)' : 'var(--border-hairline)',
+                      color: active ? 'var(--ink-primary)' : 'var(--ink-secondary)',
+                      boxShadow: active ? '0 1px 3px rgba(36, 31, 28, 0.08)' : 'none',
+                    }}
+                  >
+                    <span
+                      className="h-3 w-3 rounded-full border border-black/15 shrink-0"
+                      style={{ backgroundColor: tray.colorHex }}
+                      aria-hidden="true"
+                    />
+                    <span className="font-mono-stamp font-semibold">{tray.label}</span>
+                    <span>{tray.subBrand || tray.material}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setPlateClearChecked((v) => !v)}
+          className="w-full flex min-h-[48px] items-center gap-3 rounded-xl border px-3.5 py-2 text-left text-xs font-medium transition-colors"
           style={{
-            backgroundColor: 'var(--bg-canvas)',
-            borderColor: 'var(--border-hairline)',
-            color: 'var(--ink-primary)',
+            backgroundColor: plateClearChecked ? 'rgba(94, 114, 97, 0.12)' : 'var(--bg-surface)',
+            borderColor: plateClearChecked ? 'var(--accent-sage)' : 'var(--border-hairline)',
           }}
         >
-          Is the build plate clear and ivory PLA loaded?
-        </p>
-
-        <div className="space-y-2">
-          <button
-            type="button"
-            onClick={() => setPlateClearChecked((v) => !v)}
-            className="w-full flex min-h-[46px] items-center gap-3 rounded-xl border px-3.5 py-2 text-left text-xs font-medium transition-colors"
+          <span
+            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border"
             style={{
-              backgroundColor: plateClearChecked ? 'rgba(94, 114, 97, 0.12)' : 'var(--bg-surface)',
-              borderColor: plateClearChecked ? 'var(--accent-sage)' : 'var(--border-hairline)',
+              backgroundColor: plateClearChecked ? 'var(--accent-sage)' : 'transparent',
+              borderColor: plateClearChecked ? 'var(--accent-sage)' : 'var(--ink-secondary)',
+              color: '#FFFDF9',
             }}
           >
-            <span
-              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border"
-              style={{
-                backgroundColor: plateClearChecked ? 'var(--accent-sage)' : 'transparent',
-                borderColor: plateClearChecked ? 'var(--accent-sage)' : 'var(--ink-secondary)',
-                color: '#FFFDF9',
-              }}
-            >
-              {plateClearChecked && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
-            </span>
-            <span>Yes, the build plate is empty and clean</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIvoryLoadedChecked((v) => !v)}
-            className="w-full flex min-h-[46px] items-center gap-3 rounded-xl border px-3.5 py-2 text-left text-xs font-medium transition-colors"
-            style={{
-              backgroundColor: ivoryLoadedChecked ? 'rgba(94, 114, 97, 0.12)' : 'var(--bg-surface)',
-              borderColor: ivoryLoadedChecked ? 'var(--accent-sage)' : 'var(--border-hairline)',
-            }}
-          >
-            <span
-              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border"
-              style={{
-                backgroundColor: ivoryLoadedChecked ? 'var(--accent-sage)' : 'transparent',
-                borderColor: ivoryLoadedChecked ? 'var(--accent-sage)' : 'var(--ink-secondary)',
-                color: '#FFFDF9',
-              }}
-            >
-              {ivoryLoadedChecked && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
-            </span>
-            <span>Yes, {printer.filamentLabel} is loaded</span>
-          </button>
-        </div>
+            {plateClearChecked && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
+          </span>
+          <span>Yes, the build plate is empty and clean</span>
+        </button>
 
         <div className="flex items-center gap-2.5 pt-1">
           <button
@@ -154,8 +178,10 @@ export const BuildPlateSafetyModal: React.FC<BuildPlateSafetyModalProps> = ({
           </button>
           <button
             type="button"
-            disabled={!readyToStart}
-            onClick={onConfirmStart}
+            disabled={!plateClearChecked}
+            onClick={() =>
+              onConfirmStart(selectedTrayIndex, readiness?.matchedPlateId ?? undefined)
+            }
             className="min-h-[46px] flex-1 rounded-xl text-xs font-semibold text-white transition-opacity disabled:opacity-40"
             style={{ backgroundColor: 'var(--accent-primary)' }}
           >
