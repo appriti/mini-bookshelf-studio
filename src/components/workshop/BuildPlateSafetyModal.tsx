@@ -29,18 +29,21 @@ export const BuildPlateSafetyModal: React.FC<BuildPlateSafetyModalProps> = ({
     const dialog = dialogRef.current;
     if (!dialog) return;
 
+    const fallbackTray =
+      readiness?.recommendedTrayIndex !== null && readiness?.recommendedTrayIndex !== undefined
+        ? readiness.recommendedTrayIndex
+        : compatibleTrays[0]?.trayIndex;
+
     if (open && !dialog.open) {
       setPlateClearChecked(false);
-      setSelectedTrayIndex(
-        readiness?.recommendedTrayIndex !== null && readiness?.recommendedTrayIndex !== undefined
-          ? readiness.recommendedTrayIndex
-          : compatibleTrays[0]?.trayIndex
-      );
+      setSelectedTrayIndex(fallbackTray);
       dialog.showModal();
+    } else if (open && dialog.open && selectedTrayIndex === undefined && fallbackTray !== undefined) {
+      setSelectedTrayIndex(fallbackTray);
     } else if (!open && dialog.open) {
       dialog.close();
     }
-  }, [open, readiness?.recommendedTrayIndex, compatibleTrays]);
+  }, [open, readiness?.recommendedTrayIndex, compatibleTrays, selectedTrayIndex]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -179,9 +182,13 @@ export const BuildPlateSafetyModal: React.FC<BuildPlateSafetyModalProps> = ({
           <button
             type="button"
             disabled={!plateClearChecked}
-            onClick={() =>
-              onConfirmStart(selectedTrayIndex, readiness?.matchedPlateId ?? undefined)
-            }
+            onClick={() => {
+              const effectiveTrayIndex =
+                selectedTrayIndex ??
+                readiness?.recommendedTrayIndex ??
+                compatibleTrays[0]?.trayIndex;
+              onConfirmStart(effectiveTrayIndex, readiness?.matchedPlateId ?? undefined);
+            }}
             className="min-h-[46px] flex-1 rounded-xl text-xs font-semibold text-white transition-opacity disabled:opacity-40"
             style={{ backgroundColor: 'var(--accent-primary)' }}
           >

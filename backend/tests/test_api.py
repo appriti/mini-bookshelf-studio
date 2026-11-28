@@ -707,10 +707,19 @@ def test_3mf_plate_upload_parsing_and_ams_safety_interlocks(
     monkeypatch.setattr(
         bambu_manager,
         "_dispatch_real_lan_job",
-        lambda ip, code, serial, filename, plate_param="Metadata/plate_1.gcode", ams_tray_index=None: dispatched.append(
-            {"filename": filename, "plate_param": plate_param, "ams_tray_index": ams_tray_index}
+        lambda ip, code, serial, filename, plate_param="Metadata/plate_1.gcode", ams_tray_index=None, **kwargs: dispatched.append(
+            {
+                "filename": filename,
+                "plate_param": plate_param,
+                "ams_tray_index": ams_tray_index,
+                "printer_model": kwargs.get("printer_model"),
+            }
         ),
     )
+
+    from app.services.bambu import ImplicitFTP_TLS
+    assert "ntransfercmd" in ImplicitFTP_TLS.__dict__
+    assert "storbinary" in ImplicitFTP_TLS.__dict__
 
     # 1) Smart auto-pick chooses Ivory PLA (tray 0) over Charcoal PLA (tray 3) and skips PETG (tray 2)
     printers = client.get("/api/workshop/printers").json()

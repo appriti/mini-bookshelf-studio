@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ftplib
+import hashlib
 import json
 import re
 import shutil
@@ -285,7 +286,11 @@ def parse_3mf_metadata(path: Path) -> dict[str, Any]:
 
 
 class ImplicitFTP_TLS(ftplib.FTP_TLS):
-    """FTP over implicit TLS on port 990 as required by Bambu Lab LAN printers."""
+    """
+    FTP over implicit TLS on port 990 as required by Bambu Lab LAN printers.
+    Reuses the control channel's TLS session on data sockets and tolerates
+    abrupt data-socket EOF on close (vsftpd behavior on Bambu firmware).
+    """
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -300,6 +305,36 @@ class ImplicitFTP_TLS(ftplib.FTP_TLS):
         if value is not None and not isinstance(value, ssl.SSLSocket):
             value = self.context.wrap_socket(value)
         self._sock = value
+
+    def ntransfercmd(self, cmd, rest=None):
+        conn, size = ftplib.FTP.ntransfercmd(self, cmd, rest)
+        if self._prot_p:
+            conn = self.context.wrap_socket(
+                conn,
+                server_hostname=self.host,
+                session=self.sock.session,
+            )
+        return conn, size
+
+    def storbinary(self, cmd, fp, blocksize=8192, callback=None, rest=None):
+        self.voidcmd("TYPE I")
+        conn = self.transfercmd(cmd, rest)
+        try:
+            while buf := fp.read(blocksize):
+                conn.sendall(buf)
+                if callback:
+                    callback(buf)
+            if isinstance(conn, ssl.SSLSocket):
+                try:
+                    conn.unwrap()
+                except (ssl.SSLError, OSError):
+                    pass
+        finally:
+            try:
+                conn.close()
+            except OSError:
+                pass
+        return self.voidresp()
 
 
 def evaluate_plate_readiness(
@@ -903,14 +938,12 @@ class BambuWorkshopManager:
             client.on_message = _on_message
             client.connect(clean_ip, 8883, keepalive=10)
 
-            deadline = time.time() + 2.5
+            deadline = time.time() + 3.0
             while time.time() < deadline:
                 client.loop(timeout=0.15)
                 if connected_evt["rc"] is not None and not connected_evt["ok"]:
                     break
-                if "gcode_state" in merged_print and (
-                    "ams" in merged_print or "nozzle_diameter" in merged_print or "vt_tray" in merged_print
-                ):
+                if "gcode_state" in merged_print and "ams" in merged_print:
                     break
 
             try:
@@ -929,6 +962,8 @@ class BambuWorkshopManager:
                 }
 
             parsed = self._parse_telemetry_frame(merged_print)
+            if not parsed.get("amsTrays") and cached and cached[1].get("amsTrays"):
+                parsed["amsTrays"] = list(cached[1]["amsTrays"])
             self._telemetry_cache[cache_key] = (time.time(), parsed)
             return dict(parsed)
         except Exception:
@@ -1213,6 +1248,7 @@ class BambuWorkshopManager:
         *,
         plate_param: str = "Metadata/plate_1.gcode",
         ams_tray_index: int | None = None,
+        printer_model: str = "a1-mini",
     ) -> None:
         import paho.mqtt.client as mqtt
 
@@ -1221,38 +1257,86 @@ class BambuWorkshopManager:
         if not local_plate.exists():
             raise RuntimeError(f"Pre-sliced plate not placed in {PLATES_DIR}")
 
+        plate_md5 = hashlib.md5(local_plate.read_bytes()).hexdigest()
+
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
 
         with ImplicitFTP_TLS(context=ctx) as ftp:
-            ftp.connect(ip, 990, timeout=10)
+            ftp.connect(ip, 990, timeout=25)
             ftp.login("bblp", access_code)
             ftp.prot_p()
             with local_plate.open("rb") as fh:
                 ftp.storbinary(f"STOR /{plate_filename}", fh)
 
         use_ams = ams_tray_index is not None and int(ams_tray_index) != 254
+        plate_url = (
+            f"ftp:///{plate_filename}"
+            if printer_model == "p1s"
+            else f"file:///sdcard/{plate_filename}"
+        )
         print_block: dict[str, Any] = {
             "sequence_id": str(int(time.time())),
             "command": "project_file",
+            "project_id": "0",
+            "profile_id": "0",
+            "task_id": "0",
+            "subtask_id": "0",
+            "subtask_name": plate_filename,
+            "file": "",
+            "url": plate_url,
             "param": plate_param or "Metadata/plate_1.gcode",
-            "url": f"file:///sdcard/{plate_filename}",
+            "md5": plate_md5,
             "bed_type": "auto",
             "timelapse": False,
             "bed_leveling": True,
             "flow_cali": True,
+            "vibration_cali": True,
+            "layer_inspect": False,
             "use_ams": use_ams,
         }
         if use_ams and ams_tray_index is not None:
             print_block["ams_mapping"] = [int(ams_tray_index)]
 
+        connect_rc: list[int] = []
         client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
         client.username_pw_set("bblp", access_code)
         client.tls_set_context(ctx)
+
+        def _on_connect(cl, userdata, flags, reason_code, properties=None):
+            val = getattr(reason_code, "value", reason_code)
+            try:
+                connect_rc.append(int(val))
+            except Exception:
+                connect_rc.append(0 if str(reason_code) == "Success" else 1)
+
+        client.on_connect = _on_connect
         client.connect(ip, 8883, keepalive=15)
-        client.publish(f"device/{serial}/request", json.dumps({"print": print_block}), qos=1)
-        client.disconnect()
+
+        conn_deadline = time.time() + 3.0
+        while time.time() < conn_deadline and not connect_rc:
+            client.loop(timeout=0.1)
+
+        if not connect_rc or connect_rc[0] != 0:
+            try:
+                client.disconnect()
+            except Exception:
+                pass
+            raise RuntimeError("Could not connect to printer MQTT to start the uploaded plate.")
+
+        pub_info = client.publish(f"device/{serial}/request", json.dumps({"print": print_block}), qos=1)
+        pub_deadline = time.time() + 3.5
+        while time.time() < pub_deadline and not pub_info.is_published():
+            client.loop(timeout=0.1)
+
+        try:
+            client.disconnect()
+        except Exception:
+            pass
+
+        if not pub_info.is_published():
+            raise RuntimeError("Uploaded plate to printer, but MQTT start command timed out.")
 
     def start_restock_plate(
         self,
@@ -1322,6 +1406,15 @@ class BambuWorkshopManager:
                     None,
                 )
                 if not chosen_tray:
+                    refreshed_snaps = self.get_printers(admin_config, force_refresh=True)
+                    refreshed_snap = next((s for s in refreshed_snaps if s.get("id") == printer_id), None)
+                    if refreshed_snap:
+                        ams_trays = refreshed_snap.get("amsTrays") or []
+                        chosen_tray = next(
+                            (t for t in ams_trays if int(t.get("trayIndex", -1)) == int(ams_tray_index)),
+                            None,
+                        )
+                if not chosen_tray:
                     raise ValueError("Selected AMS filament slot is not currently loaded.")
                 tray_mat = _normalize_material(chosen_tray.get("material"))
                 if tray_mat != need_mat:
@@ -1374,6 +1467,7 @@ class BambuWorkshopManager:
                 chosen_plate["filename"],
                 plate_param=chosen_plate.get("plateParam") or "Metadata/plate_1.gcode",
                 ams_tray_index=final_tray_index,
+                printer_model=model,
             )
 
         printer["status"] = "printing"
