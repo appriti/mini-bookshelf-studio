@@ -1,6 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, ImageDown, Loader2, SlidersHorizontal, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ImageDown,
+  Loader2,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 import { useStudio } from '../../state/StudioContext';
 import type { Book } from '../../types/book';
 import { BACK_COVER_STYLE_LABELS, resolveBackCover } from '../../utils/backCover';
@@ -41,9 +50,11 @@ export const PrintStudioScreen: React.FC = () => {
     bookSizeMode,
     nfcEnabled,
     defaultBackCoverStyle,
+    wrapBleedEnabled,
   } = useStudio();
 
   const [customizingBookId, setCustomizingBookId] = useState<string | null>(null);
+  const [previewBookId, setPreviewBookId] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
 
   const selectedBooks = useMemo(() => {
@@ -58,6 +69,16 @@ export const PrintStudioScreen: React.FC = () => {
     () => selectedBooks.slice(0, openSlotCount),
     [openSlotCount, selectedBooks]
   );
+
+  useEffect(() => {
+    if (sheetBooks.length === 0) {
+      setPreviewBookId(null);
+      return;
+    }
+    if (!previewBookId || !sheetBooks.some((b) => b.id === previewBookId)) {
+      setPreviewBookId(sheetBooks[0].id);
+    }
+  }, [previewBookId, sheetBooks]);
 
   const blanksJarSummary = useMemo(() => {
     if (sheetBooks.length === 0) return '';
@@ -85,8 +106,24 @@ export const PrintStudioScreen: React.FC = () => {
     [books]
   );
 
+  const activePreviewIndex = useMemo(() => {
+    if (sheetBooks.length === 0) return -1;
+    const idx = sheetBooks.findIndex((b) => b.id === previewBookId);
+    return idx >= 0 ? idx : 0;
+  }, [previewBookId, sheetBooks]);
+
   const activePreviewBook: Book | undefined =
-    sheetBooks[0] ?? books.find((b) => b.status === 'queued') ?? books[0];
+    (activePreviewIndex >= 0 ? sheetBooks[activePreviewIndex] : undefined) ??
+    books.find((b) => b.status === 'queued') ??
+    books[0];
+
+  const handleToggleSelectWithPreview = (bookId: string) => {
+    const wasSelected = selectedPrintIds.includes(bookId);
+    togglePrintSelection(bookId);
+    if (!wasSelected) {
+      setPreviewBookId(bookId);
+    }
+  };
 
   const customizingBook = useMemo(
     () => books.find((b) => b.id === customizingBookId) ?? null,
@@ -156,7 +193,7 @@ export const PrintStudioScreen: React.FC = () => {
           openSlotCount={openSlotCount}
           bookSizeMode={bookSizeMode}
           nfcEnabled={nfcEnabled}
-          onToggleSelect={togglePrintSelection}
+          onToggleSelect={handleToggleSelectWithPreview}
           onFillSheet={fillOpenSlots}
           onClearSelection={clearPrintSelection}
           onCustomizeBook={(book) => setCustomizingBookId(book.id)}
@@ -208,7 +245,7 @@ export const PrintStudioScreen: React.FC = () => {
                     {BACK_COVER_STYLE_LABELS[resolveBackCover(activePreviewBook, defaultBackCoverStyle).resolvedStyle]} Back
                   </span>
                   <span className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-                    1.5 mm bleed &amp; hinge guides
+                    {wrapBleedEnabled ? '1.5 mm bleed & hinge guides' : 'Exact 76.2 × 50.8 mm trim'}
                   </span>
                 </div>
               </div>
@@ -226,7 +263,71 @@ export const PrintStudioScreen: React.FC = () => {
               </button>
             </div>
 
-            <FlatWrapPreview book={activePreviewBook} showBleedGuide />
+            {sheetBooks.length > 1 && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-medium" style={{ color: 'var(--ink-secondary)' }}>
+                    Switch selected book preview ({activePreviewIndex + 1} of {sheetBooks.length})
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      aria-label="Previous selected book preview"
+                      onClick={() => {
+                        const prevIdx =
+                          (activePreviewIndex - 1 + sheetBooks.length) % sheetBooks.length;
+                        setPreviewBookId(sheetBooks[prevIdx].id);
+                      }}
+                      className="flex h-7 w-7 items-center justify-center rounded-full border"
+                      style={{
+                        borderColor: 'var(--border-hairline)',
+                        color: 'var(--ink-primary)',
+                      }}
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next selected book preview"
+                      onClick={() => {
+                        const nextIdx = (activePreviewIndex + 1) % sheetBooks.length;
+                        setPreviewBookId(sheetBooks[nextIdx].id);
+                      }}
+                      className="flex h-7 w-7 items-center justify-center rounded-full border"
+                      style={{
+                        borderColor: 'var(--border-hairline)',
+                        color: 'var(--ink-primary)',
+                      }}
+                    >
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="studio-scroller flex gap-1.5 overflow-x-auto pb-0.5">
+                  {sheetBooks.map((sb) => {
+                    const active = sb.id === activePreviewBook.id;
+                    return (
+                      <button
+                        key={sb.id}
+                        type="button"
+                        onClick={() => setPreviewBookId(sb.id)}
+                        className="shrink-0 max-w-[140px] truncate rounded-full border px-2.5 py-1 text-[10px] font-medium transition-colors"
+                        style={{
+                          backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-canvas)',
+                          borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',
+                          color: active ? 'var(--accent-primary)' : 'var(--ink-secondary)',
+                        }}
+                      >
+                        {sb.title}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <FlatWrapPreview book={activePreviewBook} showBleedGuide={wrapBleedEnabled} />
           </section>
         )}
 
@@ -258,6 +359,8 @@ export const PrintStudioScreen: React.FC = () => {
             mode={sheetMode}
             usedSlots={usedSlots}
             selectedBooks={sheetBooks}
+            previewBookId={activePreviewBook?.id}
+            onSelectPreview={setPreviewBookId}
             onToggleSlotUsed={toggleSlotUsed}
             onResetSheet={resetLetterSheet}
           />

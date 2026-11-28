@@ -67,6 +67,7 @@ export interface BookSearchResult {
   coverPattern: CoverPattern;
   paletteSwatches: [string, string, string, string];
   coverAccent: string;
+  coverUrl?: string;
   goodreadsUrl: string;
 }
 
@@ -80,6 +81,7 @@ export interface BookDraft {
   coverPattern: CoverPattern;
   paletteSwatches: [string, string, string, string];
   coverAccent: string;
+  coverUrl?: string;
   goodreadsUrl: string;
   goodreadsReview?: string;
   rating?: number;

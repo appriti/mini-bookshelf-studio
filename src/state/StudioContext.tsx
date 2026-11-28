@@ -18,7 +18,13 @@ import type {
   ThicknessTier,
 } from '../types/book';
 import type { SheetMode } from '../types/print';
-import type { AdminConfig, BambuPrinterId, BambuPrinterState, BookSizeMode } from '../types/workshop';
+import type {
+  AdminConfig,
+  BambuPrinterId,
+  BambuPrinterState,
+  BookSizeMode,
+  Configured3dPrinter,
+} from '../types/workshop';
 import { inferThicknessTier } from '../utils/bookGeometry';
 
 export interface ToastMessage {
@@ -92,9 +98,15 @@ interface StudioContextValue {
   bookSizeMode: BookSizeMode;
   nfcEnabled: boolean;
   defaultBackCoverStyle: BackCoverStyle;
+  wrapBleedEnabled: boolean;
   setBookSizeMode: (mode: BookSizeMode) => Promise<void>;
   setNfcEnabled: (enabled: boolean) => Promise<void>;
   setDefaultBackCoverStyle: (style: BackCoverStyle) => Promise<void>;
+  setWrapBleedEnabled: (enabled: boolean) => Promise<void>;
+  configured3dPrinters: Configured3dPrinter[];
+  save3dPrinter: (printer: Configured3dPrinter) => Promise<void>;
+  remove3dPrinter: (printerId: string) => Promise<void>;
+  removeInkjetPrinter: () => Promise<void>;
   uploadCoverFile: (bookId: string, file: File) => Promise<void>;
   fetchPublisherCover: (bookId: string) => Promise<void>;
   coverFetchStatus: CoverFetchStatus;
@@ -161,6 +173,8 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     bookSizeMode: 'dimensional',
     nfcEnabled: true,
     defaultBackCoverStyle: 'quote',
+    wrapBleedEnabled: false,
+    configured3dPrinters: [],
   });
 
   const toastTimersRef = useRef<Record<string, number>>({});
@@ -576,12 +590,28 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         try {
           const created = await apiRequest<Book>('/api/books', {
             method: 'POST',
-            body: JSON.stringify(draft),
+            body: JSON.stringify({
+              ...draft,
+              publisherCoverUrl: draft.coverUrl ?? undefined,
+            }),
           });
           setBooks((prev) => [created, ...prev]);
           setSelectedPrintIds((prev) => [created.id, ...prev]);
           setSelectedYear(created.finishYear);
           pushToast(`Added "${created.title}" to your shelf & print queue`);
+          // Kick off cover-fetch status polling immediately so real cover & spine colors sync live
+          apiRequest<CoverFetchStatus>('/api/books/cover-fetch-status')
+            .then((status) => {
+              setCoverFetchStatus(status);
+              if (!status.running) {
+                window.setTimeout(() => {
+                  apiRequest<Book[]>('/api/books')
+                    .then((fresh) => setBooks(fresh))
+                    .catch(() => {});
+                }, 1200);
+              }
+            })
+            .catch(() => {});
           return created;
         } catch {
           // fall back to local creation
@@ -989,12 +1019,13 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       method: 'POST',
     });
     setCoverFetchStatus(status);
+    await refreshBooks();
     if (status.total === 0) {
-      pushToast('All books already have cached covers checked', 'sage');
+      pushToast('All covers synced from cache', 'sage');
     } else {
       pushToast(`Fetching real covers for ${status.total} books...`, 'sage');
     }
-  }, [backendConnected, pushToast]);
+  }, [backendConnected, pushToast, refreshBooks]);
 
   useEffect(() => {
     if (!backendConnected || !coverFetchStatus.running) return;
@@ -1113,13 +1144,25 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const next = { ...adminConfig, ...patch };
       setAdminConfig(next);
       if (backendConnected) {
-        apiRequest('/api/workshop/config', {
-          method: 'PUT',
-          body: JSON.stringify(next),
-        }).catch(() => {});
+        try {
+          const saved = await apiRequest<AdminConfig>('/api/workshop/config', {
+            method: 'PUT',
+            body: JSON.stringify(next),
+          });
+          setAdminConfig(saved);
+          if ('configured3dPrinters' in patch) {
+            const latestPrinters = await apiBambuAdapter.getPrinters();
+            setPrinters(latestPrinters);
+            if (latestPrinters.length > 0 && !latestPrinters.some((p) => p.id === selectedPrinterId)) {
+              setSelectedPrinterId(latestPrinters[0].id);
+            }
+          }
+        } catch {
+          // keep local state
+        }
       }
     },
-    [adminConfig, backendConnected]
+    [adminConfig, backendConnected, selectedPrinterId]
   );
 
   const resetLibrary = useCallback(
@@ -1164,6 +1207,8 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const bookSizeMode: BookSizeMode = adminConfig.bookSizeMode ?? 'dimensional';
   const nfcEnabled: boolean = adminConfig.nfcEnabled ?? true;
   const defaultBackCoverStyle: BackCoverStyle = adminConfig.defaultBackCoverStyle ?? 'quote';
+  const wrapBleedEnabled: boolean = adminConfig.wrapBleedEnabled ?? false;
+  const configured3dPrinters: Configured3dPrinter[] = adminConfig.configured3dPrinters ?? [];
 
   const setBookSizeMode = useCallback(
     async (mode: BookSizeMode) => {
@@ -1201,6 +1246,62 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [pushToast, updateAdminConfig]
   );
 
+  const setWrapBleedEnabled = useCallback(
+    async (enabled: boolean) => {
+      await updateAdminConfig({ wrapBleedEnabled: enabled });
+      pushToast(
+        enabled
+          ? 'Wrap PDF set to +1.5 mm Die-Cut Bleed'
+          : 'Wrap PDF set to Exact 76.2 × 50.8 mm Trim',
+        'sage'
+      );
+    },
+    [pushToast, updateAdminConfig]
+  );
+
+  const save3dPrinter = useCallback(
+    async (printer: Configured3dPrinter) => {
+      const existing = adminConfig.configured3dPrinters ?? [];
+      const exists = existing.some((p) => p.id === printer.id);
+      const nextList = exists
+        ? existing.map((p) => (p.id === printer.id ? printer : p))
+        : [...existing, printer];
+      const legacyPatch: Partial<AdminConfig> =
+        printer.model === 'a1-mini'
+          ? {
+              a1MiniIp: printer.ip,
+              a1MiniAccessCode: printer.accessCode,
+              a1MiniSerial: printer.serial,
+            }
+          : {
+              p1sIp: printer.ip,
+              p1sAccessCode: printer.accessCode,
+              p1sSerial: printer.serial,
+            };
+      await updateAdminConfig({
+        ...legacyPatch,
+        configured3dPrinters: nextList,
+      });
+      pushToast(`Saved ${printer.name}`, 'sage');
+    },
+    [adminConfig.configured3dPrinters, pushToast, updateAdminConfig]
+  );
+
+  const remove3dPrinter = useCallback(
+    async (printerId: string) => {
+      const existing = adminConfig.configured3dPrinters ?? [];
+      const nextList = existing.filter((p) => p.id !== printerId);
+      await updateAdminConfig({ configured3dPrinters: nextList });
+      pushToast('Removed 3D printer from Workshop');
+    },
+    [adminConfig.configured3dPrinters, pushToast, updateAdminConfig]
+  );
+
+  const removeInkjetPrinter = useCallback(async () => {
+    await updateAdminConfig({ cupsPrinterName: '', inkjetIp: '' });
+    pushToast('Removed Inkjet printer');
+  }, [pushToast, updateAdminConfig]);
+
   const value: StudioContextValue = {
     backendConnected,
     books,
@@ -1237,9 +1338,15 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     bookSizeMode,
     nfcEnabled,
     defaultBackCoverStyle,
+    wrapBleedEnabled,
     setBookSizeMode,
     setNfcEnabled,
     setDefaultBackCoverStyle,
+    setWrapBleedEnabled,
+    configured3dPrinters,
+    save3dPrinter,
+    remove3dPrinter,
+    removeInkjetPrinter,
     uploadCoverFile,
     fetchPublisherCover,
     coverFetchStatus,

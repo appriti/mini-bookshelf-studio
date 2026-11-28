@@ -461,6 +461,8 @@ DEFAULT_ADMIN_CONFIG = {
     "bookSizeMode": "dimensional",
     "nfcEnabled": True,
     "defaultBackCoverStyle": "quote",
+    "wrapBleedEnabled": False,
+    "configured3dPrinters": [],
 }
 
 

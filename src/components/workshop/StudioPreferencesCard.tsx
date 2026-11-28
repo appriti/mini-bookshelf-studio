@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookCopy, BookOpenText, Nfc, Ruler } from 'lucide-react';
+import { BookCopy, BookOpenText, Nfc, Ruler, Scissors } from 'lucide-react';
 import { useStudio } from '../../state/StudioContext';
 import type { BackCoverStyle } from '../../types/book';
 
@@ -11,6 +11,8 @@ export const StudioPreferencesCard: React.FC = () => {
     setNfcEnabled,
     defaultBackCoverStyle,
     setDefaultBackCoverStyle,
+    wrapBleedEnabled,
+    setWrapBleedEnabled,
   } = useStudio();
 
   return (
@@ -188,6 +190,52 @@ export const StudioPreferencesCard: React.FC = () => {
               ? 'Frames each back cover with an Ex Libris bookplate, finish month, star rating, and miniature barcode.'
               : 'Keeps every back cover quiet cloth with a centered colophon diamond and miniature barcode.'}
         </p>
+      </div>
+
+      {/* Wrap Edge Bleed Mode */}
+      <div className="space-y-1.5">
+        <p
+          className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider"
+          style={{ color: 'var(--ink-secondary)' }}
+        >
+          <Scissors className="h-3.5 w-3.5" style={{ color: 'var(--accent-sage)' }} />
+          <span>Wrap Edge Trim</span>
+        </p>
+        <div
+          className="grid grid-cols-2 gap-1.5 rounded-xl border p-1"
+          style={{
+            backgroundColor: 'var(--bg-canvas)',
+            borderColor: 'var(--border-hairline)',
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setWrapBleedEnabled(false)}
+            className="min-h-[46px] rounded-lg px-2.5 py-1.5 text-left transition-all"
+            style={{
+              backgroundColor: !wrapBleedEnabled ? 'var(--bg-surface)' : 'transparent',
+              color: !wrapBleedEnabled ? 'var(--accent-sage)' : 'var(--ink-secondary)',
+              boxShadow: !wrapBleedEnabled ? '0 1px 3px rgba(36, 31, 28, 0.08)' : 'none',
+            }}
+          >
+            <p className="text-xs font-semibold leading-tight">Exact Trim (0 mm)</p>
+            <p className="text-[10px] opacity-85">True 76.2 × 50.8 mm</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setWrapBleedEnabled(true)}
+            className="min-h-[46px] rounded-lg px-2.5 py-1.5 text-left transition-all"
+            style={{
+              backgroundColor: wrapBleedEnabled ? 'var(--bg-surface)' : 'transparent',
+              color: wrapBleedEnabled ? 'var(--accent-primary)' : 'var(--ink-secondary)',
+              boxShadow: wrapBleedEnabled ? '0 1px 3px rgba(36, 31, 28, 0.08)' : 'none',
+            }}
+          >
+            <p className="text-xs font-semibold leading-tight">Die-Cut Bleed</p>
+            <p className="text-[10px] opacity-85">+1.5 mm wrap gutter</p>
+          </button>
+        </div>
       </div>
     </section>
   );

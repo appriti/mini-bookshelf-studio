@@ -42,10 +42,11 @@ interface FlatWrapPreviewProps {
 
 export const FlatWrapPreview: React.FC<FlatWrapPreviewProps> = ({
   book,
-  showBleedGuide = true,
+  showBleedGuide,
   compact = false,
 }) => {
-  const { bookSizeMode, defaultBackCoverStyle } = useStudio();
+  const { bookSizeMode, defaultBackCoverStyle, wrapBleedEnabled } = useStudio();
+  const bleedVisible = showBleedGuide ?? wrapBleedEnabled;
   const effectiveTier = getEffectiveTier(book.thicknessTier, bookSizeMode);
   const tier = TIER_DIMENSIONS[effectiveTier];
   const backPct = (tier.coverMm / TOTAL_WRAP_MM) * 100;
@@ -58,15 +59,15 @@ export const FlatWrapPreview: React.FC<FlatWrapPreviewProps> = ({
 
   return (
     <div className="space-y-2">
-      {/* Outer 1.5 mm bleed margin frame */}
+      {/* Outer bleed margin frame when enabled */}
       <div
         className={`relative mx-auto rounded-lg transition-all ${
-          showBleedGuide ? 'p-1.5 border border-dashed' : 'p-0'
+          bleedVisible ? 'p-1.5 border border-dashed' : 'p-0'
         }`}
         style={{
           maxWidth: compact ? '260px' : '336px',
-          borderColor: showBleedGuide ? 'rgba(184, 93, 59, 0.45)' : 'transparent',
-          backgroundColor: showBleedGuide ? `${book.spineColor}1F` : 'transparent',
+          borderColor: bleedVisible ? 'rgba(184, 93, 59, 0.45)' : 'transparent',
+          backgroundColor: bleedVisible ? `${book.spineColor}1F` : 'transparent',
         }}
       >
         {/* Exact 76.2mm x 50.8mm (3:2) flat sticker wrap */}

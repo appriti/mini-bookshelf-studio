@@ -13,6 +13,7 @@ import { StudioPreferencesCard } from './StudioPreferencesCard';
 export const WorkshopScreen: React.FC = () => {
   const {
     printers,
+    configured3dPrinters,
     selectedPrinterId,
     setSelectedPrinterId,
     startRestock,
@@ -29,7 +30,7 @@ export const WorkshopScreen: React.FC = () => {
 
   const handleConfirmRestock = async () => {
     if (!pendingPlate) return;
-    await startRestock(selectedPrinterId, pendingPlate.id);
+    await startRestock(selectedPrinter?.id ?? selectedPrinterId, pendingPlate.id);
     setPendingPlate(null);
   };
 
@@ -46,7 +47,7 @@ export const WorkshopScreen: React.FC = () => {
           Workshop
         </h1>
         <p className="mt-1 text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-          Restock plastic blanks, import Goodreads, and tune printers
+          Add printers, restock plastic blanks, and import Goodreads
         </p>
       </header>
 
@@ -55,17 +56,19 @@ export const WorkshopScreen: React.FC = () => {
 
         <PrinterPickerCard
           printers={printers}
-          selectedPrinterId={selectedPrinterId}
+          selectedPrinterId={selectedPrinter?.id ?? selectedPrinterId}
           onSelectPrinter={setSelectedPrinterId}
           onFinishNow={finishActivePrintNow}
         />
 
-        <RestockPlateGrid
-          selectedPrinter={selectedPrinter}
-          printerId={selectedPrinterId}
-          bookSizeMode={bookSizeMode}
-          onRequestStartPlate={setPendingPlate}
-        />
+        {(configured3dPrinters.length > 0 || printers.length > 0) && (
+          <RestockPlateGrid
+            selectedPrinter={selectedPrinter}
+            printerId={(selectedPrinter?.id ?? selectedPrinterId) as 'a1-mini' | 'p1s'}
+            bookSizeMode={bookSizeMode}
+            onRequestStartPlate={setPendingPlate}
+          />
+        )}
 
         <GoodreadsImportCard />
 

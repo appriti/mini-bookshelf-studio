@@ -21,9 +21,9 @@ TOTAL_WRAP_MM = 76.2
 BLEED_MM = 1.5
 
 TIER_MM = {
-    "thin": (34.1, 8.0, 34.1),
-    "standard": (32.1, 12.0, 32.1),
-    "brick": (30.1, 16.0, 30.1),
+    "thin": (33.95, 8.30, 33.95),
+    "standard": (31.90, 12.40, 31.90),
+    "brick": (29.85, 16.50, 29.85),
 }
 
 US_LETTER_W = 215.9 * mm
@@ -545,9 +545,9 @@ def _draw_single_wrap(
             c.drawImage(
                 reader,
                 front_x,
-                y,
-                width=front_w + (bleed if bleed > 0 else 0),
-                height=wrap_h,
+                y - bleed if bleed > 0 else y,
+                width=front_w + bleed if bleed > 0 else front_w,
+                height=wrap_h + 2 * bleed if bleed > 0 else wrap_h,
                 preserveAspectRatio=False,
                 mask="auto",
             )
@@ -561,6 +561,12 @@ def _draw_single_wrap(
     c.setLineWidth(0.35)
     c.line(spine_x, y, spine_x, y + wrap_h)
     c.line(front_x, y, front_x, y + wrap_h)
+
+    # Subtle outer boundary frame when printing exact 0mm trim so cuts are crisp
+    if not crop_marks and bleed == 0:
+        c.setStrokeColor(_rgba_hex(ink_hex, 0.14))
+        c.setLineWidth(0.25)
+        c.rect(x, y, wrap_w, wrap_h, fill=0, stroke=1)
 
     # Exterior crop marks (used in 4x6 uncut backup mode)
     if crop_marks:
@@ -586,6 +592,7 @@ def generate_wraps_pdf_bytes(
     used_slots: list[int] | None = None,
     book_size_mode: str = "dimensional",
     default_back_cover_style: str = "quote",
+    wrap_bleed_enabled: bool = False,
 ) -> bytes:
     book_list = list(books)
     buf = io.BytesIO()
@@ -635,6 +642,7 @@ def generate_wraps_pdf_bytes(
         col_pitch = 95.25 * mm
         row_pitch = 63.5 * mm
 
+    sheet_bleed_mm = BLEED_MM if wrap_bleed_enabled else 0.0
     open_slots = [idx for idx in range(cols * rows) if idx not in used_set]
     for book_idx, book in enumerate(book_list):
         if book_idx >= len(open_slots):
@@ -649,7 +657,7 @@ def generate_wraps_pdf_bytes(
             x,
             y,
             book,
-            bleed_mm=BLEED_MM,
+            bleed_mm=sheet_bleed_mm,
             crop_marks=False,
             book_size_mode=book_size_mode,
             default_back_cover_style=default_back_cover_style,

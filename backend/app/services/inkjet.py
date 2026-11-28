@@ -87,6 +87,41 @@ def _parse_ipp_status(resp_bytes: bytes) -> tuple[int, str]:
     return status_code, f"IPP error 0x{status_code:04x}"
 
 
+def _post_ipp_with_tls_fallback(http_url: str, ipp_uri: str, req_body: bytes, timeout: float = 4.0) -> tuple[httpx.Response, str]:
+    """Posts an IPP payload to http_url, retrying over HTTPS/IPPS if the printer returns HTTP 426 Upgrade Required."""
+    resp = httpx.post(
+        http_url,
+        content=req_body,
+        headers={"Content-Type": "application/ipp"},
+        timeout=timeout,
+    )
+    used_uri = ipp_uri
+    if resp.status_code == 426 and http_url.startswith("http://"):
+        https_url = "https://" + http_url[len("http://") :]
+        used_uri = "ipps://" + ipp_uri[len("ipp://") :] if ipp_uri.startswith("ipp://") else ipp_uri
+        # Update printer-uri attribute inside request when upgrading ipp:// -> ipps://
+        upgraded_body = req_body.replace(ipp_uri.encode("utf-8"), used_uri.encode("utf-8"))
+        if len(upgraded_body) == len(req_body):
+            req_send = upgraded_body
+        else:
+            # Length changed by 1 byte ('ipps://' vs 'ipp://'); patch uint16 length prefix before URI
+            idx = req_body.find(ipp_uri.encode("utf-8"))
+            if idx >= 2:
+                prefix = req_body[: idx - 2]
+                suffix = req_body[idx + len(ipp_uri) :]
+                ub = used_uri.encode("utf-8")
+                req_send = prefix + struct.pack(">H", len(ub)) + ub + suffix
+            else:
+                req_send = req_body
+        with httpx.Client(verify=False, timeout=timeout) as client:
+            resp = client.post(
+                https_url,
+                content=req_send,
+                headers={"Content-Type": "application/ipp"},
+            )
+    return resp, used_uri
+
+
 def probe_ipp_printer(inkjet_ip: str) -> dict:
     ipp_uri, http_url = _normalize_ipp_urls(inkjet_ip)
     if not http_url:
@@ -107,12 +142,7 @@ def probe_ipp_printer(inkjet_ip: str) -> dict:
         ],
     )
     try:
-        resp = httpx.post(
-            http_url,
-            content=req_body,
-            headers={"Content-Type": "application/ipp"},
-            timeout=4.0,
-        )
+        resp, effective_uri = _post_ipp_with_tls_fallback(http_url, ipp_uri, req_body, timeout=4.0)
     except Exception:
         return {
             "ok": False,
@@ -121,7 +151,7 @@ def probe_ipp_printer(inkjet_ip: str) -> dict:
             "supportsPdf": False,
             "message": (
                 f"Could not reach printer at {inkjet_ip.strip()} (port 631) — "
-                "check its new IP address and make sure it is powered on."
+                "check its IP address and make sure it is powered on."
             ),
         }
 
@@ -129,7 +159,7 @@ def probe_ipp_printer(inkjet_ip: str) -> dict:
         return {
             "ok": False,
             "reachable": False,
-            "ippUri": ipp_uri,
+            "ippUri": effective_uri,
             "supportsPdf": False,
             "message": f"Printer at {inkjet_ip.strip()} returned HTTP {resp.status_code} on IPP port 631.",
         }
@@ -140,7 +170,7 @@ def probe_ipp_printer(inkjet_ip: str) -> dict:
         return {
             "ok": False,
             "reachable": True,
-            "ippUri": ipp_uri,
+            "ippUri": effective_uri,
             "supportsPdf": supports_pdf,
             "message": f"Printer at {inkjet_ip.strip()} responded with {status_label}.",
         }
@@ -148,12 +178,12 @@ def probe_ipp_printer(inkjet_ip: str) -> dict:
     return {
         "ok": True,
         "reachable": True,
-        "ippUri": ipp_uri,
+        "ippUri": effective_uri,
         "supportsPdf": supports_pdf,
         "message": (
-            f"Connected to inkjet at {inkjet_ip.strip()} (PDF IPP ready)."
+            f"Connected to inkjet at {inkjet_ip.strip()} ({effective_uri}, PDF ready)."
             if supports_pdf
-            else f"Reached inkjet at {inkjet_ip.strip()}, but direct PDF IPP isn't advertised — use CUPS (Unraid Docker) or browser print."
+            else f"Reached inkjet at {inkjet_ip.strip()} ({effective_uri}) — CUPS will rasterize wraps for this printer."
         ),
     }
 
@@ -187,10 +217,15 @@ def _dispatch_via_ipp(pdf_bytes: bytes, inkjet_ip: str, job_id: str, spool_path:
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
 
-    ipp_uri, http_url = _normalize_ipp_urls(inkjet_ip)
+    effective_uri = probe.get("ippUri") or _normalize_ipp_urls(inkjet_ip)[0]
+    http_url = (
+        "https://" + effective_uri[len("ipps://") :]
+        if effective_uri.startswith("ipps://")
+        else "http://" + effective_uri[len("ipp://") :]
+    )
     req_body = _build_ipp_request(
         0x0002,  # Print-Job
-        ipp_uri,
+        effective_uri,
         [
             (0x42, "job-name", f"Ex Libris {job_id}".encode("utf-8")),
             (0x49, "document-format", b"application/pdf"),
@@ -198,12 +233,15 @@ def _dispatch_via_ipp(pdf_bytes: bytes, inkjet_ip: str, job_id: str, spool_path:
         payload=pdf_bytes,
     )
     try:
-        resp = httpx.post(
-            http_url,
-            content=req_body,
-            headers={"Content-Type": "application/ipp"},
-            timeout=10.0,
-        )
+        if http_url.startswith("https://"):
+            with httpx.Client(verify=False, timeout=10.0) as client:
+                resp = client.post(
+                    http_url,
+                    content=req_body,
+                    headers={"Content-Type": "application/ipp"},
+                )
+        else:
+            resp, effective_uri = _post_ipp_with_tls_fallback(http_url, effective_uri, req_body, timeout=10.0)
         status_code, status_label = _parse_ipp_status(resp.content)
         if resp.status_code < 400 and 0 <= status_code < 0x0100:
             return {
@@ -211,7 +249,7 @@ def _dispatch_via_ipp(pdf_bytes: bytes, inkjet_ip: str, job_id: str, spool_path:
                 "jobId": job_id,
                 "status": "sent",
                 "dispatchMode": "ipp",
-                "ippUri": ipp_uri,
+                "ippUri": effective_uri,
                 "spoolPath": spool_path,
                 "timestamp": datetime.now(timezone.utc).isoformat(),
             }
@@ -232,17 +270,22 @@ def _dispatch_via_ipp(pdf_bytes: bytes, inkjet_ip: str, job_id: str, spool_path:
 
 
 def sync_cups_queue_uri(queue_name: str, inkjet_ip: str) -> bool:
-    """When running inside Linux/Unraid Docker with CUPS, update the queue URI if IP changes."""
+    """When running inside Linux/Unraid Docker with CUPS, update/create the queue using working ipp/ipps URI."""
     lpadmin_bin = shutil.which("lpadmin")
-    clean_q = (queue_name or "").strip()
-    ipp_uri, _ = _normalize_ipp_urls(inkjet_ip)
-    if not lpadmin_bin or not clean_q or not ipp_uri:
+    clean_q = (queue_name or "").strip().replace(" ", "_")
+    if not lpadmin_bin or not clean_q or not (inkjet_ip or "").strip():
+        return False
+    probe = probe_ipp_printer(inkjet_ip)
+    ipp_uri = probe.get("ippUri") or _normalize_ipp_urls(inkjet_ip)[0]
+    if not ipp_uri:
         return False
     try:
         cmd = [lpadmin_bin, "-p", clean_q, "-E", "-v", ipp_uri, "-m", "everywhere"]
         if config.CUPS_SERVER:
             cmd[1:1] = ["-h", config.CUPS_SERVER]
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=6)
+        if proc.returncode == 0:
+            subprocess.run([lpadmin_bin, "-d", clean_q], capture_output=True, text=True, timeout=4)
         return proc.returncode == 0
     except Exception:
         return False
@@ -252,6 +295,7 @@ def discover_available_printers() -> dict:
     """Discovers active CUPS queues (Linux/Docker) or local Windows printers."""
     printers: list[str] = []
     default_printer: str | None = None
+    discovered_uris: list[str] = []
     source = "none"
 
     lpstat_bin = shutil.which("lpstat")
@@ -279,6 +323,21 @@ def discover_available_printers() -> dict:
                 default_printer = m_d.group(1)
         except Exception:
             pass
+
+        lpinfo_bin = shutil.which("lpinfo")
+        if lpinfo_bin:
+            try:
+                proc_i = subprocess.run([lpinfo_bin, "-v"], capture_output=True, text=True, timeout=4)
+                for line in proc_i.stdout.splitlines():
+                    parts = line.strip().split(None, 1)
+                    if len(parts) == 2 and (
+                        parts[1].startswith("ipp://")
+                        or parts[1].startswith("ipps://")
+                        or parts[1].startswith("dnssd://")
+                    ):
+                        discovered_uris.append(parts[1])
+            except Exception:
+                pass
     elif os.name == "nt":
         source = "windows"
         try:
@@ -303,12 +362,13 @@ def discover_available_printers() -> dict:
         except Exception:
             pass
 
-    if config.CUPS_PRINTER_NAME and config.CUPS_PRINTER_NAME not in printers:
+    if source != "cups" and config.CUPS_PRINTER_NAME and config.CUPS_PRINTER_NAME not in printers:
         printers.insert(0, config.CUPS_PRINTER_NAME)
 
     return {
         "printers": printers,
         "defaultPrinter": default_printer or (config.CUPS_PRINTER_NAME or None),
+        "discoveredNetworkUris": discovered_uris,
         "source": source,
         "envPrinterName": config.CUPS_PRINTER_NAME,
     }

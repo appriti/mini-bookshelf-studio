@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import ftplib
 import json
+import socket
 import ssl
 import time
 from typing import Any
 
-from ..config import PLATES_DIR, SIMULATE_HARDWARE, ensure_data_dirs
+from .. import config
+from ..config import PLATES_DIR, ensure_data_dirs
 
 RESTOCK_PLATES = {
     "mixed-jar": {
@@ -82,7 +84,7 @@ class BambuWorkshopManager:
                 pct = min(100, 8 + int(elapsed * 4))
                 if pct >= 100:
                     p["status"] = "ready"
-                    p["statusLabel"] = f"{'A1 Mini' if p['id'] == 'a1-mini' else 'P1S'} is ready"
+                    p["statusLabel"] = f"{p.get('name', 'Printer')} is ready"
                     p["progressPercent"] = None
                     p["activePlateTitle"] = None
                     p["etaMinutes"] = None
@@ -92,10 +94,141 @@ class BambuWorkshopManager:
                     p["statusLabel"] = f"Printing • {pct}%"
                     p["etaMinutes"] = max(10, round(((100 - pct) / 100.0) * 320))
 
-        return [
-            {k: v for k, v in p.items() if not k.startswith("_")}
-            for p in self._printers.values()
-        ]
+        configured = (admin_config or {}).get("configured3dPrinters") or []
+        if configured:
+            result: list[dict[str, Any]] = []
+            for entry in configured:
+                pid = entry.get("id") or entry.get("model") or "a1-mini"
+                model = entry.get("model") or ("p1s" if "p1s" in str(pid).lower() else "a1-mini")
+                name = entry.get("name") or ("Bambu P1S" if model == "p1s" else "Bambu A1 Mini")
+                bed = "256 × 256 mm" if model == "p1s" else "180 × 180 mm"
+                role = "High-Capacity Plate" if model == "p1s" else "Desk Printer"
+                existing = self._printers.get(pid)
+                if not existing:
+                    existing = {
+                        "id": pid,
+                        "model": model,
+                        "name": name,
+                        "roleLabel": role,
+                        "bedSizeLabel": bed,
+                        "status": "ready",
+                        "statusLabel": f"{name} is ready",
+                        "filamentLabel": entry.get("filamentLabel") or "Matte Ivory PLA",
+                        "progressPercent": None,
+                        "activePlateTitle": None,
+                        "etaMinutes": None,
+                        "_startedAt": None,
+                    }
+                    self._printers[pid] = existing
+                else:
+                    existing["name"] = name
+                    existing["model"] = model
+                    existing["bedSizeLabel"] = bed
+                    existing["filamentLabel"] = entry.get("filamentLabel") or "Matte Ivory PLA"
+                result.append({k: v for k, v in existing.items() if not k.startswith("_")})
+            return result
+
+        # Only return built-in demo printers when SIMULATE_HARDWARE is enabled (e.g. unit tests / preview)
+        if config.SIMULATE_HARDWARE:
+            return [
+                {k: v for k, v in self._printers[pid].items() if not k.startswith("_")}
+                for pid in ("a1-mini", "p1s")
+                if pid in self._printers
+            ]
+        return []
+
+    def test_lan_connection(self, ip: str, access_code: str, serial: str = "") -> dict[str, Any]:
+        clean_ip = (ip or "").strip()
+        clean_code = (access_code or "").strip()
+        if not clean_ip or not clean_code:
+            return {
+                "ok": False,
+                "mqttConnected": False,
+                "ftpsReachable": False,
+                "message": "Enter both the printer IP address and LAN Access Code.",
+            }
+
+        if config.SIMULATE_HARDWARE:
+            return {
+                "ok": True,
+                "mqttConnected": True,
+                "ftpsReachable": True,
+                "message": f"Connected to Bambu printer at {clean_ip} (simulated).",
+            }
+
+        ftps_ok = False
+        try:
+            with socket.create_connection((clean_ip, 990), timeout=3.0):
+                ftps_ok = True
+        except Exception:
+            ftps_ok = False
+
+        mqtt_ok = False
+        mqtt_err = ""
+        try:
+            import paho.mqtt.client as mqtt
+
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+
+            connect_rc: list[int] = []
+            client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+            client.username_pw_set("bblp", clean_code)
+            client.tls_set_context(ctx)
+
+            def _on_connect(cl, userdata, flags, reason_code, properties=None):
+                val = getattr(reason_code, "value", reason_code)
+                try:
+                    connect_rc.append(int(val))
+                except Exception:
+                    connect_rc.append(0 if str(reason_code) == "Success" else 1)
+
+            client.on_connect = _on_connect
+            client.connect(clean_ip, 8883, keepalive=10)
+            client.loop_start()
+            deadline = time.time() + 4.0
+            while time.time() < deadline and not connect_rc:
+                time.sleep(0.1)
+            client.loop_stop()
+            client.disconnect()
+
+            if connect_rc and connect_rc[0] == 0:
+                mqtt_ok = True
+            elif connect_rc:
+                mqtt_err = f"Access Code rejected (MQTT code {connect_rc[0]})."
+            else:
+                mqtt_err = "MQTT handshake timed out on port 8883."
+        except Exception as exc:
+            mqtt_err = str(exc)
+
+        if mqtt_ok and ftps_ok:
+            return {
+                "ok": True,
+                "mqttConnected": True,
+                "ftpsReachable": True,
+                "message": f"Connected to Bambu LAN at {clean_ip} (MQTT 8883 & FTPS 990 ready).",
+            }
+        if mqtt_ok:
+            return {
+                "ok": True,
+                "mqttConnected": True,
+                "ftpsReachable": False,
+                "message": f"MQTT ready at {clean_ip} (port 990 FTPS unreachable — check microSD / firewall).",
+            }
+        if ftps_ok:
+            return {
+                "ok": False,
+                "mqttConnected": False,
+                "ftpsReachable": True,
+                "message": f"Reached {clean_ip} on FTPS 990, but MQTT failed: {mqtt_err}",
+            }
+        return {
+            "ok": False,
+            "mqttConnected": False,
+            "ftpsReachable": False,
+            "message": f"Could not reach Bambu printer at {clean_ip} (ports 8883/990). Ensure LAN Only Mode is on and same subnet.",
+        }
 
     def _dispatch_real_lan_job(
         self,
@@ -153,6 +286,11 @@ class BambuWorkshopManager:
         if not plate_clear_confirmed:
             raise ValueError("Please confirm the build plate is clear and ivory PLA is loaded.")
 
+        configured = (admin_config or {}).get("configured3dPrinters") or []
+        entry = next((c for c in configured if c.get("id") == printer_id), None)
+        if entry:
+            self.get_printers(admin_config)
+
         printer = self._printers.get(printer_id)
         if not printer:
             raise ValueError("Unknown printer.")
@@ -163,18 +301,23 @@ class BambuWorkshopManager:
         if not plate:
             raise ValueError("Unknown restock plate.")
 
-        if not SIMULATE_HARDWARE:
-            ip = admin_config["a1MiniIp"] if printer_id == "a1-mini" else admin_config["p1sIp"]
-            code = (
-                admin_config["a1MiniAccessCode"]
-                if printer_id == "a1-mini"
-                else admin_config["p1sAccessCode"]
-            )
-            serial = (
-                admin_config["a1MiniSerial"]
-                if printer_id == "a1-mini"
-                else admin_config["p1sSerial"]
-            )
+        if not config.SIMULATE_HARDWARE:
+            if entry:
+                ip = entry.get("ip", "")
+                code = entry.get("accessCode", "")
+                serial = entry.get("serial", "")
+            else:
+                ip = admin_config["a1MiniIp"] if printer_id == "a1-mini" else admin_config["p1sIp"]
+                code = (
+                    admin_config["a1MiniAccessCode"]
+                    if printer_id == "a1-mini"
+                    else admin_config["p1sAccessCode"]
+                )
+                serial = (
+                    admin_config["a1MiniSerial"]
+                    if printer_id == "a1-mini"
+                    else admin_config["p1sSerial"]
+                )
             self._dispatch_real_lan_job(ip, code, serial, plate["filename"])
 
         printer["status"] = "printing"

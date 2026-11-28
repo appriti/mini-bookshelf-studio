@@ -34,6 +34,16 @@ export interface RestockPlate {
 
 export type BookSizeMode = 'dimensional' | 'standard-only';
 
+export interface Configured3dPrinter {
+  id: string;
+  model: BambuPrinterId;
+  name: string;
+  ip: string;
+  accessCode: string;
+  serial: string;
+  filamentLabel?: string;
+}
+
 export interface AdminConfig {
   a1MiniIp: string;
   a1MiniAccessCode: string;
@@ -48,4 +58,6 @@ export interface AdminConfig {
   bookSizeMode: BookSizeMode;
   nfcEnabled: boolean;
   defaultBackCoverStyle: BackCoverStyle;
+  wrapBleedEnabled?: boolean;
+  configured3dPrinters?: Configured3dPrinter[];
 }

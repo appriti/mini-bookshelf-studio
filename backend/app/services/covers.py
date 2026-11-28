@@ -184,12 +184,12 @@ class CoverFetchJobManager:
             if book_ids:
                 placeholders = ",".join("?" for _ in book_ids)
                 rows = conn.execute(
-                    f"SELECT id, isbn, title, author, custom_cover_path FROM books WHERE id IN ({placeholders})",
+                    f"SELECT id, isbn, title, author, cover_mode, publisher_cover_url, custom_cover_path FROM books WHERE id IN ({placeholders})",
                     book_ids,
                 ).fetchall()
             else:
                 rows = conn.execute(
-                    "SELECT id, isbn, title, author, custom_cover_path FROM books"
+                    "SELECT id, isbn, title, author, cover_mode, publisher_cover_url, custom_cover_path FROM books"
                 ).fetchall()
 
         targets = []
@@ -198,6 +198,27 @@ class CoverFetchJobManager:
                 continue
             cached = get_cached_cover_path(r["id"], "publisher")
             if cached.exists() and cached.stat().st_size > 1200:
+                local_url = f"/api/books/{r['id']}/cover-image?kind=publisher"
+                if r["cover_mode"] != "publisher" or r["publisher_cover_url"] != local_url:
+                    palette = extract_palette_from_bytes(cached.read_bytes())
+                    with db_session() as conn:
+                        if palette:
+                            conn.execute(
+                                """
+                                UPDATE books
+                                SET cover_mode = 'publisher',
+                                    publisher_cover_url = ?,
+                                    palette_swatches_json = ?,
+                                    spine_color = ?
+                                WHERE id = ?
+                                """,
+                                (local_url, json.dumps(palette), palette[0], r["id"]),
+                            )
+                        else:
+                            conn.execute(
+                                "UPDATE books SET cover_mode = 'publisher', publisher_cover_url = ? WHERE id = ?",
+                                (local_url, r["id"]),
+                            )
                 continue
             targets.append(
                 {

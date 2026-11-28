@@ -417,3 +417,86 @@ def test_reset_library_preserves_config_and_stays_empty(client: TestClient):
     assert starter.status_code == 200
     assert starter.json()["bookCount"] == 16
     assert len(client.get("/api/books").json()) == 16
+
+
+def test_clean_search_ipp_426_fallback_cover_heal_and_bambu_test(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    import app.services.covers as covers
+    import app.services.inkjet as inkjet
+    import app.config as config
+
+    # Empty search returns [] (no hardcoded random test books)
+    empty_search = client.get("/api/intake/search?q=")
+    assert empty_search.status_code == 200
+    assert empty_search.json() == []
+
+    # Configured 3D printers list + Bambu LAN test endpoint
+    bambu_test = client.post(
+        "/api/workshop/bambu-test",
+        json={"ip": "192.168.2.12", "accessCode": "759ac8b0", "serial": "0309CA"},
+    )
+    assert bambu_test.status_code == 200
+    assert bambu_test.json()["ok"] is True
+
+    # IPP HTTP 426 automatically upgrades to HTTPS/IPPS
+    calls: list[str] = []
+
+    class FakeResp:
+        def __init__(self, code: int, content: bytes):
+            self.status_code = code
+            self.content = content
+
+    def fake_post(url, content=b"", headers=None, timeout=4.0):
+        calls.append(url)
+        return FakeResp(426, b"")
+
+    class FakeHttpsClient:
+        def __init__(self, verify=False, timeout=4.0):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, url, content=b"", headers=None):
+            calls.append(url)
+            return FakeResp(200, b"\x02\x00\x00\x00\x00\x00\x00\x01application/pdf")
+
+    monkeypatch.setattr(inkjet.httpx, "post", fake_post)
+    monkeypatch.setattr(inkjet.httpx, "Client", FakeHttpsClient)
+    probe = inkjet.probe_ipp_printer("192.168.2.20")
+    assert probe["ok"] is True
+    assert probe["ippUri"] == "ipps://192.168.2.20:631/ipp/print"
+    assert calls[0].startswith("http://") and calls[1].startswith("https://")
+
+    # Cached cover on disk automatically heals DB row when start_bulk_fetch runs
+    img = Image.new("RGB", (240, 360))
+    for y in range(360):
+        for x in range(240):
+            img.putpixel((x, y), ((x * 3) % 255, (y * 2) % 255, ((x + y) * 5) % 255))
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", quality=92)
+    assert len(buf.getvalue()) > 1200
+    cached_path = covers.get_cached_cover_path("bk-11", "publisher")
+    cached_path.parent.mkdir(parents=True, exist_ok=True)
+    cached_path.write_bytes(buf.getvalue())
+
+    fetch_status = client.post("/api/books/fetch-missing-covers")
+    assert fetch_status.status_code == 200
+    healed = client.get("/api/books/bk-11").json()
+    assert healed["coverMode"] == "publisher"
+    assert healed["publisherCoverUrl"] == "/api/books/bk-11/cover-image?kind=publisher"
+
+    # Wrap bleed toggle (False default vs True) produces valid PDFs
+    cfg = client.get("/api/workshop/config").json()
+    assert cfg["wrapBleedEnabled"] is False
+    cfg["wrapBleedEnabled"] = True
+    assert client.put("/api/workshop/config", json=cfg).json()["wrapBleedEnabled"] is True
+    pdf = client.post("/api/print/pdf", json={"bookIds": ["bk-11"], "mode": "avery-94237"})
+    assert pdf.status_code == 200
+    assert pdf.content.startswith(b"%PDF-")
+
+    assert config.SIMULATE_HARDWARE is True

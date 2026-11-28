@@ -90,6 +90,7 @@ def build_wrap_pdf(payload: PrintRequest):
         used_slots=used_slots,
         book_size_mode=admin_config.get("bookSizeMode", "dimensional"),
         default_back_cover_style=admin_config.get("defaultBackCoverStyle", "quote"),
+        wrap_bleed_enabled=bool(admin_config.get("wrapBleedEnabled", False)),
     )
     return Response(
         content=pdf_bytes,
@@ -164,6 +165,7 @@ def send_to_inkjet(payload: PrintRequest):
             used_slots=used_slots,
             book_size_mode=book_size_mode,
             default_back_cover_style=admin_config.get("defaultBackCoverStyle", "quote"),
+            wrap_bleed_enabled=bool(admin_config.get("wrapBleedEnabled", False)),
         )
 
     # Always attempt real hardware dispatch BEFORE modifying slots or book statuses

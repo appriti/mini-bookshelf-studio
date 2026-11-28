@@ -65,7 +65,10 @@ export const RestockPlateGrid: React.FC<RestockPlateGridProps> = ({
 
       <div className="space-y-2.5">
         {RESTOCK_PLATES.map((plate) => {
-          const spec = plate.countsByPrinter[printerId];
+          const modelKey: BambuPrinterId =
+            (selectedPrinter as { model?: BambuPrinterId } | undefined)?.model ??
+            (printerId === 'p1s' ? 'p1s' : 'a1-mini');
+          const spec = plate.countsByPrinter[modelKey] ?? plate.countsByPrinter['a1-mini'];
           const isSingleStd = bookSizeMode === 'standard-only';
           const isRecommended = isSingleStd && plate.id === 'standard-only';
           const isOtherInSingleMode = isSingleStd && plate.id !== 'standard-only';

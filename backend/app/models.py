@@ -143,9 +143,25 @@ class NfcClaimRequest(BaseModel):
 
 
 class RestockRequest(BaseModel):
-    printerId: BambuPrinterId
+    printerId: str
     plateId: str
     plateClearConfirmed: bool = False
+
+
+class Configured3dPrinter(BaseModel):
+    id: str
+    model: BambuPrinterId = "a1-mini"
+    name: str
+    ip: str
+    accessCode: str
+    serial: str = ""
+    filamentLabel: str = "Matte Ivory PLA"
+
+
+class BambuTestRequest(BaseModel):
+    ip: str
+    accessCode: str
+    serial: str = ""
 
 
 class SharePayload(BaseModel):
@@ -178,3 +194,5 @@ class AdminConfigModel(BaseModel):
     bookSizeMode: BookSizeMode = "dimensional"
     nfcEnabled: bool = True
     defaultBackCoverStyle: BackCoverStyle = "quote"
+    wrapBleedEnabled: bool = False
+    configured3dPrinters: list[Configured3dPrinter] = Field(default_factory=list)

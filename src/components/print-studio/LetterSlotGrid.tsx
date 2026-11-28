@@ -8,6 +8,8 @@ interface LetterSlotGridProps {
   mode: 'avery-94237' | 'letter-10up';
   usedSlots: number[];
   selectedBooks: Book[];
+  previewBookId?: string | null;
+  onSelectPreview?: (bookId: string) => void;
   onToggleSlotUsed: (slotIdx: number) => void;
   onResetSheet: () => void;
 }
@@ -16,6 +18,8 @@ export const LetterSlotGrid: React.FC<LetterSlotGridProps> = ({
   mode,
   usedSlots,
   selectedBooks,
+  previewBookId,
+  onSelectPreview,
   onToggleSlotUsed,
   onResetSheet,
 }) => {
@@ -109,12 +113,19 @@ export const LetterSlotGrid: React.FC<LetterSlotGridProps> = ({
           {slots.map((slotIdx) => {
             const isUsed = usedSlots.includes(slotIdx);
             const assigned = assignedMap.get(slotIdx);
+            const isPreviewed = Boolean(assigned && previewBookId && assigned.id === previewBookId);
 
             return (
               <button
                 key={slotIdx}
                 type="button"
-                onClick={() => onToggleSlotUsed(slotIdx)}
+                onClick={() => {
+                  if (assigned && onSelectPreview && !isPreviewed) {
+                    onSelectPreview(assigned.id);
+                    return;
+                  }
+                  onToggleSlotUsed(slotIdx);
+                }}
                 className="relative flex h-[62px] items-center justify-center overflow-hidden rounded-lg border transition-all"
                 style={{
                   borderColor: assigned
@@ -123,6 +134,7 @@ export const LetterSlotGrid: React.FC<LetterSlotGridProps> = ({
                       ? 'var(--border-hairline)'
                       : '#D4CBB8',
                   borderStyle: assigned ? 'solid' : 'dashed',
+                  boxShadow: isPreviewed ? '0 0 0 2px rgba(184, 93, 59, 0.25)' : 'none',
                   backgroundColor: isUsed
                     ? 'rgba(229, 220, 203, 0.42)'
                     : assigned

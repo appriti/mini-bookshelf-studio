@@ -101,25 +101,30 @@ def infer_thickness_tier(page_count: int) -> str:
 async def search_books_live(query: str) -> list[dict[str, Any]]:
     q = query.strip()
     if not q:
-        return CURATED_FALLBACK_CATALOG
-
-    q_lower = q.lower()
-    local_matches = [
-        item
-        for item in CURATED_FALLBACK_CATALOG
-        if q_lower in item["title"].lower()
-        or q_lower in item["author"].lower()
-        or q_lower in item["isbn"]
-        or q_lower in item["genre"].lower()
-    ]
+        return []
 
     remote_results: list[dict[str, Any]] = []
-    try:
-        async with httpx.AsyncClient(timeout=4.5) as client:
-            resp = await client.get(
-                "https://openlibrary.org/search.json",
-                params={"q": q, "limit": 6, "fields": "key,title,author_name,isbn,number_of_pages_median,subject"},
+    seen_titles: set[str] = set()
+    clean_q_digits = "".join(ch for ch in q if ch.isdigit() or ch.upper() == "X")
+    is_isbn_query = len(clean_q_digits) in (10, 13) and clean_q_digits.isdigit()
+
+    async with httpx.AsyncClient(timeout=5.5) as client:
+        # 1. Open Library Search
+        try:
+            ol_params = (
+                {
+                    "isbn": clean_q_digits,
+                    "limit": 4,
+                    "fields": "key,title,author_name,isbn,number_of_pages_median,subject,cover_i",
+                }
+                if is_isbn_query
+                else {
+                    "q": q,
+                    "limit": 8,
+                    "fields": "key,title,author_name,isbn,number_of_pages_median,subject,cover_i",
+                }
             )
+            resp = await client.get("https://openlibrary.org/search.json", params=ol_params)
             if resp.status_code == 200:
                 docs = resp.json().get("docs") or []
                 for idx, doc in enumerate(docs):
@@ -127,11 +132,27 @@ async def search_books_live(query: str) -> list[dict[str, Any]]:
                     authors = doc.get("author_name") or []
                     if not title or not authors:
                         continue
+                    norm_key = f"{title.lower().strip()}::{authors[0].lower().strip()}"
+                    if norm_key in seen_titles:
+                        continue
+                    seen_titles.add(norm_key)
                     isbns = [i for i in (doc.get("isbn") or []) if len(i) in (10, 13)]
-                    isbn = next((i for i in isbns if len(i) == 13), isbns[0] if isbns else "")
+                    isbn = clean_q_digits if is_isbn_query else next(
+                        (i for i in isbns if len(i) == 13), isbns[0] if isbns else ""
+                    )
                     pages = int(doc.get("number_of_pages_median") or 320)
                     subjects = doc.get("subject") or []
                     genre = subjects[0] if subjects else "Fiction"
+                    cover_i = doc.get("cover_i")
+                    cover_url = (
+                        f"https://covers.openlibrary.org/b/id/{cover_i}-M.jpg?default=false"
+                        if cover_i
+                        else (
+                            f"https://covers.openlibrary.org/b/isbn/{isbn}-M.jpg?default=false"
+                            if isbn
+                            else None
+                        )
+                    )
                     pal = PALETTES[idx % len(PALETTES)]
                     remote_results.append(
                         {
@@ -144,17 +165,70 @@ async def search_books_live(query: str) -> list[dict[str, Any]]:
                             "coverPattern": PATTERNS[idx % len(PATTERNS)],
                             "paletteSwatches": pal,
                             "coverAccent": pal[2],
+                            "coverUrl": cover_url,
                             "goodreadsUrl": f"https://www.goodreads.com/search?q={quote_plus(title + ' ' + authors[0])}",
                         }
                     )
-    except Exception:
-        pass
+        except Exception:
+            pass
 
-    combined = local_matches + [
-        r for r in remote_results if all(r["title"].lower() != m["title"].lower() for m in local_matches)
-    ]
-    if combined:
-        return combined[:8]
+        # 2. Google Books fallback / enrichment (especially reliable for ISBN scans & KU indies)
+        if len(remote_results) < 4:
+            try:
+                gb_q = f"isbn:{clean_q_digits}" if is_isbn_query else q
+                gb = await client.get(
+                    "https://www.googleapis.com/books/v1/volumes",
+                    params={"q": gb_q, "maxResults": 6},
+                )
+                if gb.status_code == 200:
+                    for idx, item in enumerate(gb.json().get("items") or []):
+                        info = item.get("volumeInfo") or {}
+                        title = info.get("title")
+                        authors = info.get("authors") or []
+                        if not title or not authors:
+                            continue
+                        norm_key = f"{title.lower().strip()}::{authors[0].lower().strip()}"
+                        if norm_key in seen_titles:
+                            continue
+                        seen_titles.add(norm_key)
+                        ids = info.get("industryIdentifiers") or []
+                        isbn13 = next(
+                            (x.get("identifier", "") for x in ids if x.get("type") == "ISBN_13"),
+                            "",
+                        )
+                        isbn10 = next(
+                            (x.get("identifier", "") for x in ids if x.get("type") == "ISBN_10"),
+                            "",
+                        )
+                        isbn = clean_q_digits if is_isbn_query else (isbn13 or isbn10)
+                        pages = int(info.get("pageCount") or 320)
+                        cats = info.get("categories") or []
+                        genre = cats[0] if cats else "Fiction"
+                        links = info.get("imageLinks") or {}
+                        cover_url = (links.get("thumbnail") or links.get("smallThumbnail") or "").replace(
+                            "http://", "https://"
+                        ) or None
+                        pal = PALETTES[(len(remote_results) + idx) % len(PALETTES)]
+                        remote_results.append(
+                            {
+                                "tempId": f"gb-{idx}-{isbn or title[:6]}",
+                                "title": title,
+                                "author": authors[0],
+                                "pageCount": max(110, pages),
+                                "genre": str(genre)[:28],
+                                "isbn": isbn,
+                                "coverPattern": PATTERNS[(len(remote_results) + idx) % len(PATTERNS)],
+                                "paletteSwatches": pal,
+                                "coverAccent": pal[2],
+                                "coverUrl": cover_url,
+                                "goodreadsUrl": f"https://www.goodreads.com/search?q={quote_plus(title + ' ' + authors[0])}",
+                            }
+                        )
+            except Exception:
+                pass
+
+    if remote_results:
+        return remote_results[:8]
 
     return [
         {
@@ -163,7 +237,7 @@ async def search_books_live(query: str) -> list[dict[str, Any]]:
             "author": "Added by Hand",
             "pageCount": 328,
             "genre": "Fiction",
-            "isbn": "9781000000001",
+            "isbn": clean_q_digits if is_isbn_query else "",
             "coverPattern": "editorial",
             "paletteSwatches": ["#4B5E54", "#B85D3B", "#EFE3CE", "#29322D"],
             "coverAccent": "#F6EBD8",

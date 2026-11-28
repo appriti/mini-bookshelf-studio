@@ -6,7 +6,13 @@ from fastapi import APIRouter, HTTPException
 
 from .. import config
 from ..database import DEFAULT_ADMIN_CONFIG, db_session, reset_library
-from ..models import AdminConfigModel, InkjetTestRequest, ResetLibraryRequest, RestockRequest
+from ..models import (
+    AdminConfigModel,
+    BambuTestRequest,
+    InkjetTestRequest,
+    ResetLibraryRequest,
+    RestockRequest,
+)
 from ..services.bambu import bambu_manager
 from ..services.inkjet import (
     discover_available_printers,
@@ -21,6 +27,20 @@ def _load_admin_config(conn) -> dict:
     row = conn.execute("SELECT value_json FROM studio_settings WHERE key = 'admin_config'").fetchone()
     saved = json.loads(row["value_json"]) if row else {}
     cfg = {**DEFAULT_ADMIN_CONFIG, **saved}
+
+    # Auto-migrate existing customized A1 Mini IP into configured3dPrinters if missing
+    if "configured3dPrinters" not in saved and saved.get("a1MiniIp") and saved.get("a1MiniIp") != DEFAULT_ADMIN_CONFIG["a1MiniIp"]:
+        cfg["configured3dPrinters"] = [
+            {
+                "id": "a1-mini",
+                "model": "a1-mini",
+                "name": "Bambu A1 Mini",
+                "ip": saved.get("a1MiniIp", ""),
+                "accessCode": saved.get("a1MiniAccessCode", ""),
+                "serial": saved.get("a1MiniSerial", ""),
+                "filamentLabel": "Matte Ivory PLA",
+            }
+        ]
 
     # Auto-relay CUPS printer queue name from Docker/Unraid env or live CUPS default
     current_queue = (cfg.get("cupsPrinterName") or "").strip()
@@ -45,11 +65,14 @@ def get_inkjet_printers():
 
 @router.post("/inkjet-test")
 def test_inkjet(payload: InkjetTestRequest):
-    with db_session() as conn:
-        cfg = _load_admin_config(conn)
-    queue = (payload.cupsPrinterName or cfg.get("cupsPrinterName", "")).strip()
-    ip = (payload.inkjetIp if payload.inkjetIp != "" else cfg.get("inkjetIp", "")).strip()
+    queue = payload.cupsPrinterName.strip()
+    ip = payload.inkjetIp.strip()
     return test_inkjet_connection(queue, ip)
+
+
+@router.post("/bambu-test")
+def test_bambu_printer(payload: BambuTestRequest):
+    return bambu_manager.test_lan_connection(payload.ip, payload.accessCode, payload.serial)
 
 
 @router.get("/printers")
