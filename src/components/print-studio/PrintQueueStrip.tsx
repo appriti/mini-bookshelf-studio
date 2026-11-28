@@ -20,6 +20,7 @@ interface PrintQueueStripProps {
   onCustomizeBook: (book: Book) => void;
   onMovePrintedToShelved?: (bookIds: string[]) => void;
   onMovePrintedToQueue?: (bookIds: string[]) => void;
+  onMarkSelectedDone?: (bookIds: string[]) => void;
 }
 
 export const PrintQueueStrip: React.FC<PrintQueueStripProps> = ({
@@ -34,6 +35,7 @@ export const PrintQueueStrip: React.FC<PrintQueueStripProps> = ({
   onCustomizeBook,
   onMovePrintedToShelved,
   onMovePrintedToQueue,
+  onMarkSelectedDone,
 }) => {
   const [activeTab, setActiveTab] = useState<PrintQueueTab>('queued');
   const [searchQuery, setSearchQuery] = useState('');
@@ -128,13 +130,13 @@ export const PrintQueueStrip: React.FC<PrintQueueStripProps> = ({
       </div>
 
       {/* Sheet Picker Header + Quick Actions */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
           <strong style={{ color: 'var(--ink-primary)' }}>{selectedIds.length}</strong> of{' '}
           {openSlotCount} sheet slots filled
         </p>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => onFillSheet(filteredBooks.map((b) => b.id))}
@@ -163,6 +165,17 @@ export const PrintQueueStrip: React.FC<PrintQueueStripProps> = ({
             >
               <Eraser className="h-3 w-3" />
               <span>Clear</span>
+            </button>
+          )}
+
+          {activeTab === 'queued' && selectedIds.length > 0 && onMarkSelectedDone && (
+            <button
+              type="button"
+              onClick={() => onMarkSelectedDone(selectedIds)}
+              className="px-1.5 py-1 text-[11px] font-medium underline underline-offset-2 transition-colors"
+              style={{ color: 'var(--accent-sage)' }}
+            >
+              {nfcEnabled ? 'Mark Printed' : 'Mark Shelved'}
             </button>
           )}
         </div>

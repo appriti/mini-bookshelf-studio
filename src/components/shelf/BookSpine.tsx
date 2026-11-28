@@ -30,8 +30,9 @@ export const BookSpine: React.FC<BookSpineProps> = ({
   const effectiveTier = getEffectiveTier(book.thicknessTier, bookSizeMode);
   const tier = TIER_DIMENSIONS[effectiveTier];
 
-  // When NFC is turned off, every book renders in full-color solid binding on the shelf
-  const isGhost = nfcEnabled && (book.status === 'queued' || book.status === 'printed');
+  // Ghost spines indicate books not yet physically on the shelf:
+  // NFC On -> queued or printed (awaiting NFC tap); NFC Off -> queued (awaiting print)
+  const isGhost = nfcEnabled ? book.status !== 'shelved' : book.status === 'queued';
   const ink = isGhost ? '#4D453E' : getSpineInkColor(book.spineColor);
   const lastName = book.author.split(' ').slice(-1)[0];
 
@@ -44,7 +45,11 @@ export const BookSpine: React.FC<BookSpineProps> = ({
       onDragOver={onDragOver}
       onDrop={onDrop}
       aria-label={`${book.title} by ${book.author} (${
-        isGhost ? 'Waiting to print or pair' : 'Shelved'
+        book.status === 'printed' && nfcEnabled
+          ? 'Printed — awaiting NFC tap'
+          : isGhost
+            ? 'Waiting to print'
+            : 'Shelved'
       })`}
       className={`group relative shrink-0 flex flex-col items-center justify-between py-2 px-0.5 transition-transform duration-150 hover:-translate-y-1 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 ${
         isGhost ? 'book-spine-ghost' : 'book-spine-convex'

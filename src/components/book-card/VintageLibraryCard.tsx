@@ -22,6 +22,7 @@ export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) 
     deleteBook,
     queueBookForReprint,
     claimNfcTag,
+    pushToast,
     bookSizeMode,
     nfcEnabled,
   } = useStudio();
@@ -268,6 +269,79 @@ export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) 
                 'Imported without a public review—add your favorite quotes or memories below.'}
             </p>
           </div>
+
+          {/* Minimalist Status Override Pill */}
+          {(() => {
+            const statusOptions: { value: 'queued' | 'printed' | 'shelved'; label: string }[] = nfcEnabled
+              ? [
+                  { value: 'queued', label: 'To Print' },
+                  { value: 'printed', label: 'Printed' },
+                  { value: 'shelved', label: 'Shelved' },
+                ]
+              : [
+                  { value: 'queued', label: 'To Print' },
+                  { value: 'shelved', label: 'Shelved' },
+                ];
+            const activeStatus =
+              !nfcEnabled && book.status === 'printed' ? 'shelved' : book.status;
+
+            return (
+              <div
+                role="group"
+                aria-label="Physical shelf status"
+                className={`grid gap-1 rounded-xl border p-1 ${
+                  nfcEnabled ? 'grid-cols-3' : 'grid-cols-2'
+                }`}
+                style={{
+                  backgroundColor: 'rgba(246, 242, 233, 0.55)',
+                  borderColor: 'var(--border-hairline)',
+                }}
+              >
+                {statusOptions.map((opt) => {
+                  const isActive = activeStatus === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => {
+                        if (isActive) return;
+                        const shelfLocation =
+                          opt.value === 'shelved'
+                            ? `${book.finishYear} Top Ledge`
+                            : opt.value === 'printed'
+                              ? 'Waiting to Pair'
+                              : 'Print Queue';
+                        updateBook(book.id, { status: opt.value, shelfLocation });
+                        pushToast(
+                          opt.value === 'shelved'
+                            ? `Marked "${book.title}" shelved`
+                            : opt.value === 'printed'
+                              ? `Marked "${book.title}" printed`
+                              : `Moved "${book.title}" to To Print`,
+                          opt.value === 'shelved' ? 'sage' : 'warm'
+                        );
+                      }}
+                      className="min-h-[34px] rounded-lg px-2 py-1 text-[11px] font-medium transition-all"
+                      style={{
+                        backgroundColor: isActive ? 'var(--bg-surface)' : 'transparent',
+                        color: isActive
+                          ? opt.value === 'shelved'
+                            ? 'var(--accent-sage)'
+                            : opt.value === 'queued'
+                              ? 'var(--accent-primary)'
+                              : 'var(--ink-primary)'
+                          : 'var(--ink-secondary)',
+                        boxShadow: isActive ? '0 1px 3px rgba(36, 31, 28, 0.08)' : 'none',
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
 
           {/* Quiet Actions Row */}
           <div className={`grid gap-2 pt-1 ${nfcEnabled ? 'grid-cols-3' : 'grid-cols-2'}`}>

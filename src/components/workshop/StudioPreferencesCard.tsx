@@ -131,13 +131,13 @@ export const StudioPreferencesCard: React.FC = () => {
               <BookCopy className="h-3 w-3" />
               <span>NFC Off</span>
             </p>
-            <p className="text-[10px] opacity-85">Full shelf colors</p>
+            <p className="text-[10px] opacity-85">Solid once printed</p>
           </button>
         </div>
         <p className="text-[11px] leading-snug" style={{ color: 'var(--ink-secondary)' }}>
           {nfcEnabled
             ? 'New books show dashed ghost spines until printed and NFC-tapped.'
-            : 'All books appear with full-color solid spines right away—printing marks them shelved automatically.'}
+            : 'Unprinted books stay ghosted until printed—no NFC tap needed to shelve.'}
         </p>
       </div>
 

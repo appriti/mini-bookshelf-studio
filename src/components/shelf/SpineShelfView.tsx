@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpDown, Check, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpDown, Check, RotateCcw, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useStudio } from '../../state/StudioContext';
 import type { Book } from '../../types/book';
@@ -12,8 +12,14 @@ interface SpineShelfViewProps {
 
 export const SpineShelfView: React.FC<SpineShelfViewProps> = ({ books }) => {
   const navigate = useNavigate();
-  const { reorderShelfBooks, setLastViewedBookId, pushToast, bookSizeMode, nfcEnabled } =
-    useStudio();
+  const {
+    reorderShelfBooks,
+    setLastViewedBookId,
+    updateBook,
+    pushToast,
+    bookSizeMode,
+    nfcEnabled,
+  } = useStudio();
   const [reorderMode, setReorderMode] = useState(false);
   const [selectedMoveId, setSelectedMoveId] = useState<string | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
@@ -46,8 +52,10 @@ export const SpineShelfView: React.FC<SpineShelfViewProps> = ({ books }) => {
     return rows;
   }, [bookSizeMode, sortedBooks]);
 
-  const shelvedCount = nfcEnabled ? books.filter((b) => b.status === 'shelved').length : books.length;
-  const ghostCount = nfcEnabled ? books.length - shelvedCount : 0;
+  const shelvedCount = books.filter((b) =>
+    nfcEnabled ? b.status === 'shelved' : b.status !== 'queued'
+  ).length;
+  const ghostCount = books.length - shelvedCount;
 
   const moveBookBy = (bookId: string, delta: -1 | 1) => {
     const ids = sortedBooks.map((b) => b.id);
@@ -86,14 +94,16 @@ export const SpineShelfView: React.FC<SpineShelfViewProps> = ({ books }) => {
             />
             <span>{shelvedCount} Shelved</span>
           </span>
-          {nfcEnabled && (
+          {ghostCount > 0 && (
             <span className="inline-flex items-center gap-1.5">
               <span
                 className="h-2.5 w-2.5 rounded-sm border border-dashed"
                 style={{ borderColor: 'var(--ink-secondary)' }}
                 aria-hidden="true"
               />
-              <span>{ghostCount} Waiting</span>
+              <span>
+                {ghostCount} {nfcEnabled ? 'Waiting' : 'To Print'}
+              </span>
             </span>
           )}
         </div>
@@ -130,28 +140,71 @@ export const SpineShelfView: React.FC<SpineShelfViewProps> = ({ books }) => {
               ? `Moving "${sortedBooks.find((b) => b.id === selectedMoveId)?.title}"`
               : 'Tap any spine (or drag) to rearrange'}
           </p>
-          {selectedMoveId && (
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => moveBookBy(selectedMoveId, -1)}
-                aria-label="Move spine left"
-                className="flex h-9 w-9 items-center justify-center rounded-full border"
-                style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => moveBookBy(selectedMoveId, 1)}
-                aria-label="Move spine right"
-                className="flex h-9 w-9 items-center justify-center rounded-full border"
-                style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
-              >
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </div>
-          )}
+          {selectedMoveId && (() => {
+            const selectedBook = sortedBooks.find((b) => b.id === selectedMoveId);
+            const selectedIsGhost = selectedBook
+              ? nfcEnabled
+                ? selectedBook.status !== 'shelved'
+                : selectedBook.status === 'queued'
+              : false;
+            return (
+              <div className="flex items-center gap-1.5 shrink-0">
+                {selectedBook && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextStatus = selectedIsGhost ? 'shelved' : 'queued';
+                      updateBook(selectedBook.id, {
+                        status: nextStatus,
+                        shelfLocation:
+                          nextStatus === 'shelved'
+                            ? `${selectedBook.finishYear} Top Ledge`
+                            : 'Print Queue',
+                      });
+                      pushToast(
+                        nextStatus === 'shelved'
+                          ? `Marked "${selectedBook.title}" shelved`
+                          : `Moved "${selectedBook.title}" back to print`,
+                        nextStatus === 'shelved' ? 'sage' : 'warm'
+                      );
+                    }}
+                    aria-label={selectedIsGhost ? 'Mark book shelved' : 'Move book back to print'}
+                    title={selectedIsGhost ? 'Mark shelved' : 'Move back to To Print'}
+                    className="flex h-9 w-9 items-center justify-center rounded-full border transition-colors"
+                    style={{
+                      borderColor: selectedIsGhost ? 'var(--accent-sage)' : 'var(--border-hairline)',
+                      color: selectedIsGhost ? 'var(--accent-sage)' : 'var(--ink-secondary)',
+                      backgroundColor: selectedIsGhost ? '#EDF3EE' : 'transparent',
+                    }}
+                  >
+                    {selectedIsGhost ? (
+                      <Check className="h-4 w-4" />
+                    ) : (
+                      <RotateCcw className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => moveBookBy(selectedMoveId, -1)}
+                  aria-label="Move spine left"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border"
+                  style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => moveBookBy(selectedMoveId, 1)}
+                  aria-label="Move spine right"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border"
+                  style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
+                >
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            );
+          })()}
         </div>
       )}
 

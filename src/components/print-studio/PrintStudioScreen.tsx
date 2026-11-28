@@ -205,6 +205,17 @@ export const PrintStudioScreen: React.FC = () => {
             await bulkUpdateBookStatus(ids, 'queued');
             pushToast(`Moved ${ids.length} books back to To Print`);
           }}
+          onMarkSelectedDone={async (ids) => {
+            const targetStatus = nfcEnabled ? 'printed' : 'shelved';
+            await bulkUpdateBookStatus(ids, targetStatus);
+            clearPrintSelection();
+            pushToast(
+              targetStatus === 'shelved'
+                ? `Marked ${ids.length} book${ids.length === 1 ? '' : 's'} shelved`
+                : `Marked ${ids.length} book${ids.length === 1 ? '' : 's'} printed`,
+              'sage'
+            );
+          }}
         />
 
         {/* Live Flat-Wrap Spotlight */}
