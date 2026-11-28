@@ -586,6 +586,28 @@ def _draw_single_wrap(
     c.restoreState()
 
 
+def _get_letter_grid(mode: str, sheet_layout_config: dict | None = None) -> tuple[int, int, float, float, float, float]:
+    """Returns (cols, rows, left_margin_pt, top_margin_pt, col_pitch_pt, row_pitch_pt)."""
+    cfg = sheet_layout_config or {}
+    if mode == "letter-10up":
+        cols, rows = 2, 5
+        top_mm = float(cfg.get("plsTopMarginMm", 6.35))
+        left_mm = float(cfg.get("plsLeftMarginMm", 30.16))
+        col_gap_mm = float(cfg.get("plsColGapMm", 3.18))
+        row_gap_mm = float(cfg.get("plsRowGapMm", 3.18))
+        return (
+            cols,
+            rows,
+            left_mm * mm,
+            top_mm * mm,
+            (TOTAL_WRAP_MM + col_gap_mm) * mm,
+            (BLANK_HEIGHT_MM + row_gap_mm) * mm,
+        )
+
+    # Avery 94237 2x4 Print-to-the-Edge 2" x 3" labels
+    return (2, 4, 22.225 * mm, 12.7 * mm, 95.25 * mm, 63.5 * mm)
+
+
 def generate_wraps_pdf_bytes(
     books: Iterable[dict],
     mode: str,
@@ -593,6 +615,7 @@ def generate_wraps_pdf_bytes(
     book_size_mode: str = "dimensional",
     default_back_cover_style: str = "quote",
     wrap_bleed_enabled: bool = False,
+    sheet_layout_config: dict | None = None,
 ) -> bytes:
     book_list = list(books)
     buf = io.BytesIO()
@@ -627,20 +650,9 @@ def generate_wraps_pdf_bytes(
 
     c = canvas.Canvas(buf, pagesize=(US_LETTER_W, US_LETTER_H))
     used_set = set(used_slots or [])
-
-    if mode == "letter-10up":
-        cols, rows = 2, 5
-        left_margin = 24.5 * mm
-        top_margin = 12.7 * mm
-        col_pitch = 90.0 * mm
-        row_pitch = 51.8 * mm
-    else:
-        # Avery 94237 2x4 Print-to-the-Edge 2" x 3" labels
-        cols, rows = 2, 4
-        left_margin = 22.225 * mm
-        top_margin = 12.7 * mm
-        col_pitch = 95.25 * mm
-        row_pitch = 63.5 * mm
+    cols, rows, left_margin, top_margin, col_pitch, row_pitch = _get_letter_grid(
+        mode, sheet_layout_config
+    )
 
     sheet_bleed_mm = BLEED_MM if wrap_bleed_enabled else 0.0
     open_slots = [idx for idx in range(cols * rows) if idx not in used_set]
@@ -668,58 +680,60 @@ def generate_wraps_pdf_bytes(
     return buf.getvalue()
 
 
-def generate_calibration_pdf_bytes() -> bytes:
+def generate_calibration_pdf_bytes(
+    mode: str = "letter-10up",
+    sheet_layout_config: dict | None = None,
+) -> bytes:
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=(US_LETTER_W, US_LETTER_H))
 
-    c.setFillColor(HexColor("#241F1C"))
-    c.setFont("Times-Bold", 14)
-    c.drawString(20 * mm, US_LETTER_H - 22 * mm, "Ex Libris — 100% Scale Inkjet Alignment Check")
-    c.setFont("Helvetica", 9)
-    c.setFillColor(HexColor("#6B6259"))
-    c.drawString(
-        20 * mm,
-        US_LETTER_H - 28 * mm,
-        "Measure the box and ruler below after printing. Print with 'Actual Size / 100%' (Fit to Page OFF).",
+    grid_mode = "avery-94237" if mode == "avery-94237" else "letter-10up"
+    cols, rows, left_margin, top_margin, col_pitch, row_pitch = _get_letter_grid(
+        grid_mode, sheet_layout_config
     )
+    sheet_title = "PLS504 / OL996 (2x5 10-Up)" if grid_mode == "letter-10up" else "Avery 94237 (2x4 8-Up)"
 
-    # Exact 76.2 mm x 50.8 mm verification frame
-    box_x = 25 * mm
-    box_y = US_LETTER_H - 95 * mm
-    c.setStrokeColor(HexColor("#B85D3B"))
-    c.setLineWidth(1.0)
-    c.rect(box_x, box_y, TOTAL_WRAP_MM * mm, BLANK_HEIGHT_MM * mm, fill=0, stroke=1)
-    c.setFont("Courier", 8)
-    c.setFillColor(HexColor("#241F1C"))
-    c.drawCentredString(
-        box_x + (TOTAL_WRAP_MM * mm) / 2.0,
-        box_y + (BLANK_HEIGHT_MM * mm) / 2.0,
-        "EXACT 76.2 mm (3.00 in) x 50.8 mm (2.00 in)",
-    )
+    # Full-sheet label outline grid so plain-paper test print can be held behind sticker sheet
+    for slot in range(cols * rows):
+        col = slot % cols
+        row = slot // cols
+        x = left_margin + col * col_pitch
+        y = US_LETTER_H - top_margin - (row + 1) * BLANK_HEIGHT_MM * mm - row * (row_pitch - BLANK_HEIGHT_MM * mm)
+        c.setStrokeColor(HexColor("#B85D3B"))
+        c.setLineWidth(0.75)
+        c.rect(x, y, TOTAL_WRAP_MM * mm, BLANK_HEIGHT_MM * mm, fill=0, stroke=1)
 
-    # 100 mm precision ruler bar
-    ruler_x = 25 * mm
-    ruler_y = US_LETTER_H - 125 * mm
-    c.setStrokeColor(HexColor("#241F1C"))
-    c.setLineWidth(0.8)
-    c.line(ruler_x, ruler_y, ruler_x + 100 * mm, ruler_y)
-    for m_tick in range(0, 101, 5):
-        tx = ruler_x + m_tick * mm
-        tick_h = 5 * mm if m_tick % 10 == 0 else 2.8 * mm
-        c.line(tx, ruler_y, tx, ruler_y + tick_h)
-        if m_tick % 20 == 0:
-            c.setFont("Courier", 7)
-            c.drawCentredString(tx, ruler_y - 4 * mm, f"{m_tick}mm")
+        # Spine crease centerline + slot number inside box #1..N
+        cx = x + (TOTAL_WRAP_MM * mm) / 2.0
+        cy = y + (BLANK_HEIGHT_MM * mm) / 2.0
+        c.setStrokeColor(_rgba_hex("#5E7261", 0.45))
+        c.setLineWidth(0.4)
+        c.line(cx - 4 * mm, cy, cx + 4 * mm, cy)
+        c.line(cx, cy - 4 * mm, cx, cy + 4 * mm)
 
-    # Thin / Standard / Brick spine gauge widths
-    gy = US_LETTER_H - 165 * mm
-    gx = 25 * mm
-    for label, spine_w in (("Thin 8.0mm", 8.0), ("Standard 12.0mm", 12.0), ("Brick 16.0mm", 16.0)):
-        c.setStrokeColor(HexColor("#5E7261"))
-        c.rect(gx, gy, spine_w * mm, 20 * mm, fill=0, stroke=1)
-        c.setFont("Courier", 7)
-        c.drawString(gx, gy - 5 * mm, label)
-        gx += 45 * mm
+        c.setFillColor(HexColor("#241F1C"))
+        c.setFont("Courier-Bold", 7.5)
+        c.drawCentredString(cx, cy + 5.5 * mm, f"#{slot + 1}  (76.2 x 50.8 mm)")
+
+        if slot == 0:
+            # Place compact header & 100mm ruler cleanly centered inside slot #1/#2 so outer sheet area stays uncluttered
+            c.setFont("Times-Bold", 8.5)
+            c.drawCentredString(cx, cy - 8.5 * mm, f"{sheet_title} Alignment Grid")
+            c.setFont("Helvetica", 6.5)
+            c.setFillColor(HexColor("#6B6259"))
+            c.drawCentredString(cx, cy - 13.0 * mm, "Hold behind sticker sheet • Actual Size / 100%")
+        elif slot == 1:
+            ruler_w = 60 * mm
+            rx = cx - ruler_w / 2.0
+            ry = cy - 10 * mm
+            c.setStrokeColor(HexColor("#241F1C"))
+            c.setLineWidth(0.6)
+            c.line(rx, ry, rx + ruler_w, ry)
+            for tick_mm in range(0, 61, 10):
+                tx = rx + tick_mm * mm
+                c.line(tx, ry, tx, ry + 3.0 * mm)
+                c.setFont("Courier", 5.5)
+                c.drawCentredString(tx, ry - 3.2 * mm, f"{tick_mm}")
 
     c.showPage()
     c.save()

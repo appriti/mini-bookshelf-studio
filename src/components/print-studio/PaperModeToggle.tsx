@@ -55,8 +55,8 @@ export const PaperModeToggle: React.FC<PaperModeToggleProps> = ({ mode, onChange
       {isLetterMode && (
         <div className="flex items-center gap-2">
           {[
-            { id: 'avery-94237' as const, label: 'Avery 94237 (2×4 • 8 labels)' },
-            { id: 'letter-10up' as const, label: '10-Up Sheet (2×5 • OL996)' },
+            { id: 'letter-10up' as const, label: 'PLS504 / 10-Up (2×5 • 10)' },
+            { id: 'avery-94237' as const, label: 'Avery 94237 (2×4 • 8)' },
           ].map((opt) => {
             const active = mode === opt.id;
             return (

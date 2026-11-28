@@ -174,6 +174,10 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     nfcEnabled: true,
     defaultBackCoverStyle: 'quote',
     wrapBleedEnabled: false,
+    plsTopMarginMm: 6.35,
+    plsLeftMarginMm: 30.16,
+    plsColGapMm: 3.18,
+    plsRowGapMm: 3.18,
     configured3dPrinters: [],
   });
 

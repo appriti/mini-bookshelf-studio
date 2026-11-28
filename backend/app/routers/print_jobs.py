@@ -91,6 +91,7 @@ def build_wrap_pdf(payload: PrintRequest):
         book_size_mode=admin_config.get("bookSizeMode", "dimensional"),
         default_back_cover_style=admin_config.get("defaultBackCoverStyle", "quote"),
         wrap_bleed_enabled=bool(admin_config.get("wrapBleedEnabled", False)),
+        sheet_layout_config=admin_config,
     )
     return Response(
         content=pdf_bytes,
@@ -166,6 +167,7 @@ def send_to_inkjet(payload: PrintRequest):
             book_size_mode=book_size_mode,
             default_back_cover_style=admin_config.get("defaultBackCoverStyle", "quote"),
             wrap_bleed_enabled=bool(admin_config.get("wrapBleedEnabled", False)),
+            sheet_layout_config=admin_config,
         )
 
     # Always attempt real hardware dispatch BEFORE modifying slots or book statuses
@@ -252,7 +254,11 @@ def confirm_printed_sheet(payload: ConfirmPrintRequest):
 
 @router.get("/calibration-pdf")
 def get_calibration_pdf():
-    pdf_bytes = generate_calibration_pdf_bytes()
+    with db_session() as conn:
+        admin_config = _get_setting(conn, "admin_config", {})
+        active_mode = _get_setting(conn, "sheet_mode", "letter-10up")
+    cal_mode = "avery-94237" if active_mode == "avery-94237" else "letter-10up"
+    pdf_bytes = generate_calibration_pdf_bytes(mode=cal_mode, sheet_layout_config=admin_config)
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -265,11 +271,13 @@ def print_calibration_sheet():
     job_id = f"calib-{int(time.time() * 1000) % 100000}"
     with db_session() as conn:
         admin_config = _get_setting(conn, "admin_config", {})
-    pdf_bytes = generate_calibration_pdf_bytes()
+        active_mode = _get_setting(conn, "sheet_mode", "letter-10up")
+    cal_mode = "avery-94237" if active_mode == "avery-94237" else "letter-10up"
+    pdf_bytes = generate_calibration_pdf_bytes(mode=cal_mode, sheet_layout_config=admin_config)
     result = dispatch_pdf_to_inkjet(
         pdf_bytes,
         admin_config.get("cupsPrinterName", ""),
-        "avery-94237",
+        cal_mode,
         job_id,
         inkjet_ip=admin_config.get("inkjetIp", ""),
     )

@@ -195,4 +195,8 @@ class AdminConfigModel(BaseModel):
     nfcEnabled: bool = True
     defaultBackCoverStyle: BackCoverStyle = "quote"
     wrapBleedEnabled: bool = False
+    plsTopMarginMm: float = 6.35
+    plsLeftMarginMm: float = 30.16
+    plsColGapMm: float = 3.18
+    plsRowGapMm: float = 3.18
     configured3dPrinters: list[Configured3dPrinter] = Field(default_factory=list)

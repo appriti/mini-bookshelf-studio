@@ -490,13 +490,27 @@ def test_clean_search_ipp_426_fallback_cover_heal_and_bambu_test(
     assert healed["coverMode"] == "publisher"
     assert healed["publisherCoverUrl"] == "/api/books/bk-11/cover-image?kind=publisher"
 
-    # Wrap bleed toggle (False default vs True) produces valid PDFs
+    # Wrap bleed toggle (False default vs True) + PLS504 custom margins produce valid PDFs
     cfg = client.get("/api/workshop/config").json()
     assert cfg["wrapBleedEnabled"] is False
+    assert cfg["plsTopMarginMm"] == 6.35
+    assert cfg["plsLeftMarginMm"] == 30.16
+    assert cfg["plsColGapMm"] == 3.18
+    assert cfg["plsRowGapMm"] == 3.18
+
     cfg["wrapBleedEnabled"] = True
-    assert client.put("/api/workshop/config", json=cfg).json()["wrapBleedEnabled"] is True
-    pdf = client.post("/api/print/pdf", json={"bookIds": ["bk-11"], "mode": "avery-94237"})
+    cfg["plsTopMarginMm"] = 12.7
+    cfg["plsColGapMm"] = 0.0
+    saved = client.put("/api/workshop/config", json=cfg).json()
+    assert saved["wrapBleedEnabled"] is True
+    assert saved["plsTopMarginMm"] == 12.7
+
+    pdf = client.post("/api/print/pdf", json={"bookIds": ["bk-11"], "mode": "letter-10up"})
     assert pdf.status_code == 200
     assert pdf.content.startswith(b"%PDF-")
+
+    cal = client.get("/api/print/calibration-pdf")
+    assert cal.status_code == 200
+    assert cal.content.startswith(b"%PDF-")
 
     assert config.SIMULATE_HARDWARE is True

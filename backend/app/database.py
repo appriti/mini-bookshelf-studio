@@ -462,6 +462,10 @@ DEFAULT_ADMIN_CONFIG = {
     "nfcEnabled": True,
     "defaultBackCoverStyle": "quote",
     "wrapBleedEnabled": False,
+    "plsTopMarginMm": 6.35,
+    "plsLeftMarginMm": 30.16,
+    "plsColGapMm": 3.18,
+    "plsRowGapMm": 3.18,
     "configured3dPrinters": [],
 }
 

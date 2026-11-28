@@ -69,13 +69,13 @@ export const SHEET_CONFIGS: Record<SheetMode, SheetConfig> = {
   },
   'letter-10up': {
     mode: 'letter-10up',
-    label: '10-Up Sheet (2×5)',
-    shortLabel: '10-Up 2×5',
-    description: '10 pre-cut 3" × 2" labels • Zero cutting',
+    label: 'PLS504 / OL996 (2×5)',
+    shortLabel: 'PLS504 2×5',
+    description: '10 pre-cut 3" × 2" labels • PLS504 / OL996',
     cols: 2,
     rows: 5,
     capacity: 10,
-    bleedMm: 1.5,
+    bleedMm: 0,
   },
   '4x6': {
     mode: '4x6',

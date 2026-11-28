@@ -59,5 +59,9 @@ export interface AdminConfig {
   nfcEnabled: boolean;
   defaultBackCoverStyle: BackCoverStyle;
   wrapBleedEnabled?: boolean;
+  plsTopMarginMm?: number;
+  plsLeftMarginMm?: number;
+  plsColGapMm?: number;
+  plsRowGapMm?: number;
   configured3dPrinters?: Configured3dPrinter[];
 }
