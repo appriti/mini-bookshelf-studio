@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Download, FileCode2, Layers, Loader2, Trash2, Upload } from 'lucide-react';
 import { RESTOCK_PLATES } from '../../adapters/mock/mockBambuAdapter';
 import type {
@@ -13,6 +13,7 @@ interface RestockPlateGridProps {
   selectedPrinter?: BambuPrinterState;
   printerId: BambuPrinterId;
   bookSizeMode?: BookSizeMode;
+  nfcEnabled?: boolean;
   uploadedPlates?: UploadedPlate[];
   backendConnected?: boolean;
   onUploadPlate?: (formData: FormData) => Promise<UploadedPlate>;
@@ -55,6 +56,7 @@ export const RestockPlateGrid: React.FC<RestockPlateGridProps> = ({
   selectedPrinter,
   printerId,
   bookSizeMode = 'dimensional',
+  nfcEnabled = true,
   uploadedPlates = [],
   backendConnected = false,
   onUploadPlate,
@@ -63,14 +65,20 @@ export const RestockPlateGrid: React.FC<RestockPlateGridProps> = ({
 }) => {
   const [toolsOpen, setToolsOpen] = useState(false);
   const [stlOrientation, setStlOrientation] = useState<'upright' | 'flat'>('upright');
-  const [nfcRecess, setNfcRecess] = useState(false);
+  const [nfcRecess, setNfcRecess] = useState(nfcEnabled);
   const [uploadCategory, setUploadCategory] = useState<'mixed-jar' | 'standard-only' | 'brick-only'>('mixed-jar');
   const [uploading, setUploading] = useState(false);
   const [uploadErr, setUploadErr] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const plateLibraryRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setNfcRecess(nfcEnabled);
+  }, [nfcEnabled]);
 
   const modelKey: BambuPrinterId =
     selectedPrinter?.model ?? (printerId === 'p1s' ? 'p1s' : 'a1-mini');
+  const hasReadyPlateForPrinter = uploadedPlates.some((p) => p.printerModel === modelKey);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -172,16 +180,52 @@ export const RestockPlateGrid: React.FC<RestockPlateGridProps> = ({
                 )}
               </div>
 
-              <button
-                type="button"
-                disabled={!canPrint}
-                onClick={() => onRequestStartPlate(plate)}
-                className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-white transition-transform active:scale-95 disabled:opacity-40"
-                style={{ backgroundColor: 'var(--accent-primary)' }}
-              >
-                <Layers className="h-3.5 w-3.5" />
-                <span>Print</span>
-              </button>
+              {(() => {
+                const needsPlateUpload = Boolean(
+                  readiness &&
+                    !readiness.compatible &&
+                    !readiness.matchedPlateId &&
+                    (readiness.blockReason ?? '').toLowerCase().includes('upload')
+                );
+                if (needsPlateUpload) {
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUploadCategory(plate.id as 'mixed-jar' | 'standard-only' | 'brick-only');
+                        setToolsOpen(true);
+                        window.setTimeout(() => {
+                          plateLibraryRef.current?.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'nearest',
+                          });
+                        }, 60);
+                      }}
+                      className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors"
+                      style={{
+                        backgroundColor: 'var(--accent-soft)',
+                        borderColor: 'var(--accent-primary)',
+                        color: 'var(--accent-primary)',
+                      }}
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      <span>Setup</span>
+                    </button>
+                  );
+                }
+                return (
+                  <button
+                    type="button"
+                    disabled={!canPrint}
+                    onClick={() => onRequestStartPlate(plate)}
+                    className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-white transition-transform active:scale-95 disabled:opacity-40"
+                    style={{ backgroundColor: 'var(--accent-primary)' }}
+                  >
+                    <Layers className="h-3.5 w-3.5" />
+                    <span>Print</span>
+                  </button>
+                );
+              })()}
             </div>
           );
         })}
@@ -189,6 +233,7 @@ export const RestockPlateGrid: React.FC<RestockPlateGridProps> = ({
 
       {/* Collapsed-by-default Plate Library & STL Models */}
       <div
+        ref={plateLibraryRef}
         className="rounded-2xl border overflow-hidden"
         style={{
           backgroundColor: 'var(--bg-surface)',
@@ -207,7 +252,18 @@ export const RestockPlateGrid: React.FC<RestockPlateGridProps> = ({
               Plate Library &amp; STL Models
             </span>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
+            {hasReadyPlateForPrinter && (
+              <span
+                className="font-mono-stamp rounded-full px-2 py-0.5 text-[9px] font-semibold"
+                style={{
+                  backgroundColor: '#EDF3EE',
+                  color: 'var(--accent-sage)',
+                }}
+              >
+                Ready
+              </span>
+            )}
             <span
               className="font-mono-stamp rounded-full px-2 py-0.5 text-[9px] font-medium"
               style={{
@@ -281,26 +337,60 @@ export const RestockPlateGrid: React.FC<RestockPlateGridProps> = ({
                 })}
               </div>
 
-              <div className="grid grid-cols-2 gap-1.5">
+              {/* Pre-Arranged Full-Bed Plates for active printer */}
+              <div className="space-y-1">
+                <p className="text-[10px] font-medium" style={{ color: 'var(--ink-secondary)' }}>
+                  Ready-to-slice full bed for{' '}
+                  <strong style={{ color: 'var(--ink-primary)' }}>
+                    {modelKey === 'p1s' ? 'P1S (256mm)' : 'A1 Mini (180mm)'}
+                  </strong>
+                  :
+                </p>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { cat: 'mixed-jar', label: 'Mixed Jar' },
+                      { cat: 'standard-only', label: 'Standard' },
+                      { cat: 'brick-only', label: 'Brick' },
+                    ] as const
+                  ).map((item) => (
+                    <a
+                      key={item.cat}
+                      href={`/api/workshop/stl-plate?printerModel=${modelKey}&plateCategory=${item.cat}&orientation=${stlOrientation}&nfcRecess=${nfcRecess}`}
+                      download
+                      className="inline-flex min-h-[34px] items-center justify-center gap-1 rounded-xl border px-2 text-[10px] font-semibold transition-colors hover:bg-[#F6F2E9]"
+                      style={{
+                        backgroundColor: 'var(--accent-soft)',
+                        borderColor: 'var(--accent-primary)',
+                        color: 'var(--accent-primary)',
+                      }}
+                    >
+                      <Download className="h-3 w-3 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+
+              {/* Single-Book STLs */}
+              <div className="grid grid-cols-2 gap-1.5 pt-0.5">
                 {(
                   [
                     { tier: 'thin', label: 'Thin (8.3 mm)' },
                     { tier: 'standard', label: 'Standard (12.4 mm)' },
                     { tier: 'brick', label: 'Brick (16.5 mm)' },
-                    { tier: 'all', label: 'All 3 Sizes (.zip)' },
+                    { tier: 'all', label: 'Single Sizes (.zip)' },
                   ] as const
                 ).map((item) => (
                   <a
                     key={item.tier}
                     href={`/api/workshop/stl?tier=${item.tier}&orientation=${stlOrientation}&nfcRecess=${nfcRecess}`}
                     download
-                    className="inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-xl border px-2.5 text-[11px] font-medium transition-colors hover:bg-[#F6F2E9]"
+                    className="inline-flex min-h-[32px] items-center justify-center gap-1.5 rounded-xl border px-2.5 text-[10px] font-medium transition-colors hover:bg-[#F6F2E9]"
                     style={{
-                      backgroundColor: item.tier === 'all' ? 'var(--accent-soft)' : 'var(--bg-canvas)',
-                      borderColor:
-                        item.tier === 'all' ? 'var(--accent-primary)' : 'var(--border-hairline)',
-                      color:
-                        item.tier === 'all' ? 'var(--accent-primary)' : 'var(--ink-primary)',
+                      backgroundColor: 'var(--bg-canvas)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--ink-primary)',
                     }}
                   >
                     <Download className="h-3 w-3 shrink-0" />

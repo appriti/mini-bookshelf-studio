@@ -3,6 +3,7 @@ from __future__ import annotations
 import ftplib
 import json
 import re
+import shutil
 import socket
 import ssl
 import time
@@ -562,6 +563,16 @@ class BambuWorkshopManager:
 
     def list_plates(self) -> list[dict[str, Any]]:
         ensure_data_dirs()
+        default_dir = getattr(config, "DEFAULT_PLATES_DIR", None)
+        if default_dir and Path(default_dir).exists():
+            for default_item in sorted(Path(default_dir).glob("*.3mf")):
+                dest_item = PLATES_DIR / default_item.name
+                if not dest_item.exists():
+                    try:
+                        shutil.copy2(default_item, dest_item)
+                    except Exception:
+                        pass
+
         manifest_path = self._manifest_path()
         records: list[dict[str, Any]] = []
         if manifest_path.exists():

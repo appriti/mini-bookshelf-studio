@@ -11,6 +11,7 @@ DB_PATH = DATA_DIR / "studio.db"
 COVERS_DIR = DATA_DIR / "covers"
 PLATES_DIR = DATA_DIR / "plates"
 SPOOL_DIR = DATA_DIR / "spool"
+DEFAULT_PLATES_DIR = PROJECT_ROOT / "default_plates"
 
 FRONTEND_DIST_DIR = Path(os.getenv("STUDIO_FRONTEND_DIST", str(PROJECT_ROOT / "dist")))
 

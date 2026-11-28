@@ -585,6 +585,33 @@ def test_stl_generator_manifold_and_endpoints(client: TestClient):
         assert any("standard" in n for n in names)
         assert any("brick" in n for n in names)
 
+    # Full-bed pre-arranged STL plates stay strict 2-manifold and fit inside safe bed limits
+    for printer_model, max_limit in (("a1-mini", 168.0), ("p1s", 244.0)):
+        for cat in ("mixed-jar", "standard-only", "brick-only"):
+            presp = client.get(
+                f"/api/workshop/stl-plate?printerModel={printer_model}&plateCategory={cat}&orientation=upright&nfcRecess=true"
+            )
+            assert presp.status_code == 200
+            data = presp.content
+            count = struct.unpack("<I", data[80:84])[0]
+            assert len(data) == 84 + count * 50
+            edges: collections.Counter = collections.Counter()
+            pxs, pys = [], []
+            for idx in range(count):
+                off = 84 + idx * 50
+                vals = struct.unpack("<12fH", data[off : off + 50])
+                v0 = tuple(round(x, 4) for x in vals[3:6])
+                v1 = tuple(round(x, 4) for x in vals[6:9])
+                v2 = tuple(round(x, 4) for x in vals[9:12])
+                for v in (v0, v1, v2):
+                    pxs.append(v[0])
+                    pys.append(v[1])
+                for a, b in ((v0, v1), (v1, v2), (v2, v0)):
+                    edges[(a, b)] += 1
+            assert not [e for e, c in edges.items() if c != 1 or edges[(e[1], e[0])] != 1]
+            assert max(pxs) <= max_limit
+            assert max(pys) <= max_limit
+
 
 def test_3mf_plate_upload_parsing_and_ams_safety_interlocks(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
@@ -738,5 +765,19 @@ def test_3mf_plate_upload_parsing_and_ams_safety_interlocks(
     assert client.delete(f"/api/workshop/plates/{pla_plate['id']}").status_code == 200
     assert client.delete(f"/api/workshop/plates/{petg_plate['id']}").status_code == 200
     assert client.get("/api/workshop/plates").json() == []
+
+    # Bundled DEFAULT_PLATES_DIR seeding auto-discovers .3mf plates into live PLATES_DIR
+    import tempfile
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as td:
+        default_dir = Path(td)
+        (default_dir / "plate_standard_blanks_a1mini.gcode.3mf").write_bytes(pla_bytes)
+        monkeypatch.setattr(config, "DEFAULT_PLATES_DIR", default_dir)
+        seeded = client.get("/api/workshop/plates").json()
+        assert len(seeded) == 1
+        assert seeded[0]["plateCategory"] == "standard-only"
+        assert seeded[0]["printerModel"] == "a1-mini"
+        assert client.delete(f"/api/workshop/plates/{seeded[0]['id']}").status_code == 200
+
     bambu_manager.finish_demo("a1-mini")
 

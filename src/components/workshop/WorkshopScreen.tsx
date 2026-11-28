@@ -23,6 +23,7 @@ export const WorkshopScreen: React.FC = () => {
     deleteRestockPlate,
     finishActivePrintNow,
     bookSizeMode,
+    nfcEnabled,
   } = useStudio();
 
   const [pendingPlate, setPendingPlate] = useState<RestockPlate | null>(null);
@@ -78,6 +79,7 @@ export const WorkshopScreen: React.FC = () => {
             selectedPrinter={selectedPrinter}
             printerId={(selectedPrinter?.id ?? selectedPrinterId) as 'a1-mini' | 'p1s'}
             bookSizeMode={bookSizeMode}
+            nfcEnabled={nfcEnabled}
             uploadedPlates={uploadedPlates}
             backendConnected={backendConnected}
             onUploadPlate={uploadRestockPlate}

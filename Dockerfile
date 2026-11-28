@@ -24,6 +24,7 @@ COPY backend/requirements.txt ./backend/requirements.txt
 RUN pip install --no-cache-dir -r backend/requirements.txt
 
 COPY backend/app ./backend/app
+COPY backend/default_plates ./backend/default_plates
 COPY --from=frontend-builder /app/dist ./dist
 COPY docker/entrypoint.sh /app/entrypoint.sh
 RUN sed -i 's/\r$//' /app/entrypoint.sh && chmod +x /app/entrypoint.sh

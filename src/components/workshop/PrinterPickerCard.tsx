@@ -324,7 +324,7 @@ export const PrinterPickerCard: React.FC<PrinterPickerCardProps> = ({
                           color: 'var(--ink-secondary)',
                         }}
                       >
-                        {cfg.model === 'p1s' ? 'P1S • 256mm' : 'A1 Mini • 180mm'}
+                        3D Blanks • {cfg.model === 'p1s' ? '256mm bed' : '180mm bed'}
                       </span>
                       {live?.nozzleDiameter && (
                         <span
@@ -334,7 +334,7 @@ export const PrinterPickerCard: React.FC<PrinterPickerCardProps> = ({
                             color: 'var(--accent-sage)',
                           }}
                         >
-                          {live.nozzleDiameter} mm
+                          {live.nozzleDiameter} mm nozzle
                         </span>
                       )}
                       {live && (
@@ -452,8 +452,10 @@ export const PrinterPickerCard: React.FC<PrinterPickerCardProps> = ({
                           style={{ backgroundColor: tray.colorHex }}
                           aria-hidden="true"
                         />
-                        <span className="font-mono-stamp font-semibold">{tray.label}</span>
-                        <span style={{ color: 'var(--ink-secondary)' }}>{tray.material}</span>
+                        <span className="font-mono-stamp font-semibold">
+                          {tray.isExternal ? 'External' : `AMS ${tray.label}`}
+                        </span>
+                        <span style={{ color: 'var(--ink-secondary)' }}>• {tray.material}</span>
                       </span>
                     ))}
                   </div>
@@ -526,7 +528,7 @@ export const PrinterPickerCard: React.FC<PrinterPickerCardProps> = ({
               <div className="flex items-center gap-1.5">
                 <Printer className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
                 <p className="text-xs font-semibold truncate" style={{ color: 'var(--ink-primary)' }}>
-                  Inkjet: {adminConfig.cupsPrinterName || adminConfig.inkjetIp}
+                  Sticker Inkjet: {adminConfig.cupsPrinterName || adminConfig.inkjetIp}
                 </p>
               </div>
               <p className="font-mono-stamp mt-0.5 text-[10px]" style={{ color: 'var(--ink-secondary)' }}>

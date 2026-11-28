@@ -447,3 +447,94 @@ def generate_all_tiers_zip(
             )
             zf.writestr(f"book_blank_{tier}_{norm_ori}_{suffix}.stl", stl_bytes)
     return buf.getvalue()
+
+
+PLATE_LAYOUT_SPECS: dict[str, dict] = {
+    "a1-mini": {
+        "bed_mm": 180.0,
+        "cols": 4,
+        "plates": {
+            "mixed-jar": {"thin": 4, "standard": 10, "brick": 4},
+            "standard-only": {"standard": 20},
+            "brick-only": {"brick": 14},
+        },
+    },
+    "p1s": {
+        "bed_mm": 256.0,
+        "cols": 5,
+        "plates": {
+            "mixed-jar": {"thin": 7, "standard": 16, "brick": 7},
+            "standard-only": {"standard": 32},
+            "brick-only": {"brick": 22},
+        },
+    },
+}
+
+
+def generate_arranged_plate_stl(
+    printer_model: str = "a1-mini",
+    plate_category: str = "mixed-jar",
+    orientation: OrientationType = "upright",
+    nfc_recess: bool = False,
+) -> bytes:
+    """
+    Arrange an entire batch of mini book blanks cleanly onto a single build-plate STL
+    matching RESTOCK_PLATES counts for A1 Mini (180 mm) or P1S (256 mm).
+    """
+    model_key = "p1s" if printer_model == "p1s" else "a1-mini"
+    layout = PLATE_LAYOUT_SPECS[model_key]
+    counts = layout["plates"].get(plate_category) or layout["plates"]["mixed-jar"]
+    bed_mm = float(layout["bed_mm"])
+    cols = int(layout["cols"])
+    norm_ori: OrientationType = "flat" if orientation == "flat" else "upright"
+    gap_mm = 5.0
+    safe_limit = bed_mm - 12.0
+
+    tiers_ordered: list[TierType] = []
+    for tier_name in ("thin", "standard", "brick"):
+        tiers_ordered.extend([tier_name] * int(counts.get(tier_name, 0)))
+
+    # Cache single-mesh triangles per tier so assembly is fast and crisp
+    mesh_cache: dict[TierType, tuple[list[Tri], float, float]] = {}
+    for tier_name in set(tiers_ordered):
+        geom = get_tier_geometry(tier_name)
+        if norm_ori == "flat":
+            t_tris = _build_flat_curved_mesh(geom, nfc_recess=nfc_recess)
+            dx, dy = geom["total_width_mm"], geom["height_mm"]
+        else:
+            t_tris = _build_upright_curved_mesh(geom, nfc_recess=nfc_recess)
+            dx, dy = geom["total_width_mm"], geom["spine_mm"]
+        mesh_cache[tier_name] = (t_tris, dx, dy)
+
+    all_tris: list[Tri] = []
+    rows = [tiers_ordered[i : i + cols] for i in range(0, len(tiers_ordered), cols)]
+    cur_y = 0.0
+    max_x = 0.0
+
+    for row in rows:
+        row_h = max(mesh_cache[t][2] for t in row)
+        if norm_ori == "flat" and cur_y + row_h > safe_limit:
+            break
+        cur_x = 0.0
+        for tier_name in row:
+            base_tris, dx, _ = mesh_cache[tier_name]
+            for (v0, v1, v2) in base_tris:
+                all_tris.append(
+                    (
+                        (v0[0] + cur_x, v0[1] + cur_y, v0[2]),
+                        (v1[0] + cur_x, v1[1] + cur_y, v1[2]),
+                        (v2[0] + cur_x, v2[1] + cur_y, v2[2]),
+                    )
+                )
+            cur_x += dx + gap_mm
+            max_x = max(max_x, cur_x - gap_mm)
+        cur_y += row_h + gap_mm
+
+    total_y = max(0.0, cur_y - gap_mm)
+    assert max_x <= safe_limit and total_y <= safe_limit, (
+        f"Arranged plate ({max_x:.1f}x{total_y:.1f} mm) exceeds safe bed limit {safe_limit:.1f} mm"
+    )
+
+    recess_tag = "nfc25" if nfc_recess else "solid"
+    header = f"MiniBookshelf {model_key} {plate_category} {norm_ori} {recess_tag}"
+    return _pack_binary_stl(header, all_tris)

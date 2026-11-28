@@ -23,6 +23,7 @@ from ..services.stl_generator import (
     OrientationType,
     TierType,
     generate_all_tiers_zip,
+    generate_arranged_plate_stl,
     generate_book_blank_stl,
 )
 
@@ -154,6 +155,39 @@ def download_book_blank_stl(
         media_type="application/octet-stream",
         headers={
             "Content-Disposition": f'attachment; filename="book_blank_{tier_val}_{ori_val}_{suffix}.stl"'
+        },
+    )
+
+
+@router.get("/stl-plate")
+def download_arranged_plate_stl(
+    printerModel: str = "a1-mini",
+    plateCategory: str = "mixed-jar",
+    orientation: str = "upright",
+    nfcRecess: bool = False,
+):
+    if printerModel not in ("a1-mini", "p1s"):
+        raise HTTPException(status_code=400, detail="Invalid printerModel (use a1-mini or p1s).")
+    if plateCategory not in ("mixed-jar", "standard-only", "brick-only"):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid plateCategory (use mixed-jar, standard-only, or brick-only).",
+        )
+    if orientation not in ("upright", "flat", "spine-down"):
+        raise HTTPException(status_code=400, detail="Invalid orientation (use upright or flat).")
+    ori_val: OrientationType = "flat" if orientation == "flat" else "upright"
+    suffix = "nfc25" if nfcRecess else "solid"
+    stl_bytes = generate_arranged_plate_stl(
+        printer_model=printerModel,
+        plate_category=plateCategory,
+        orientation=ori_val,
+        nfc_recess=nfcRecess,
+    )
+    return Response(
+        content=stl_bytes,
+        media_type="application/octet-stream",
+        headers={
+            "Content-Disposition": f'attachment; filename="plate_{plateCategory}_{printerModel}_{ori_val}_{suffix}.stl"'
         },
     )
 

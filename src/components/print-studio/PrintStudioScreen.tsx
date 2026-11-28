@@ -153,7 +153,15 @@ export const PrintStudioScreen: React.FC = () => {
             Print Studio
           </h1>
           <p className="mt-1 text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-            100%-scale zero-cut sticker wraps • One sheet at a time
+            100%-scale zero-cut sticker wraps •{' '}
+            <button
+              type="button"
+              onClick={() => navigate('/workshop')}
+              className="underline underline-offset-2 font-medium"
+              style={{ color: 'var(--accent-primary)' }}
+            >
+              3D blanks in Workshop →
+            </button>
           </p>
         </div>
 
