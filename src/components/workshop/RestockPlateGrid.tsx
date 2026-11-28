@@ -484,7 +484,9 @@ export const RestockPlateGrid: React.FC<RestockPlateGridProps> = ({
                         </p>
                         <p className="font-mono-stamp text-[10px] truncate" style={{ color: 'var(--ink-secondary)' }}>
                           {up.printerModel === 'p1s' ? 'P1S' : 'A1 Mini'} • {up.nozzleDiameter}mm •{' '}
-                          {up.filamentType} • {up.estHours}
+                          {up.filamentType}
+                          {up.hasNfcRecess !== undefined ? (up.hasNfcRecess ? ' • NFC' : ' • Solid') : ''} •{' '}
+                          {up.estHours}
                         </p>
                       </div>
                       {onDeletePlate && (

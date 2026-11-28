@@ -1298,6 +1298,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const setNfcEnabled = useCallback(
     async (enabled: boolean) => {
       await updateAdminConfig({ nfcEnabled: enabled });
+      await refreshPrinters(false);
       pushToast(
         enabled
           ? 'NFC Tag Pairing enabled — new prints wait for tap-to-shelve'
@@ -1305,7 +1306,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         'sage'
       );
     },
-    [pushToast, updateAdminConfig]
+    [pushToast, refreshPrinters, updateAdminConfig]
   );
 
   const setDefaultBackCoverStyle = useCallback(

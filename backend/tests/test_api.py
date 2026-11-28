@@ -25,6 +25,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     import app.main as main
 
     importlib.reload(config)
+    monkeypatch.setattr(config, "DEFAULT_PLATES_DIR", tmp_path / "default_plates")
     importlib.reload(database)
     importlib.reload(main)
 
@@ -780,4 +781,55 @@ def test_3mf_plate_upload_parsing_and_ams_safety_interlocks(
         assert client.delete(f"/api/workshop/plates/{seeded[0]['id']}").status_code == 200
 
     bambu_manager.finish_demo("a1-mini")
+
+
+def test_bundled_default_plates_and_nfc_auto_match():
+    from app.services.bambu import bambu_manager, evaluate_plate_readiness, parse_3mf_metadata
+
+    default_dir = BACKEND_DIR / "default_plates"
+    files = sorted(default_dir.glob("*.3mf"))
+    assert len(files) == 12
+
+    plates: list[dict] = []
+    for f in files:
+        meta = parse_3mf_metadata(f)
+        assert meta["filamentType"] == "PLA"
+        plates.append(
+            {
+                "id": f.name,
+                "plateCategory": bambu_manager._infer_category_from_filename(f.name),
+                "filename": f.name,
+                "printerModel": meta["printerModel"],
+                "nozzleDiameter": meta["nozzleDiameter"],
+                "filamentType": meta["filamentType"],
+                "estHours": meta["estHours"],
+                "hasNfcRecess": bambu_manager._infer_nfc_recess_from_filename(f.name),
+            }
+        )
+
+    assert sum(1 for p in plates if p["printerModel"] == "a1-mini" and p["nozzleDiameter"] == "0.4") == 6
+    assert sum(1 for p in plates if p["printerModel"] == "p1s" and p["nozzleDiameter"] == "0.6") == 6
+
+    pla_tray = [
+        {"trayIndex": 1, "amsId": 0, "slotId": 1, "label": "A2", "material": "PLA", "subBrand": "PLA Basic", "colorHex": "#F4EFE6", "remainPercent": 90, "isExternal": False}
+    ]
+    a1_state = {"id": "a1-mini", "model": "a1-mini", "name": "Bambu A1 Mini", "status": "ready", "nozzleDiameter": "0.4", "amsTrays": pla_tray}
+    p1s_state = {"id": "p1s", "model": "p1s", "name": "Bambu P1S", "status": "ready", "nozzleDiameter": "0.6", "amsTrays": pla_tray}
+
+    r_a1_nfc = evaluate_plate_readiness(a1_state, plates, require_uploaded=True, nfc_enabled=True)
+    assert r_a1_nfc["mixed-jar"]["compatible"] is True
+    assert r_a1_nfc["mixed-jar"]["matchedPlateFilename"] == "plate_mixed-jar_a1-mini_nfc25.gcode.3mf"
+    assert r_a1_nfc["mixed-jar"]["matchedHasNfcRecess"] is True
+
+    r_a1_solid = evaluate_plate_readiness(a1_state, plates, require_uploaded=True, nfc_enabled=False)
+    assert r_a1_solid["mixed-jar"]["matchedPlateFilename"] == "plate_mixed-jar_a1-mini_solid.gcode.3mf"
+    assert r_a1_solid["mixed-jar"]["matchedHasNfcRecess"] is False
+
+    r_p1s_nfc = evaluate_plate_readiness(p1s_state, plates, require_uploaded=True, nfc_enabled=True)
+    assert r_p1s_nfc["mixed-jar"]["matchedPlateFilename"] == "plate_mixed-jar_p1s_nfc25.gcode.3mf"
+    assert r_p1s_nfc["mixed-jar"]["matchedNozzle"] == "0.6"
+
+    r_p1s_solid = evaluate_plate_readiness(p1s_state, plates, require_uploaded=True, nfc_enabled=False)
+    assert r_p1s_solid["mixed-jar"]["matchedPlateFilename"] == "plate_mixed-jar_p1s_solid.gcode.3mf"
+
 

@@ -28,6 +28,7 @@ export interface UploadedPlate {
   predictionSeconds: number;
   estHours: string;
   weightGrams: number;
+  hasNfcRecess?: boolean;
   uploadedAt: string;
 }
 
@@ -39,6 +40,7 @@ export interface PlateReadiness {
   matchedMaterial: string | null;
   matchedNozzle: string | null;
   matchedEstHours: string | null;
+  matchedHasNfcRecess?: boolean;
   recommendedTrayIndex: number | null;
   compatibleTrays: AmsTrayInfo[];
 }

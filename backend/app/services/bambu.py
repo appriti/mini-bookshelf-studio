@@ -307,6 +307,7 @@ def evaluate_plate_readiness(
     uploaded_plates: list[dict[str, Any]],
     *,
     require_uploaded: bool = True,
+    nfc_enabled: bool = True,
 ) -> dict[str, dict[str, Any]]:
     """
     Compute per-restock-category compatibility, block reason, matched .gcode.3mf plate,
@@ -430,11 +431,13 @@ def evaluate_plate_readiness(
             }
             continue
 
-        # 2. Match AMS / external spool plastic against uploaded plates (prefer PLA first)
+        # 2. Match AMS / external spool plastic against uploaded plates
+        # (prefer PLA first, then match NFC recess preference matching nfcEnabled)
         ordered_plates = sorted(
             nozzle_plates,
             key=lambda p: (
                 0 if _normalize_material(p.get("filamentType")) == "PLA" else 1,
+                0 if bool(p.get("hasNfcRecess")) == bool(nfc_enabled) else 1,
                 str(p.get("uploadedAt") or ""),
             ),
         )
@@ -498,6 +501,7 @@ def evaluate_plate_readiness(
             "matchedMaterial": chosen_plate.get("filamentType"),
             "matchedNozzle": chosen_plate.get("nozzleDiameter"),
             "matchedEstHours": chosen_plate.get("estHours"),
+            "matchedHasNfcRecess": bool(chosen_plate.get("hasNfcRecess")),
             "recommendedTrayIndex": chosen_trays[0]["trayIndex"],
             "compatibleTrays": chosen_trays,
         }
@@ -561,6 +565,9 @@ class BambuWorkshopManager:
             return "brick-only"
         return "custom"
 
+    def _infer_nfc_recess_from_filename(self, filename: str) -> bool:
+        return "nfc" in filename.lower()
+
     def list_plates(self) -> list[dict[str, Any]]:
         ensure_data_dirs()
         default_dir = getattr(config, "DEFAULT_PLATES_DIR", None)
@@ -575,16 +582,26 @@ class BambuWorkshopManager:
 
         manifest_path = self._manifest_path()
         records: list[dict[str, Any]] = []
+        changed = False
         if manifest_path.exists():
             try:
                 loaded = json.loads(manifest_path.read_text(encoding="utf-8"))
                 if isinstance(loaded, list):
-                    records = [r for r in loaded if (PLATES_DIR / str(r.get("filename", ""))).exists()]
+                    for r in loaded:
+                        fname = str(r.get("filename", ""))
+                        if not (PLATES_DIR / fname).exists():
+                            changed = True
+                            continue
+                        if "hasNfcRecess" not in r:
+                            r["hasNfcRecess"] = self._infer_nfc_recess_from_filename(fname)
+                            changed = True
+                        records.append(r)
             except Exception:
                 records = []
 
         known_files = {r.get("filename") for r in records}
-        changed = len(records) == 0 and manifest_path.exists()
+        if len(records) == 0 and manifest_path.exists():
+            changed = True
 
         # Discover any .gcode.3mf files manually placed in PLATES_DIR
         for item in sorted(PLATES_DIR.glob("*.3mf")):
@@ -607,6 +624,7 @@ class BambuWorkshopManager:
                         "predictionSeconds": meta["predictionSeconds"],
                         "estHours": meta["estHours"],
                         "weightGrams": meta["weightGrams"],
+                        "hasNfcRecess": self._infer_nfc_recess_from_filename(item.name),
                         "uploadedAt": datetime.now(timezone.utc).isoformat(),
                     }
                 )
@@ -615,7 +633,7 @@ class BambuWorkshopManager:
             except Exception:
                 continue
 
-        if changed or (manifest_path.exists() and len(records) != len(known_files)):
+        if changed or (not manifest_path.exists() and records):
             manifest_path.write_text(json.dumps(records, indent=2), encoding="utf-8")
 
         return records
@@ -670,6 +688,7 @@ class BambuWorkshopManager:
             "predictionSeconds": meta["predictionSeconds"],
             "estHours": meta["estHours"],
             "weightGrams": meta["weightGrams"],
+            "hasNfcRecess": self._infer_nfc_recess_from_filename(clean_name),
             "uploadedAt": datetime.now(timezone.utc).isoformat(),
         }
 
@@ -1020,6 +1039,7 @@ class BambuWorkshopManager:
                     snap,
                     uploaded_plates,
                     require_uploaded=not config.SIMULATE_HARDWARE,
+                    nfc_enabled=bool((admin_config or {}).get("nfcEnabled", True)),
                 )
                 result.append(snap)
             return result
@@ -1035,6 +1055,7 @@ class BambuWorkshopManager:
                     snap,
                     uploaded_plates,
                     require_uploaded=False,
+                    nfc_enabled=bool((admin_config or {}).get("nfcEnabled", True)),
                 )
                 result.append(snap)
             return result
