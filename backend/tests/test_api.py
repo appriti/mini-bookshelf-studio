@@ -520,7 +520,7 @@ def test_stl_generator_manifold_and_endpoints(client: TestClient):
     import collections
     import struct
     import zipfile
-    from app.services.stl_generator import BOOK_TIER_SPECS
+    from app.services.stl_generator import BOOK_TIER_SPECS, get_tier_geometry
 
     def assert_valid_2_manifold_stl(data: bytes, expected_bounds: tuple[tuple[float, float], ...]):
         count = struct.unpack("<I", data[80:84])[0]
@@ -528,12 +528,18 @@ def test_stl_generator_manifold_and_endpoints(client: TestClient):
         assert len(data) == 84 + count * 50
         edges: collections.Counter = collections.Counter()
         xs, ys, zs = [], [], []
+        signed_vol_6 = 0.0
         for idx in range(count):
             off = 84 + idx * 50
             vals = struct.unpack("<12fH", data[off : off + 50])
-            v0 = tuple(round(x, 4) for x in vals[3:6])
-            v1 = tuple(round(x, 4) for x in vals[6:9])
-            v2 = tuple(round(x, 4) for x in vals[9:12])
+            p0, p1, p2 = vals[3:6], vals[6:9], vals[9:12]
+            cx = p1[1] * p2[2] - p1[2] * p2[1]
+            cy = p1[2] * p2[0] - p1[0] * p2[2]
+            cz = p1[0] * p2[1] - p1[1] * p2[0]
+            signed_vol_6 += p0[0] * cx + p0[1] * cy + p0[2] * cz
+            v0 = tuple(round(x, 4) for x in p0)
+            v1 = tuple(round(x, 4) for x in p1)
+            v2 = tuple(round(x, 4) for x in p2)
             for v in (v0, v1, v2):
                 xs.append(v[0])
                 ys.append(v[1])
@@ -543,6 +549,7 @@ def test_stl_generator_manifold_and_endpoints(client: TestClient):
                 edges[(a, b)] += 1
         bad = [e for e, c in edges.items() if c != 1 or edges[(e[1], e[0])] != 1]
         assert not bad
+        assert signed_vol_6 / 6.0 > 0.0
         actual_bounds = (
             (round(min(xs), 2), round(max(xs), 2)),
             (round(min(ys), 2), round(max(ys), 2)),
@@ -550,12 +557,17 @@ def test_stl_generator_manifold_and_endpoints(client: TestClient):
         )
         assert actual_bounds == expected_bounds
 
-    for tier, spec in BOOK_TIER_SPECS.items():
-        for orientation in ("spine-down", "flat"):
+    for tier in BOOK_TIER_SPECS:
+        geom = get_tier_geometry(tier)
+        assert round(2 * geom["cover_flat_mm"] + geom["arc_length"], 3) == 76.2
+        w_tot = round(geom["total_width_mm"], 2)
+        h = round(geom["height_mm"], 2)
+        t = round(geom["spine_mm"], 2)
+        for orientation in ("upright", "flat"):
             expected = (
-                ((0.0, spec["height_mm"]), (0.0, spec["spine_mm"]), (0.0, spec["cover_mm"]))
-                if orientation == "spine-down"
-                else ((0.0, spec["cover_mm"]), (0.0, spec["height_mm"]), (0.0, spec["spine_mm"]))
+                ((0.0, w_tot), (0.0, t), (0.0, h))
+                if orientation == "upright"
+                else ((0.0, w_tot), (0.0, h), (0.0, t))
             )
             for nfc_recess in (False, True):
                 resp = client.get(
@@ -564,7 +576,7 @@ def test_stl_generator_manifold_and_endpoints(client: TestClient):
                 assert resp.status_code == 200
                 assert_valid_2_manifold_stl(resp.content, expected)
 
-    zresp = client.get("/api/workshop/stl?tier=all&orientation=flat&nfcRecess=true")
+    zresp = client.get("/api/workshop/stl?tier=all&orientation=upright&nfcRecess=true")
     assert zresp.status_code == 200
     with zipfile.ZipFile(io.BytesIO(zresp.content), "r") as zf:
         names = zf.namelist()

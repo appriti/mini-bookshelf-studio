@@ -62,7 +62,7 @@ export const RestockPlateGrid: React.FC<RestockPlateGridProps> = ({
   onRequestStartPlate,
 }) => {
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [stlOrientation, setStlOrientation] = useState<'spine-down' | 'flat'>('spine-down');
+  const [stlOrientation, setStlOrientation] = useState<'upright' | 'flat'>('upright');
   const [nfcRecess, setNfcRecess] = useState(false);
   const [uploadCategory, setUploadCategory] = useState<'mixed-jar' | 'standard-only' | 'brick-only'>('mixed-jar');
   const [uploading, setUploading] = useState(false);
@@ -258,8 +258,8 @@ export const RestockPlateGrid: React.FC<RestockPlateGridProps> = ({
               >
                 {(
                   [
-                    { id: 'spine-down', label: 'Spine-Down (0° Overhang)' },
-                    { id: 'flat', label: 'Flat (45° Bevel)' },
+                    { id: 'upright', label: 'Upright (Curved Spine)' },
+                    { id: 'flat', label: 'Flat (Curved + 45°)' },
                   ] as const
                 ).map((ori) => {
                   const active = stlOrientation === ori.id;

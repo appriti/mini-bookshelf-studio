@@ -127,12 +127,12 @@ def delete_uploaded_plate(plate_id: str):
 @router.get("/stl")
 def download_book_blank_stl(
     tier: str = "standard",
-    orientation: str = "spine-down",
+    orientation: str = "upright",
     nfcRecess: bool = False,
 ):
-    if orientation not in ("spine-down", "flat"):
-        raise HTTPException(status_code=400, detail="Invalid orientation (use spine-down or flat).")
-    ori_val: OrientationType = orientation  # type: ignore[assignment]
+    if orientation not in ("upright", "flat", "spine-down"):
+        raise HTTPException(status_code=400, detail="Invalid orientation (use upright or flat).")
+    ori_val: OrientationType = "flat" if orientation == "flat" else "upright"
     suffix = "nfc25" if nfcRecess else "solid"
 
     if tier == "all":

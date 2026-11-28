@@ -2,6 +2,7 @@ node_modules/
 dist/
 backend/.venv/
 backend/data/
+test_stls/
 **/__pycache__/
 *.pyc
 .pytest_cache/
