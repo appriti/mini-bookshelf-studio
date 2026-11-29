@@ -2,7 +2,7 @@ import React from 'react';
 import { useStudio } from '../../state/StudioContext';
 import type { Book } from '../../types/book';
 import { generateBarcodeBars, resolveBackCover } from '../../utils/backCover';
-import { getEffectiveTier, TIER_DIMENSIONS, TOTAL_WRAP_MM } from '../../utils/bookGeometry';
+import { getEffectiveTier, PLAIN_TIER_LABELS, TIER_DIMENSIONS, TOTAL_WRAP_MM } from '../../utils/bookGeometry';
 import { getSpineInkColor } from '../../utils/colorContrast';
 import { BookCoverArt } from '../common/BookCoverArt';
 import { SpineTitleText } from '../common/SpineTitleText';
@@ -267,9 +267,11 @@ export const FlatWrapPreview: React.FC<FlatWrapPreviewProps> = ({
           className="flex items-center justify-between px-1 text-[11px]"
           style={{ color: 'var(--ink-secondary)' }}
         >
-          <span>2&quot; × 3&quot; zero-cut full wrap • {tier.label} blank</span>
-          <span className="font-mono-stamp text-[10px]">
-            {tier.coverMm} + {tier.spineMm} + {tier.coverMm} mm
+          <span>
+            2&quot; × 3&quot; full-wrap sticker •{' '}
+            {bookSizeMode === 'standard-only'
+              ? 'Regular (same size)'
+              : `${PLAIN_TIER_LABELS[effectiveTier]} blank`}
           </span>
         </div>
       )}

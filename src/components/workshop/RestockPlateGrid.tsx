@@ -249,7 +249,7 @@ export const RestockPlateGrid: React.FC<RestockPlateGridProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenPlateSetup(plate.id as PlateCategoryOption)}
-                  className="flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-colors"
+                  className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-colors"
                   style={{
                     backgroundColor: 'var(--accent-soft)',
                     borderColor: 'var(--accent-primary)',
@@ -264,7 +264,7 @@ export const RestockPlateGrid: React.FC<RestockPlateGridProps> = ({
                   type="button"
                   disabled={!info.canPrint}
                   onClick={() => onRequestStartPlate(plate)}
-                  className="flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-transform active:scale-95 disabled:opacity-40"
+                  className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-transform active:scale-95 disabled:opacity-40"
                   style={{
                     backgroundColor: 'var(--bg-canvas)',
                     borderColor: 'var(--border-hairline)',

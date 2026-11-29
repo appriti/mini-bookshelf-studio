@@ -1,5 +1,5 @@
 import React from 'react';
-import { CalendarDays, LayoutGrid, Library, Search, X } from 'lucide-react';
+import { Plus, Search, X } from 'lucide-react';
 
 export type ShelfViewMode = 'spines' | 'grid' | 'calendar';
 
@@ -14,6 +14,7 @@ interface ShelfHeaderProps {
   onToggleSearch: () => void;
   searchQuery: string;
   onChangeSearch: (query: string) => void;
+  onOpenQuickAdd: () => void;
 }
 
 export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
@@ -27,6 +28,7 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
   onToggleSearch,
   searchQuery,
   onChangeSearch,
+  onOpenQuickAdd,
 }) => {
   const quickYears = availableYears.slice(0, 2);
   const olderYears = availableYears.slice(2);
@@ -41,28 +43,73 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
         borderColor: 'var(--border-hairline)',
       }}
     >
+      {/* Top Row: Title + Search + Add */}
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <h1
             className="font-serif-editorial text-[22px] font-semibold tracking-tight leading-none"
             style={{ color: 'var(--ink-primary)' }}
           >
-            Ex Libris
+            My Bookcase
           </h1>
-          <p className="mt-1 text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-            Miniature Shelf &amp; Journal
+          <p className="mt-1 text-xs" style={{ color: 'var(--ink-secondary)' }}>
+            Tap any book for journal &amp; craft details
           </p>
         </div>
 
-        {/* Dynamic Year selector pills + older-years dropdown */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={onToggleSearch}
+            aria-label={searchOpen ? 'Close bookcase search' : `Search bookcase (${bookCount} shown)`}
+            aria-expanded={searchOpen}
+            className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-colors"
+            style={{
+              backgroundColor:
+                searchOpen || searchQuery.trim() ? 'var(--accent-soft)' : 'var(--bg-surface)',
+              borderColor:
+                searchOpen || searchQuery.trim()
+                  ? 'var(--accent-primary)'
+                  : 'var(--border-hairline)',
+              color:
+                searchOpen || searchQuery.trim()
+                  ? 'var(--accent-primary)'
+                  : 'var(--ink-primary)',
+            }}
+          >
+            {searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
+            {searchQuery.trim() && !searchOpen && (
+              <span
+                className="absolute top-2 right-2 h-2 w-2 rounded-full"
+                style={{ backgroundColor: 'var(--accent-primary)' }}
+                aria-hidden="true"
+              />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenQuickAdd}
+            aria-label="Add finished book"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-full px-3.5 text-xs font-semibold text-[#FFFDF9] transition-transform active:scale-95"
+            style={{ backgroundColor: 'var(--accent-primary)' }}
+          >
+            <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
+            <span>Add</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Filter Row: Year Segmented Group + View Switcher */}
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5">
         <div
-          className="flex items-center rounded-full p-0.5 border shrink-0"
+          className="inline-flex items-center rounded-2xl p-0.5 border"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-hairline)',
           }}
           role="group"
-          aria-label="Filter shelf by year"
+          aria-label="Filter bookcase by year"
         >
           {quickYears.map((yr) => {
             const active = selectedYear === yr;
@@ -71,17 +118,15 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
                 key={yr}
                 type="button"
                 onClick={() => onSelectYear(yr)}
-                className="min-h-[32px] rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors"
+                aria-pressed={active}
+                className="min-h-[44px] rounded-xl px-2 text-[11px] font-semibold transition-colors"
                 style={{
-                  backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
-                  color: active ? 'var(--accent-primary)' : 'var(--ink-secondary)',
-                  fontWeight: active ? 600 : 500,
+                  backgroundColor: active ? 'var(--bg-canvas)' : 'transparent',
+                  color: active ? 'var(--ink-primary)' : 'var(--ink-secondary)',
+                  boxShadow: active ? '0 1px 2px rgba(36, 31, 28, 0.08)' : 'none',
                 }}
               >
                 {yr}
-                {active && (
-                  <span className="font-mono-stamp ml-1 text-[10px]">• {bookCount}</span>
-                )}
               </button>
             );
           })}
@@ -93,18 +138,16 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
               onChange={(e) => {
                 if (e.target.value) onSelectYear(Number(e.target.value));
               }}
-              className="min-h-[32px] rounded-full px-1.5 py-1 text-[11px] font-medium bg-transparent focus:outline-none"
+              className="min-h-[44px] rounded-xl px-1.5 text-[11px] font-semibold bg-transparent focus:outline-none"
               style={{
-                backgroundColor: isOlderSelected ? 'var(--accent-soft)' : 'transparent',
-                color: isOlderSelected ? 'var(--accent-primary)' : 'var(--ink-secondary)',
-                fontWeight: isOlderSelected ? 600 : 500,
+                backgroundColor: isOlderSelected ? 'var(--bg-canvas)' : 'transparent',
+                color: isOlderSelected ? 'var(--ink-primary)' : 'var(--ink-secondary)',
               }}
             >
               <option value="">Earlier</option>
               {olderYears.map((yr) => (
                 <option key={yr} value={yr}>
                   {yr}
-                  {selectedYear === yr ? ` (${bookCount})` : ''}
                 </option>
               ))}
             </select>
@@ -113,38 +156,32 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
           <button
             type="button"
             onClick={() => onSelectYear('all')}
-            className="min-h-[32px] rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors"
+            aria-pressed={selectedYear === 'all'}
+            className="min-h-[44px] rounded-xl px-2 text-[11px] font-semibold transition-colors"
             style={{
-              backgroundColor: selectedYear === 'all' ? 'var(--accent-soft)' : 'transparent',
-              color: selectedYear === 'all' ? 'var(--accent-primary)' : 'var(--ink-secondary)',
-              fontWeight: selectedYear === 'all' ? 600 : 500,
+              backgroundColor: selectedYear === 'all' ? 'var(--bg-canvas)' : 'transparent',
+              color: selectedYear === 'all' ? 'var(--ink-primary)' : 'var(--ink-secondary)',
+              boxShadow: selectedYear === 'all' ? '0 1px 2px rgba(36, 31, 28, 0.08)' : 'none',
             }}
           >
             All
-            {selectedYear === 'all' && (
-              <span className="font-mono-stamp ml-1 text-[10px]">• {bookCount}</span>
-            )}
           </button>
         </div>
-      </div>
 
-      {/* View Switcher + Subtle Search Toggle */}
-      <div className="mt-2.5 flex items-center gap-2">
         <div
-          className="grid flex-1 grid-cols-3 gap-1 rounded-xl p-1 border"
+          className="inline-flex items-center rounded-2xl p-0.5 border"
           style={{
-            backgroundColor: 'rgba(255, 253, 249, 0.72)',
+            backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-hairline)',
           }}
           role="tablist"
-          aria-label="Shelf display mode"
+          aria-label="Bookcase layout"
         >
           {[
-            { id: 'spines' as const, label: 'Spine Shelf', icon: Library },
-            { id: 'grid' as const, label: 'Cover Grid', icon: LayoutGrid },
-            { id: 'calendar' as const, label: 'Calendar', icon: CalendarDays },
+            { id: 'spines' as const, label: 'Spines' },
+            { id: 'grid' as const, label: 'Covers' },
+            { id: 'calendar' as const, label: 'Calendar' },
           ].map((tab) => {
-            const Icon = tab.icon;
             const active = viewMode === tab.id;
             return (
               <button
@@ -153,74 +190,55 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onChangeView(tab.id)}
-                className="flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-all"
+                className="min-h-[44px] rounded-xl px-2.5 text-[11px] font-semibold transition-colors"
                 style={{
-                  backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
-                  color: active ? 'var(--ink-primary)' : 'var(--ink-secondary)',
-                  boxShadow: active ? '0 1px 3px rgba(36, 31, 28, 0.08)' : 'none',
+                  backgroundColor: active ? 'var(--accent-sage-soft)' : 'transparent',
+                  color: active ? 'var(--accent-sage-ink)' : 'var(--ink-secondary)',
                 }}
               >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{tab.label}</span>
+                {tab.label}
               </button>
             );
           })}
         </div>
-
-        <button
-          type="button"
-          onClick={onToggleSearch}
-          aria-label={searchOpen ? 'Close shelf search' : 'Search shelf'}
-          aria-expanded={searchOpen}
-          className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-xl border transition-colors"
-          style={{
-            backgroundColor:
-              searchOpen || searchQuery.trim()
-                ? 'var(--accent-soft)'
-                : 'rgba(255, 253, 249, 0.72)',
-            borderColor:
-              searchOpen || searchQuery.trim()
-                ? 'var(--accent-primary)'
-                : 'var(--border-hairline)',
-            color:
-              searchOpen || searchQuery.trim()
-                ? 'var(--accent-primary)'
-                : 'var(--ink-secondary)',
-          }}
-        >
-          {searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
-        </button>
       </div>
 
-      {/* Collapsible Shelf Search Bar */}
+      {/* Collapsible Bookcase Search Bar */}
       {searchOpen && (
-        <div className="mt-2 relative">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2"
-            style={{ color: 'var(--ink-secondary)' }}
-          />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => onChangeSearch(e.target.value)}
-            placeholder="Search title, author, or genre..."
-            autoFocus
-            className="min-h-[40px] w-full rounded-xl border pl-8 pr-8 text-xs focus:outline-2"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-hairline)',
-              color: 'var(--ink-primary)',
-            }}
-          />
+        <div className="mt-2.5 flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2"
+              style={{ color: 'var(--ink-secondary)' }}
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => onChangeSearch(e.target.value)}
+              placeholder="Search title, author, or genre..."
+              aria-label="Search books"
+              autoFocus
+              className="min-h-[44px] w-full rounded-xl border pl-9 pr-3 text-sm"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-hairline)',
+                color: 'var(--ink-primary)',
+              }}
+            />
+          </div>
           {searchQuery && (
             <button
               type="button"
               onClick={() => onChangeSearch('')}
               aria-label="Clear search"
-              className="absolute right-2 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full"
-              style={{ color: 'var(--ink-secondary)' }}
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border px-3 text-xs font-semibold"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-hairline)',
+                color: 'var(--ink-primary)',
+              }}
             >
-              <X className="h-3.5 w-3.5" />
+              Clear
             </button>
           )}
         </div>

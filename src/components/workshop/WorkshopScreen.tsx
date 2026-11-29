@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
   ChevronRight,
   FileSpreadsheet,
   RefreshCw,
   Settings,
   Sparkles,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useStudio } from '../../state/StudioContext';
 import type { BambuPrinterId, RestockPlate } from '../../types/workshop';
 import { BottomSheet } from '../layout/BottomSheet';
@@ -26,6 +28,7 @@ import { type SettingsSheetId, WorkshopSettingsView } from './WorkshopSettingsVi
 type BenchSheetId = 'goodreads' | 'covers' | 'book-style' | null;
 
 export const WorkshopScreen: React.FC = () => {
+  const navigate = useNavigate();
   const {
     backendConnected,
     books,
@@ -130,12 +133,43 @@ export const WorkshopScreen: React.FC = () => {
   return (
     <div ref={rootRef} className="min-h-full pb-10">
       <header
-        className="sticky top-0 z-20 px-4 pt-3.5 pb-3 border-b backdrop-blur-sm flex items-center justify-between gap-2"
+        className="sticky top-0 z-20 px-4 pt-3 pb-3 border-b backdrop-blur-sm space-y-2.5"
         style={{
           backgroundColor: 'rgba(246, 242, 233, 0.94)',
           borderColor: 'var(--border-hairline)',
         }}
       >
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => navigate('/print')}
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors hover:bg-[#F2E2DA]/40 active:scale-[0.98]"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-hairline)',
+              color: 'var(--ink-primary)',
+            }}
+          >
+            <ArrowLeft className="h-4 w-4" style={{ color: 'var(--ink-secondary)' }} aria-hidden="true" />
+            <span>Craft Lane</span>
+          </button>
+
+          <button
+            ref={settingsBtnRef}
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors hover:bg-[#F2E2DA]/40 active:scale-[0.98]"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-hairline)',
+              color: 'var(--ink-primary)',
+            }}
+          >
+            <Settings className="h-4 w-4" style={{ color: 'var(--ink-secondary)' }} aria-hidden="true" />
+            <span>Settings</span>
+          </button>
+        </div>
+
         <div className="min-w-0">
           <h1
             className="font-serif-editorial text-[22px] font-semibold tracking-tight leading-none"
@@ -147,21 +181,6 @@ export const WorkshopScreen: React.FC = () => {
             Print mini books &amp; update your shelf
           </p>
         </div>
-
-        <button
-          ref={settingsBtnRef}
-          type="button"
-          onClick={() => setSettingsOpen(true)}
-          className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors hover:bg-[#F2E2DA]/40"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-hairline)',
-            color: 'var(--ink-primary)',
-          }}
-        >
-          <Settings className="h-4 w-4" style={{ color: 'var(--ink-secondary)' }} />
-          <span>Settings</span>
-        </button>
       </header>
 
       <div className="px-4 py-4 space-y-5">
@@ -213,7 +232,7 @@ export const WorkshopScreen: React.FC = () => {
                           type="button"
                           aria-pressed={active}
                           onClick={() => setSelectedPrinterId(p.id)}
-                          className="min-h-[34px] rounded-full border px-3 text-xs font-semibold transition-colors"
+                          className="min-h-[44px] rounded-full border px-3.5 text-xs font-semibold transition-colors"
                           style={{
                             backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
                             borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',
@@ -293,7 +312,7 @@ export const WorkshopScreen: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => finishActivePrintNow(selectedPrinter.id as BambuPrinterId)}
-                            className="shrink-0 font-semibold underline"
+                            className="inline-flex min-h-[44px] shrink-0 items-center px-2 font-semibold underline"
                             style={{ color: 'var(--accent-primary)' }}
                           >
                             Finish Demo
@@ -366,7 +385,7 @@ export const WorkshopScreen: React.FC = () => {
                                 type="button"
                                 aria-pressed={active}
                                 onClick={() => setSelectedPrinterId(p.id)}
-                                className="min-h-[32px] rounded-lg px-2.5 text-[11px] font-semibold transition-all"
+                                className="min-h-[44px] rounded-lg px-3 text-xs font-semibold transition-all"
                                 style={{
                                   backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
                                   color: active ? 'var(--ink-primary)' : 'var(--ink-secondary)',
@@ -389,7 +408,7 @@ export const WorkshopScreen: React.FC = () => {
                             await refreshPrinters(true);
                             setRefreshingStatus(false);
                           }}
-                          className="flex h-9 w-9 items-center justify-center rounded-xl border"
+                          className="flex h-11 w-11 items-center justify-center rounded-xl border"
                           style={{
                             backgroundColor: 'var(--bg-canvas)',
                             borderColor: 'var(--border-hairline)',
@@ -454,7 +473,10 @@ export const WorkshopScreen: React.FC = () => {
               <div className="flex items-center justify-between">
                 <span
                   className="flex h-9 w-9 items-center justify-center rounded-xl"
-                  style={{ backgroundColor: '#EDF3EE', color: 'var(--accent-sage)' }}
+                  style={{
+                    backgroundColor: 'var(--accent-sage-soft)',
+                    color: 'var(--accent-sage-ink)',
+                  }}
                 >
                   <FileSpreadsheet className="h-4 w-4" />
                 </span>
@@ -491,11 +513,11 @@ export const WorkshopScreen: React.FC = () => {
                     backgroundColor:
                       coverStats.missing > 0 && !coverFetchStatus.running
                         ? 'var(--accent-soft)'
-                        : '#EDF3EE',
+                        : 'var(--accent-sage-soft)',
                     color:
                       coverStats.missing > 0 && !coverFetchStatus.running
                         ? 'var(--accent-primary)'
-                        : 'var(--accent-sage)',
+                        : 'var(--accent-sage-ink)',
                   }}
                 >
                   {coverBadgeText}

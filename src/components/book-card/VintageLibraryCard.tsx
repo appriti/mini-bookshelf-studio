@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Nfc, Printer, SlidersHorizontal, Star, Trash2 } from 'lucide-react';
+import { ArrowLeft, Nfc, SlidersHorizontal, Star, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useStudio } from '../../state/StudioContext';
-import type { Book } from '../../types/book';
-import { getEffectiveTier, TIER_DIMENSIONS } from '../../utils/bookGeometry';
+import type { BackCoverStyle, Book } from '../../types/book';
+import { getEffectiveTier, PLAIN_TIER_LABELS, TIER_DIMENSIONS } from '../../utils/bookGeometry';
 import { getSpineInkColor } from '../../utils/colorContrast';
 import { BookCoverArt } from '../common/BookCoverArt';
 import { SpineTitleText } from '../common/SpineTitleText';
@@ -15,17 +15,38 @@ interface VintageLibraryCardProps {
   book: Book;
 }
 
+const PLAIN_BACK_STYLE_LABELS: Record<BackCoverStyle, string> = {
+  quote: 'Favorite Quote',
+  bookplate: 'Library Bookplate',
+  minimal: 'Minimal Back',
+};
+
+function formatStarsSummary(rating: number): string {
+  const full = Math.floor(rating);
+  const hasHalf = rating % 1 >= 0.5;
+  let stars = '';
+  for (let i = 0; i < 5; i += 1) {
+    if (i < full) stars += '★';
+    else if (i === full && hasHalf) stars += '½';
+    else stars += '☆';
+  }
+  return `${stars} ${rating.toFixed(1)}`;
+}
+
 export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) => {
   const navigate = useNavigate();
   const {
     updateBook,
     deleteBook,
-    queueBookForReprint,
+    stageSingleBookForCraft,
+    setCraftStep,
     claimNfcTag,
     pushToast,
     bookSizeMode,
     nfcEnabled,
+    defaultBackCoverStyle,
   } = useStudio();
+
   const [customizerOpen, setCustomizerOpen] = useState(false);
   const [repairOpen, setRepairOpen] = useState(false);
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
@@ -33,13 +54,47 @@ export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) 
 
   const effectiveTier = getEffectiveTier(book.thicknessTier, bookSizeMode);
   const tier = TIER_DIMENSIONS[effectiveTier];
+  const plainBlankName =
+    bookSizeMode === 'standard-only' ? 'Regular (same size)' : PLAIN_TIER_LABELS[effectiveTier];
+  const blankStampLabel =
+    bookSizeMode === 'standard-only'
+      ? 'Regular (same size)'
+      : `${PLAIN_TIER_LABELS[effectiveTier]} blank`;
+
   const spineInk = getSpineInkColor(book.spineColor);
-  const catalogNum = nfcEnabled && book.nfcTagId ? `TAG #${book.nfcTagId}` : `NO. ${book.id.slice(-3).toUpperCase()}`;
+  const effectiveStatus = !nfcEnabled && book.status === 'printed' ? 'shelved' : book.status;
+
+  const topStatusPill =
+    effectiveStatus === 'shelved'
+      ? {
+          label: 'Shelved ✓',
+          backgroundColor: 'var(--accent-sage)',
+          color: '#FFFDF9',
+        }
+      : effectiveStatus === 'printed'
+        ? {
+            label: 'Printed · Ready to Wrap',
+            backgroundColor: 'var(--accent-sage-soft)',
+            color: 'var(--accent-sage-ink)',
+          }
+        : {
+            label: 'Waiting for Cover',
+            backgroundColor: 'var(--accent-soft)',
+            color: 'var(--accent-primary)',
+          };
+
+  const resolvedBackStyle: BackCoverStyle = book.backCoverStyle || defaultBackCoverStyle;
+  const backStyleLabel = PLAIN_BACK_STYLE_LABELS[resolvedBackStyle];
 
   const ratingChoices = [3.0, 3.5, 4.0, 4.5, 5.0];
 
-  const handleReprint = () => {
-    queueBookForReprint(book.id);
+  const handleStageAndOpenCraft = () => {
+    stageSingleBookForCraft(book.id);
+    navigate('/print');
+  };
+
+  const handleWrapAndPair = () => {
+    setCraftStep(4);
     navigate('/print');
   };
 
@@ -50,123 +105,114 @@ export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) 
     setRepairOpen(false);
   };
 
+  const stepRating = (delta: -0.5 | 0.5) => {
+    const next = Math.max(0.5, Math.min(5.0, Math.round((book.rating + delta) * 2) / 2));
+    if (next !== book.rating) {
+      updateBook(book.id, { rating: next });
+    }
+  };
+
   return (
-    <div className="px-4 py-4 pb-10 space-y-4">
-      {/* Top Back Strip */}
-      <div className="flex items-center justify-between">
+    <div className="min-h-full flex flex-col">
+      {/* Sticky Top Bar */}
+      <header
+        className="sticky top-0 z-10 flex items-center justify-between gap-2 px-4 py-2.5 border-b backdrop-blur-sm"
+        style={{
+          backgroundColor: 'rgba(246, 242, 233, 0.94)',
+          borderColor: 'var(--border-hairline)',
+        }}
+      >
         <button
           type="button"
           onClick={() => navigate('/shelf')}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors hover:bg-[#FFFDF9]"
-          style={{ color: 'var(--ink-secondary)' }}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-hairline)',
+            color: 'var(--ink-primary)',
+          }}
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Shelf</span>
+          <span>Bookcase</span>
         </button>
 
-        {nfcEnabled && (
-          <span
-            className="font-mono-stamp inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium"
+        <span
+          className="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold"
+          style={{
+            backgroundColor: topStatusPill.backgroundColor,
+            color: topStatusPill.color,
+          }}
+        >
+          {topStatusPill.label}
+        </span>
+      </header>
+
+      {/* Main Journal-First Body */}
+      <div className="flex-1 px-4 py-4 space-y-4">
+        {/* Vintage Catalog Card + 3D Hero */}
+        <article
+          className="rounded-3xl border overflow-hidden"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-hairline)',
+            boxShadow: '0 8px 24px rgba(36, 31, 28, 0.06)',
+          }}
+        >
+          {/* 3D Tilted Miniature Book Preview */}
+          <div
+            className="book-3d-stage flex justify-center py-6 px-4"
             style={{
-              backgroundColor: book.nfcTagId ? 'rgba(94, 114, 97, 0.14)' : 'var(--accent-soft)',
-              borderColor: book.nfcTagId ? 'rgba(94, 114, 97, 0.32)' : 'rgba(184, 93, 59, 0.25)',
-              color: book.nfcTagId ? 'var(--accent-sage)' : 'var(--accent-primary)',
+              background:
+                'radial-gradient(circle at 50% 45%, rgba(255,253,249,1) 0%, rgba(246,242,233,0.85) 100%)',
             }}
           >
-            <Nfc className="h-3 w-3" />
-            <span>{book.nfcTagId ? `NFC #${book.nfcTagId} • Paired` : 'Waiting for NFC Tap'}</span>
-          </span>
-        )}
-      </div>
-
-      {/* Vintage Catalog Card Header + 3D Hero */}
-      <article
-        className="rounded-3xl border overflow-hidden"
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-hairline)',
-          boxShadow: '0 8px 28px rgba(36, 31, 28, 0.08)',
-        }}
-      >
-        {/* Classic Library Catalog Card Double Rule */}
-        <div
-          className="flex items-center justify-between border-b px-5 py-2.5"
-          style={{
-            borderColor: 'var(--border-hairline)',
-            backgroundColor: 'rgba(246, 242, 233, 0.55)',
-          }}
-        >
-          <span
-            className="font-mono-stamp text-[10px] uppercase tracking-widest"
-            style={{ color: 'var(--ink-secondary)' }}
-          >
-            EX LIBRIS • {book.finishYear}
-          </span>
-          <span
-            className="font-mono-stamp text-[10px] font-semibold"
-            style={{ color: 'var(--accent-primary)' }}
-          >
-            {catalogNum}
-          </span>
-        </div>
-        <div className="h-[2px] border-b" style={{ borderColor: 'rgba(184, 93, 59, 0.28)' }} />
-
-        {/* 3D Tilted Miniature Book Preview */}
-        <div
-          className="book-3d-stage flex justify-center py-6 px-4"
-          style={{
-            background:
-              'radial-gradient(circle at 50% 45%, rgba(255,253,249,1) 0%, rgba(246,242,233,0.75) 100%)',
-          }}
-        >
-          <div className="book-3d-object">
-            {/* Angled left convex spine */}
-            <div
-              className="book-3d-spine book-spine-convex flex flex-col items-center justify-between py-2.5"
-              style={{
-                width: `${Math.round(tier.spinePx * 0.72)}px`,
-                height: '164px',
-                backgroundColor: book.spineColor,
-                color: spineInk,
-              }}
-            >
-              <span className="w-2/3 h-px opacity-40" style={{ backgroundColor: spineInk }} />
-              <div className="flex-1 flex items-center justify-center overflow-hidden my-1">
-                <SpineTitleText
-                  title={book.title}
-                  spineStyle={book.spineStyle}
-                  spineLayout={book.spineLayout ?? 'fit'}
-                  tier={effectiveTier}
-                  maxLengthPx={116}
-                  baseFontSizePx={9}
-                />
+            <div className="book-3d-object">
+              {/* Angled left convex spine */}
+              <div
+                className="book-3d-spine book-spine-convex flex flex-col items-center justify-between py-2.5"
+                style={{
+                  width: `${Math.round(tier.spinePx * 0.72)}px`,
+                  height: '154px',
+                  backgroundColor: book.spineColor,
+                  color: spineInk,
+                }}
+              >
+                <span className="w-2/3 h-px opacity-40" style={{ backgroundColor: spineInk }} />
+                <div className="flex-1 flex items-center justify-center overflow-hidden my-1">
+                  <SpineTitleText
+                    title={book.title}
+                    spineStyle={book.spineStyle}
+                    spineLayout={book.spineLayout ?? 'fit'}
+                    tier={effectiveTier}
+                    maxLengthPx={108}
+                    baseFontSizePx={9}
+                  />
+                </div>
+                <span className="font-mono-stamp text-[7px] opacity-80">
+                  {String(book.finishYear).slice(-2)}
+                </span>
               </div>
-              <span className="font-mono-stamp text-[7px] opacity-80">
-                {String(book.finishYear).slice(-2)}
-              </span>
-            </div>
 
-            {/* Front Cover */}
-            <div className="relative h-[164px] w-[112px] overflow-hidden rounded-r-md shadow-md">
-              <BookCoverArt
-                title={book.title}
-                author={book.author}
-                paletteSwatches={book.paletteSwatches}
-                coverAccent={book.coverAccent}
-                coverPattern={book.coverPattern}
-                coverMode={book.coverMode}
-                publisherCoverUrl={book.publisherCoverUrl}
-                customCoverUrl={book.customCoverUrl}
-                className="h-full w-full"
-              />
-              <div className="book-3d-pages" aria-hidden="true" />
+              {/* Front Cover */}
+              <div className="relative h-[154px] w-[106px] overflow-hidden rounded-r-md shadow-md">
+                <BookCoverArt
+                  title={book.title}
+                  author={book.author}
+                  paletteSwatches={book.paletteSwatches}
+                  coverAccent={book.coverAccent}
+                  coverPattern={book.coverPattern}
+                  coverMode={book.coverMode}
+                  publisherCoverUrl={book.publisherCoverUrl}
+                  customCoverUrl={book.customCoverUrl}
+                  className="h-full w-full"
+                />
+                <div className="book-3d-pages" aria-hidden="true" />
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Title, Author & Stamp Bar */}
-        <div className="px-5 pb-5 space-y-4">
-          <div className="text-center space-y-1">
+          {/* Title, Author, Pages/Genre & Mono Stamp */}
+          <div className="px-5 pb-5 pt-2 text-center space-y-1.5">
             <h1
               className="font-serif-editorial text-[22px] font-semibold leading-tight"
               style={{ color: 'var(--ink-primary)' }}
@@ -174,12 +220,66 @@ export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) 
               {book.title}
             </h1>
             <p className="text-sm" style={{ color: 'var(--ink-secondary)' }}>
-              {book.author}
+              {book.author} · {book.pageCount} pp · {book.genre}
+            </p>
+            <p className="font-mono-stamp text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
+              Finished {book.finishDate}
+              {book.isKindleUnlimited ? ' · Kindle Unlimited' : ''} · {blankStampLabel}
             </p>
           </div>
+        </article>
 
-          {/* Interactive Half-Star Rating Strip */}
-          <div className="flex items-center justify-center gap-1.5">
+        {/* My Rating Card */}
+        <section
+          className="rounded-2xl border p-4 space-y-3"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-hairline)',
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-secondary)' }}>
+                My Rating
+              </h2>
+              <p
+                className="font-serif-editorial mt-0.5 text-lg font-semibold"
+                style={{ color: 'var(--accent-primary)' }}
+              >
+                {formatStarsSummary(book.rating)}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => stepRating(-0.5)}
+                aria-label="Decrease rating by half star"
+                className="min-h-[44px] min-w-[48px] rounded-xl border px-2.5 text-xs font-bold"
+                style={{
+                  backgroundColor: 'var(--bg-canvas)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--ink-primary)',
+                }}
+              >
+                −0.5
+              </button>
+              <button
+                type="button"
+                onClick={() => stepRating(0.5)}
+                aria-label="Increase rating by half star"
+                className="min-h-[44px] min-w-[48px] rounded-xl border px-2.5 text-xs font-bold"
+                style={{
+                  backgroundColor: 'var(--bg-canvas)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--ink-primary)',
+                }}
+              >
+                +0.5
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-5 gap-1.5">
             {ratingChoices.map((val) => {
               const active = book.rating === val;
               return (
@@ -187,12 +287,13 @@ export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) 
                   key={val}
                   type="button"
                   onClick={() => updateBook(book.id, { rating: val })}
-                  className="inline-flex min-h-[34px] items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-mono-stamp transition-colors"
+                  aria-pressed={active}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border px-1.5 text-xs font-mono-stamp transition-colors"
                   style={{
                     backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-canvas)',
                     borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',
                     color: active ? 'var(--accent-primary)' : 'var(--ink-secondary)',
-                    fontWeight: active ? 600 : 400,
+                    fontWeight: active ? 600 : 500,
                   }}
                 >
                   <Star className={`h-3 w-3 ${active ? 'fill-current' : ''}`} />
@@ -201,196 +302,250 @@ export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) 
               );
             })}
           </div>
+        </section>
 
-          {/* Metadata Stamp Grid */}
-          <div
-            className="grid grid-cols-3 gap-2 rounded-2xl border p-3 text-center"
+        {/* Goodreads Reading Note */}
+        <section
+          className="rounded-2xl border p-4 space-y-1.5"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-hairline)',
+          }}
+        >
+          <h2
+            className="text-xs font-semibold uppercase tracking-wider"
+            style={{ color: 'var(--ink-secondary)' }}
+          >
+            Goodreads Reading Note
+          </h2>
+          <p
+            className="font-serif-editorial text-sm leading-relaxed"
+            style={{ color: 'var(--ink-primary)' }}
+          >
+            {book.goodreadsReview
+              ? `“${book.goodreadsReview}”`
+              : 'No reading note saved yet — add your favorite quotes or memories below.'}
+          </p>
+        </section>
+
+        {/* Favorite Quotes & Physical Location */}
+        <QuotesScratchpad book={book} />
+
+        {/* Craft, NFC & Book Details Accordion */}
+        <div className="studio-accordion">
+          <details
+            className="rounded-2xl border"
             style={{
-              backgroundColor: 'var(--bg-canvas)',
+              backgroundColor: 'var(--bg-surface)',
               borderColor: 'var(--border-hairline)',
             }}
           >
-            <div>
-              <p className="font-mono-stamp text-[9px] uppercase" style={{ color: 'var(--ink-secondary)' }}>
-                Finished
-              </p>
-              <p className="font-mono-stamp text-xs font-medium mt-0.5">{book.finishDate}</p>
-            </div>
-            <div>
-              <p className="font-mono-stamp text-[9px] uppercase" style={{ color: 'var(--ink-secondary)' }}>
-                Pages
-              </p>
-              <p className="font-mono-stamp text-xs font-medium mt-0.5">{book.pageCount} pp</p>
-            </div>
-            <div>
-              <p className="font-mono-stamp text-[9px] uppercase" style={{ color: 'var(--ink-secondary)' }}>
-                Blank Size
-              </p>
-              <p className="font-mono-stamp text-xs font-medium mt-0.5">
-                {tier.label} ({tier.spineMm}mm)
-              </p>
-            </div>
-          </div>
+            <summary className="min-h-[48px] px-4 py-3 text-sm font-semibold">
+              Craft, {nfcEnabled ? 'NFC Tag & ' : ''}Book Details
+            </summary>
 
-          {/* Genre + Kindle Unlimited Stamp */}
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <span
-              className="font-mono-stamp rounded-full border px-2.5 py-0.5 text-[10px]"
-              style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-secondary)' }}
-            >
-              {book.genre}
-            </span>
-            {book.isKindleUnlimited && (
-              <span
-                className="font-mono-stamp rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
-                style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-primary)' }}
-              >
-                KINDLE UNLIMITED
-              </span>
-            )}
-          </div>
-
-          {/* Imported Goodreads Notes */}
-          <div
-            className="rounded-2xl border p-3.5 space-y-1.5"
-            style={{
-              backgroundColor: 'rgba(246, 242, 233, 0.55)',
-              borderColor: 'var(--border-hairline)',
-            }}
-          >
-            <p
-              className="font-mono-stamp text-[10px] uppercase tracking-wider"
-              style={{ color: 'var(--ink-secondary)' }}
-            >
-              Reading Note (from Goodreads)
-            </p>
-            <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-primary)' }}>
-              {book.goodreadsReview ||
-                'Imported without a public review—add your favorite quotes or memories below.'}
-            </p>
-          </div>
-
-          {/* Minimalist Status Override Pill */}
-          {(() => {
-            const statusOptions: { value: 'queued' | 'printed' | 'shelved'; label: string }[] = nfcEnabled
-              ? [
-                  { value: 'queued', label: 'To Print' },
-                  { value: 'printed', label: 'Printed' },
-                  { value: 'shelved', label: 'Shelved' },
-                ]
-              : [
-                  { value: 'queued', label: 'To Print' },
-                  { value: 'shelved', label: 'Shelved' },
-                ];
-            const activeStatus =
-              !nfcEnabled && book.status === 'printed' ? 'shelved' : book.status;
-
-            return (
-              <div
-                role="group"
-                aria-label="Physical shelf status"
-                className={`grid gap-1 rounded-xl border p-1 ${
-                  nfcEnabled ? 'grid-cols-3' : 'grid-cols-2'
-                }`}
-                style={{
-                  backgroundColor: 'rgba(246, 242, 233, 0.55)',
-                  borderColor: 'var(--border-hairline)',
-                }}
-              >
-                {statusOptions.map((opt) => {
-                  const isActive = activeStatus === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      aria-pressed={isActive}
-                      onClick={() => {
-                        if (isActive) return;
-                        const shelfLocation =
-                          opt.value === 'shelved'
-                            ? `${book.finishYear} Top Ledge`
-                            : opt.value === 'printed'
-                              ? 'Waiting to Pair'
-                              : 'Print Queue';
-                        updateBook(book.id, { status: opt.value, shelfLocation });
-                        pushToast(
-                          opt.value === 'shelved'
-                            ? `Marked "${book.title}" shelved`
-                            : opt.value === 'printed'
-                              ? `Marked "${book.title}" printed`
-                              : `Moved "${book.title}" to To Print`,
-                          opt.value === 'shelved' ? 'sage' : 'warm'
-                        );
-                      }}
-                      className="min-h-[34px] rounded-lg px-2 py-1 text-[11px] font-medium transition-all"
-                      style={{
-                        backgroundColor: isActive ? 'var(--bg-surface)' : 'transparent',
-                        color: isActive
-                          ? opt.value === 'shelved'
-                            ? 'var(--accent-sage)'
-                            : opt.value === 'queued'
-                              ? 'var(--accent-primary)'
-                              : 'var(--ink-primary)'
-                          : 'var(--ink-secondary)',
-                        boxShadow: isActive ? '0 1px 3px rgba(36, 31, 28, 0.08)' : 'none',
-                      }}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
+            <div className="px-4 pb-4 space-y-3.5 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span style={{ color: 'var(--ink-secondary)' }}>Plastic blank size</span>
+                <strong style={{ color: 'var(--ink-primary)' }}>{plainBlankName}</strong>
               </div>
-            );
-          })()}
 
-          {/* Quiet Actions Row */}
-          <div className={`grid gap-2 pt-1 ${nfcEnabled ? 'grid-cols-3' : 'grid-cols-2'}`}>
-            <button
-              type="button"
-              onClick={handleReprint}
-              className="flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-[#F6F2E9]"
-              style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
-            >
-              <Printer className="h-3.5 w-3.5" style={{ color: 'var(--accent-primary)' }} />
-              <span>Reprint</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setCustomizerOpen(true)}
-              className="flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-[#F6F2E9]"
-              style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" style={{ color: 'var(--accent-primary)' }} />
-              <span>Edit Spine</span>
-            </button>
-            {nfcEnabled && (
+              <div className="flex items-center justify-between gap-2">
+                <span style={{ color: 'var(--ink-secondary)' }}>Back cover style</span>
+                <strong style={{ color: 'var(--ink-primary)' }}>{backStyleLabel}</strong>
+              </div>
+
               <button
                 type="button"
-                onClick={() => setRepairOpen(true)}
-                className="flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-[#F6F2E9]"
-                style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
+                onClick={() => setCustomizerOpen(true)}
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-colors hover:bg-[#F6F2E9]"
+                style={{
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--ink-primary)',
+                }}
               >
-                <Nfc className="h-3.5 w-3.5" style={{ color: 'var(--accent-sage)' }} />
-                <span>Re-pair NFC</span>
+                <SlidersHorizontal className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} />
+                <span>Edit Wrap &amp; Spine</span>
               </button>
-            )}
-          </div>
+
+              {nfcEnabled && (
+                <div
+                  className="flex items-center justify-between gap-3 pt-3 border-t"
+                  style={{ borderColor: 'var(--border-hairline)' }}
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold" style={{ color: 'var(--ink-primary)' }}>
+                      NFC Tag
+                    </p>
+                    <p
+                      className="font-mono-stamp text-xs truncate"
+                      style={{ color: 'var(--ink-secondary)' }}
+                    >
+                      {book.nfcTagId ? `Paired to Tag #${book.nfcTagId}` : 'Not paired yet'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTagDraft(book.nfcTagId || '042');
+                      setRepairOpen(true);
+                    }}
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold"
+                    style={{
+                      backgroundColor: 'var(--bg-canvas)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--ink-primary)',
+                    }}
+                  >
+                    <Nfc className="h-4 w-4" style={{ color: 'var(--accent-sage)' }} />
+                    <span>{book.nfcTagId ? 'Re-pair Tag' : 'Pair Tag'}</span>
+                  </button>
+                </div>
+              )}
+
+              {/* Subtle Manual Status Override */}
+              <div
+                className="pt-3 border-t space-y-2"
+                style={{ borderColor: 'var(--border-hairline)' }}
+              >
+                <p
+                  className="text-[11px] font-semibold uppercase tracking-wider"
+                  style={{ color: 'var(--ink-secondary)' }}
+                >
+                  Bookcase Status
+                </p>
+                {(() => {
+                  const statusOptions: { value: 'queued' | 'printed' | 'shelved'; label: string }[] =
+                    nfcEnabled
+                      ? [
+                          { value: 'queued', label: 'Waiting' },
+                          { value: 'printed', label: 'Printed' },
+                          { value: 'shelved', label: 'Shelved' },
+                        ]
+                      : [
+                          { value: 'queued', label: 'Waiting' },
+                          { value: 'shelved', label: 'Shelved' },
+                        ];
+
+                  return (
+                    <div
+                      role="group"
+                      aria-label="Manual bookcase status"
+                      className={`grid gap-1 rounded-xl border p-1 ${
+                        nfcEnabled ? 'grid-cols-3' : 'grid-cols-2'
+                      }`}
+                      style={{
+                        backgroundColor: 'var(--bg-canvas)',
+                        borderColor: 'var(--border-hairline)',
+                      }}
+                    >
+                      {statusOptions.map((opt) => {
+                        const isActive = effectiveStatus === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            aria-pressed={isActive}
+                            onClick={() => {
+                              if (isActive) return;
+                              const shelfLocation =
+                                opt.value === 'shelved'
+                                  ? `${book.finishYear} Top Ledge`
+                                  : opt.value === 'printed'
+                                    ? 'Ready to Wrap'
+                                    : 'Needs Cover';
+                              updateBook(book.id, { status: opt.value, shelfLocation });
+                              pushToast(
+                                opt.value === 'shelved'
+                                  ? `Marked "${book.title}" shelved`
+                                  : opt.value === 'printed'
+                                    ? `Marked "${book.title}" printed`
+                                    : `Moved "${book.title}" to waiting`,
+                                opt.value === 'shelved' ? 'sage' : 'warm'
+                              );
+                            }}
+                            className="min-h-[44px] rounded-lg px-2 text-xs font-semibold transition-all"
+                            style={{
+                              backgroundColor: isActive ? 'var(--bg-surface)' : 'transparent',
+                              color: isActive
+                                ? opt.value === 'shelved'
+                                  ? 'var(--accent-sage-ink)'
+                                  : opt.value === 'queued'
+                                    ? 'var(--accent-primary)'
+                                    : 'var(--ink-primary)'
+                                : 'var(--ink-secondary)',
+                              boxShadow: isActive ? '0 1px 3px rgba(36, 31, 28, 0.08)' : 'none',
+                            }}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div className="pt-3 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
+                <button
+                  type="button"
+                  onClick={() => setConfirmRemoveOpen(true)}
+                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border px-3 text-xs font-semibold"
+                  style={{
+                    backgroundColor: 'var(--accent-soft)',
+                    borderColor: 'rgba(184, 93, 59, 0.35)',
+                    color: 'var(--accent-primary)',
+                  }}
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>Remove Book from Bookcase</span>
+                </button>
+              </div>
+            </div>
+          </details>
         </div>
-      </article>
+      </div>
 
-      {/* Local Favorite Quotes & Shelf Location */}
-      <QuotesScratchpad book={book} />
-
-      <div className="pt-1 flex justify-center">
-        <button
-          type="button"
-          onClick={() => setConfirmRemoveOpen(true)}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium transition-colors hover:bg-[#F2E2DA]/60"
-          style={{ color: 'var(--ink-secondary)' }}
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-          <span>Remove book from shelf</span>
-        </button>
+      {/* Single Calm Sticky Bottom Action Bar */}
+      <div
+        className="sticky bottom-0 z-10 border-t px-4 py-3 backdrop-blur-sm"
+        style={{
+          backgroundColor: 'rgba(255, 253, 249, 0.96)',
+          borderColor: 'var(--border-hairline)',
+        }}
+      >
+        {effectiveStatus === 'queued' ? (
+          <button
+            type="button"
+            onClick={handleStageAndOpenCraft}
+            className="flex min-h-[52px] w-full items-center justify-center rounded-2xl px-4 text-sm font-bold text-[#FFFDF9] transition-transform active:scale-[0.99]"
+            style={{ backgroundColor: 'var(--accent-primary)' }}
+          >
+            Wrap &amp; Print This Book →
+          </button>
+        ) : effectiveStatus === 'printed' && nfcEnabled ? (
+          <button
+            type="button"
+            onClick={handleWrapAndPair}
+            className="flex min-h-[52px] w-full items-center justify-center rounded-2xl px-4 text-sm font-bold text-[#FFFDF9] transition-transform active:scale-[0.99]"
+            style={{ backgroundColor: 'var(--accent-sage)' }}
+          >
+            Peel, Wrap &amp; Pair →
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleStageAndOpenCraft}
+            className="flex min-h-[52px] w-full items-center justify-center rounded-2xl border px-4 text-sm font-semibold transition-colors hover:bg-[#F6F2E9]"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-hairline)',
+              color: 'var(--ink-primary)',
+            }}
+          >
+            Shelved ✓ · Reprint Cover
+          </button>
+        )}
       </div>
 
       <SpineCustomizerSheet
@@ -408,8 +563,8 @@ export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) 
       >
         <div className="space-y-4">
           <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-            This removes <strong>{book.title}</strong> and its saved quotes from your shelf and
-            print queue. You can always add or re-import it later.
+            This removes <strong>{book.title}</strong> and its saved quotes from your bookcase and
+            craft queue. You can always add or re-import it later.
           </p>
           <div className="flex gap-2">
             <button

@@ -3,7 +3,7 @@ import { Star } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useStudio } from '../../state/StudioContext';
 import type { Book } from '../../types/book';
-import { getEffectiveTier, TIER_DIMENSIONS } from '../../utils/bookGeometry';
+import { getEffectiveTier, PLAIN_TIER_LABELS } from '../../utils/bookGeometry';
 import { BookCoverArt } from '../common/BookCoverArt';
 
 interface CoverGridViewProps {
@@ -15,11 +15,36 @@ export const CoverGridView: React.FC<CoverGridViewProps> = ({ books }) => {
   const { setLastViewedBookId, bookSizeMode, nfcEnabled } = useStudio();
 
   return (
-    <div className="px-4 pt-3 pb-24">
+    <div className="px-4 pt-3 pb-8">
       <div className="grid grid-cols-2 gap-3.5">
         {books.map((book) => {
-          const isGhost = nfcEnabled && book.status !== 'shelved';
           const effectiveTier = getEffectiveTier(book.thicknessTier, bookSizeMode);
+          const effectiveStatus =
+            !nfcEnabled && book.status === 'printed' ? 'shelved' : book.status;
+
+          const pillLabel =
+            effectiveStatus === 'shelved'
+              ? 'Shelved ✓'
+              : effectiveStatus === 'printed'
+                ? 'Ready to Wrap'
+                : 'Needs Cover';
+
+          const pillStyle =
+            effectiveStatus === 'shelved'
+              ? {
+                  backgroundColor: 'var(--accent-sage)',
+                  color: '#FFFDF9',
+                }
+              : effectiveStatus === 'printed'
+                ? {
+                    backgroundColor: 'var(--accent-sage-soft)',
+                    color: 'var(--accent-sage-ink)',
+                  }
+                : {
+                    backgroundColor: 'var(--accent-soft)',
+                    color: 'var(--accent-primary)',
+                  };
+
           return (
             <button
               key={book.id}
@@ -28,7 +53,7 @@ export const CoverGridView: React.FC<CoverGridViewProps> = ({ books }) => {
                 setLastViewedBookId(book.id);
                 navigate(`/book/${book.id}`);
               }}
-              className="group flex flex-col rounded-2xl border p-2.5 text-left transition-transform active:scale-[0.98]"
+              className="group flex min-h-[48px] flex-col rounded-2xl border p-2.5 text-left transition-transform active:scale-[0.98]"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-hairline)',
@@ -59,52 +84,43 @@ export const CoverGridView: React.FC<CoverGridViewProps> = ({ books }) => {
                     KU
                   </span>
                 )}
-
-                <span
-                  className="font-mono-stamp absolute bottom-2 right-2 rounded-full px-2 py-0.5 text-[9px] font-semibold"
-                  style={{
-                    backgroundColor: isGhost
-                      ? 'rgba(242, 226, 218, 0.94)'
-                      : 'rgba(94, 114, 97, 0.94)',
-                    color: isGhost ? 'var(--accent-primary)' : '#FFFDF9',
-                  }}
-                >
-                  {!nfcEnabled
-                    ? book.status === 'queued'
-                      ? 'To Print'
-                      : 'Shelved'
-                    : book.status === 'shelved'
-                      ? 'Shelved'
-                      : book.status === 'printed'
-                        ? 'Tap NFC'
-                        : 'Queued'}
-                </span>
               </div>
 
-              <div className="mt-2.5 space-y-1">
-                <h2
-                  className="font-serif-editorial text-[13px] font-semibold leading-tight line-clamp-2"
-                  style={{ color: 'var(--ink-primary)' }}
-                >
-                  {book.title}
-                </h2>
-                <p className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
-                  {book.author}
-                </p>
-
-                <div className="flex items-center justify-between pt-0.5">
-                  <span className="inline-flex items-center gap-0.5 text-[11px] font-medium">
-                    <Star
-                      className="h-3 w-3 fill-current"
-                      style={{ color: 'var(--accent-primary)' }}
-                    />
-                    <span className="font-mono-stamp">{book.rating.toFixed(1)}</span>
-                  </span>
-                  <span
-                    className="font-mono-stamp text-[10px]"
-                    style={{ color: 'var(--ink-secondary)' }}
+              <div className="mt-2.5 flex-1 flex flex-col justify-between space-y-1.5">
+                <div className="space-y-0.5">
+                  <h2
+                    className="font-serif-editorial text-[13px] font-semibold leading-tight line-clamp-2"
+                    style={{ color: 'var(--ink-primary)' }}
                   >
-                    {TIER_DIMENSIONS[effectiveTier].label}
+                    {book.title}
+                  </h2>
+                  <p className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
+                    {book.author}
+                  </p>
+                </div>
+
+                <div className="space-y-1.5 pt-0.5">
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-0.5 text-[11px] font-medium">
+                      <Star
+                        className="h-3 w-3 fill-current"
+                        style={{ color: 'var(--accent-primary)' }}
+                      />
+                      <span className="font-mono-stamp">{book.rating.toFixed(1)}</span>
+                    </span>
+                    <span
+                      className="font-mono-stamp text-[10px]"
+                      style={{ color: 'var(--ink-secondary)' }}
+                    >
+                      {PLAIN_TIER_LABELS[effectiveTier]}
+                    </span>
+                  </div>
+
+                  <span
+                    className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                    style={pillStyle}
+                  >
+                    {pillLabel}
                   </span>
                 </div>
               </div>

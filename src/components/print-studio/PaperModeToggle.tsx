@@ -75,7 +75,7 @@ export const PaperModePill: React.FC<PaperModePillProps> = ({ mode, onClick }) =
       type="button"
       onClick={onClick}
       aria-label={`Paper format: ${cfg.plainLabel} (${cfg.skuTag}). Change paper`}
-      className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-[#F2E2DA]/40 active:scale-[0.98]"
+      className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors hover:bg-[#F2E2DA]/40 active:scale-[0.98]"
       style={{
         backgroundColor: 'var(--bg-surface)',
         borderColor: 'var(--border-hairline)',

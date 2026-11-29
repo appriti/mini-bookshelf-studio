@@ -157,7 +157,7 @@ export const WorkshopSettingsView: React.FC<WorkshopSettingsViewProps> = ({
           type="button"
           onClick={onBack}
           aria-label="Back to Workshop"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors hover:bg-[#F2E2DA]/40"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors hover:bg-[#F2E2DA]/40"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-hairline)',

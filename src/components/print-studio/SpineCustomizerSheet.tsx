@@ -237,7 +237,7 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
             type="button"
             onClick={() => handleStep(-1)}
             aria-label="Previous book on sheet"
-            className="inline-flex min-h-[34px] items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition-colors hover:bg-[#F2E2DA]/50 active:scale-[0.98]"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-full border px-3 text-xs font-semibold transition-colors hover:bg-[#F2E2DA]/50 active:scale-[0.98]"
             style={{
               backgroundColor: 'var(--bg-canvas)',
               borderColor: 'var(--border-hairline)',
@@ -255,7 +255,10 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
             {checkedBookIds.includes(book.id) && (
               <span
                 className="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                style={{ backgroundColor: '#EDF3EE', color: '#435747' }}
+                style={{
+                  backgroundColor: 'var(--accent-sage-soft)',
+                  color: 'var(--accent-sage-ink)',
+                }}
               >
                 <Check className="h-2.5 w-2.5" strokeWidth={2.8} aria-hidden="true" />
                 <span>Checked</span>
@@ -267,7 +270,7 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
             type="button"
             onClick={() => handleStep(1)}
             aria-label="Next book on sheet"
-            className="inline-flex min-h-[34px] items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition-colors hover:bg-[#F2E2DA]/50 active:scale-[0.98]"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-full border px-3 text-xs font-semibold transition-colors hover:bg-[#F2E2DA]/50 active:scale-[0.98]"
             style={{
               backgroundColor: 'var(--bg-canvas)',
               borderColor: 'var(--border-hairline)',
@@ -287,7 +290,7 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
         <span className="text-xs font-semibold shrink-0" style={{ color: 'var(--ink-primary)' }}>
           Spine Color
         </span>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {book.paletteSwatches.map((swatch) => {
             const active = book.spineColor.toLowerCase() === swatch.toLowerCase();
             return (
@@ -297,7 +300,7 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
                 onClick={() => customizeSpine(book.id, { spineColor: swatch })}
                 aria-label={`Select spine color ${swatch}`}
                 aria-pressed={active}
-                className="relative flex h-9 w-9 items-center justify-center rounded-full border-2 transition-transform active:scale-95"
+                className="relative flex h-11 w-11 items-center justify-center rounded-full border-2 transition-transform active:scale-95"
                 style={{
                   backgroundColor: swatch,
                   borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',
@@ -313,7 +316,7 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
           })}
 
           <label
-            className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-dashed transition-colors hover:bg-[#F2E2DA]/40"
+            className="relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-dashed transition-colors hover:bg-[#F2E2DA]/40"
             style={{
               borderColor: 'var(--ink-secondary)',
               backgroundColor: 'var(--bg-canvas)',
@@ -408,7 +411,7 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
                   tabIndex={active ? 0 : -1}
                   onClick={() => setActiveTab(tab.id)}
                   onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                  className="relative min-h-[38px] rounded-xl px-2 text-xs font-semibold transition-all"
+                  className="relative min-h-[44px] rounded-xl px-2 text-xs font-semibold transition-all"
                   style={{
                     backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
                     color: active ? 'var(--accent-primary)' : 'var(--ink-secondary)',
@@ -533,7 +536,7 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
                       color: 'var(--ink-secondary)',
                     }}
                   >
-                    Locked to <strong style={{ color: 'var(--ink-primary)' }}>Regular (12 mm)</strong>.
+                    Locked to <strong style={{ color: 'var(--ink-primary)' }}>Regular (same size)</strong>.
                     Change Book Sizes in Workshop → Settings if you use Thin or Thick blanks.
                   </div>
                 ) : (
@@ -541,6 +544,12 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
                     {tiers.map((tierId) => {
                       const spec = TIER_DIMENSIONS[tierId];
                       const active = effectiveTier === tierId;
+                      const feelLabel =
+                        tierId === 'thin'
+                          ? 'Thin feel'
+                          : tierId === 'brick'
+                            ? 'Chunky feel'
+                            : 'Regular feel';
                       return (
                         <button
                           key={tierId}
@@ -556,8 +565,8 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
                           <p className="text-xs font-semibold" style={{ color: 'var(--ink-primary)' }}>
                             {PLAIN_TIER_LABELS[tierId]}
                           </p>
-                          <p className="font-mono-stamp text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
-                            {spec.spineMm} mm
+                          <p className="text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
+                            {feelLabel}
                           </p>
                           <p className="text-[9.5px]" style={{ color: 'var(--ink-secondary)' }}>
                             {spec.pageRange}
@@ -651,7 +660,7 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
                         <button
                           type="button"
                           onClick={() => setBackTextDraft(resolvedBack.text.slice(0, 180))}
-                          className="text-[11px] font-semibold underline underline-offset-2"
+                          className="inline-flex min-h-[44px] items-center px-2 text-[11px] font-semibold underline underline-offset-2"
                           style={{ color: 'var(--accent-primary)' }}
                         >
                           Copy to edit
@@ -709,7 +718,7 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
                             await customizeSpine(book.id, { backCoverText: null });
                             pushToast('Cleared custom back cover note');
                           }}
-                          className="min-h-[34px] rounded-xl border px-3 text-xs font-medium"
+                          className="min-h-[44px] rounded-xl border px-3.5 text-xs font-medium"
                           style={{
                             borderColor: 'var(--border-hairline)',
                             color: 'var(--ink-secondary)',
@@ -729,7 +738,7 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
                             'sage'
                           );
                         }}
-                        className="min-h-[34px] rounded-xl px-3.5 text-xs font-semibold text-white disabled:opacity-40"
+                        className="min-h-[44px] rounded-xl px-3.5 text-xs font-semibold text-white disabled:opacity-40"
                         style={{ backgroundColor: 'var(--ink-primary)' }}
                       >
                         Apply Note
@@ -791,7 +800,7 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
                       type="button"
                       aria-pressed={active}
                       onClick={() => handleSelectCoverMode(mode.id)}
-                      className="flex min-h-[40px] items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-semibold transition-all"
+                      className="flex min-h-[44px] items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-semibold transition-all"
                       style={{
                         backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
                         color: active ? 'var(--accent-primary)' : 'var(--ink-secondary)',
@@ -821,7 +830,7 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSelectCoverMode('publisher')}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold"
                     style={{
                       backgroundColor: 'var(--bg-surface)',
                       borderColor: 'var(--border-hairline)',
@@ -854,7 +863,7 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition-colors hover:bg-[#FFFDF9]"
+                      className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition-colors hover:bg-[#FFFDF9]"
                       style={{
                         backgroundColor: 'var(--bg-surface)',
                         borderColor: 'var(--accent-primary)',
@@ -870,7 +879,7 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
                         type="button"
                         onClick={handleClearUpload}
                         aria-label="Remove uploaded cover"
-                        className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border transition-colors hover:bg-[#F2E2DA]/50"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors hover:bg-[#F2E2DA]/50"
                         style={{
                           backgroundColor: 'var(--bg-surface)',
                           borderColor: 'var(--border-hairline)',
@@ -895,7 +904,7 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
                         value={urlDraft}
                         onChange={(e) => setUrlDraft(e.target.value)}
                         placeholder="Or paste cover image URL..."
-                        className="min-h-[38px] w-full rounded-xl border pl-8 pr-2.5 text-xs"
+                        className="min-h-[44px] w-full rounded-xl border pl-8 pr-2.5 text-xs"
                         style={{
                           backgroundColor: 'var(--bg-surface)',
                           borderColor: 'var(--border-hairline)',
@@ -906,7 +915,7 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
                     <button
                       type="submit"
                       disabled={!urlDraft.trim()}
-                      className="min-h-[38px] shrink-0 rounded-xl px-3 text-xs font-semibold text-white disabled:opacity-40"
+                      className="min-h-[44px] shrink-0 rounded-xl px-3.5 text-xs font-semibold text-white disabled:opacity-40"
                       style={{ backgroundColor: 'var(--ink-primary)' }}
                     >
                       Apply
@@ -929,7 +938,7 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
                           type="button"
                           aria-pressed={active}
                           onClick={() => customizeSpine(book.id, { coverPattern: motif.id })}
-                          className="min-h-[36px] rounded-full border px-3 py-1 text-xs font-medium transition-colors"
+                          className="min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors"
                           style={{
                             backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-canvas)',
                             borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',

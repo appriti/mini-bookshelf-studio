@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Nfc, Search } from 'lucide-react';
+import { CheckCircle2, Nfc, Search, X } from 'lucide-react';
 import { useStudio } from '../../state/StudioContext';
 import type { Book } from '../../types/book';
-import { getEffectiveTier, TIER_DIMENSIONS } from '../../utils/bookGeometry';
+import { getEffectiveTier, PLAIN_TIER_LABELS } from '../../utils/bookGeometry';
 import { BookCoverArt } from '../common/BookCoverArt';
 
 interface NfcClaimSheetProps {
@@ -92,17 +92,29 @@ export const NfcClaimSheet: React.FC<NfcClaimSheetProps> = ({ tagId, onClaimed }
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search all books on your shelf..."
-          className="min-h-[46px] w-full rounded-2xl border pl-10 pr-4 text-sm focus:outline-2"
+          placeholder="Search all books on your bookcase..."
+          aria-label="Search books to pair with tag"
+          className="min-h-[46px] w-full rounded-2xl border pl-10 pr-11 text-sm focus:outline-2"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-hairline)',
             color: 'var(--ink-primary)',
           }}
         />
+        {search && (
+          <button
+            type="button"
+            onClick={() => setSearch('')}
+            aria-label="Clear search"
+            className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full"
+            style={{ color: 'var(--ink-secondary)' }}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
-      {/* 4 Most Recently Printed / Matching Tappable Cards */}
+      {/* Most Recently Printed / Matching Tappable Cards */}
       <section className="space-y-2.5">
         <h2
           className="text-xs font-semibold uppercase tracking-wider px-1"
@@ -113,7 +125,8 @@ export const NfcClaimSheet: React.FC<NfcClaimSheetProps> = ({ tagId, onClaimed }
 
         <div className="space-y-2.5">
           {filteredBooks.map((book) => {
-            const tier = TIER_DIMENSIONS[getEffectiveTier(book.thicknessTier, bookSizeMode)];
+            const effectiveTier = getEffectiveTier(book.thicknessTier, bookSizeMode);
+            const tierLabel = PLAIN_TIER_LABELS[effectiveTier];
             const isClaiming = claimingId === book.id;
             return (
               <button
@@ -121,7 +134,7 @@ export const NfcClaimSheet: React.FC<NfcClaimSheetProps> = ({ tagId, onClaimed }
                 type="button"
                 disabled={Boolean(claimingId)}
                 onClick={() => handlePick(book)}
-                className="w-full flex items-center gap-3.5 rounded-2xl border p-3 text-left transition-all hover:border-[#B85D3B] active:scale-[0.99]"
+                className="w-full min-h-[64px] flex items-center gap-3.5 rounded-2xl border p-3 text-left transition-all hover:border-[#B85D3B] active:scale-[0.99]"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-hairline)',
@@ -165,21 +178,35 @@ export const NfcClaimSheet: React.FC<NfcClaimSheetProps> = ({ tagId, onClaimed }
                         color: 'var(--ink-secondary)',
                       }}
                     >
-                      {tier.label}
+                      {tierLabel}
                     </span>
                     {book.status === 'printed' && (
                       <span
-                        className="font-mono-stamp text-[10px] font-medium"
-                        style={{ color: 'var(--accent-primary)' }}
+                        className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                        style={{
+                          backgroundColor: 'var(--accent-sage-soft)',
+                          color: 'var(--accent-sage-ink)',
+                        }}
                       >
-                        Just printed
+                        Ready to wrap
+                      </span>
+                    )}
+                    {book.status === 'queued' && (
+                      <span
+                        className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                        style={{
+                          backgroundColor: 'var(--accent-soft)',
+                          color: 'var(--accent-primary)',
+                        }}
+                      >
+                        Needs cover
                       </span>
                     )}
                   </div>
                 </div>
 
                 <span
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
                   style={{
                     backgroundColor: 'var(--accent-soft)',
                     color: 'var(--accent-primary)',

@@ -1,50 +1,47 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { Loader2, Wrench } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, Loader2, X } from 'lucide-react';
 import { useStudio } from '../../state/StudioContext';
 import type { Book } from '../../types/book';
-import { formatPlainJarTally } from '../../utils/bookGeometry';
-import { Card4x6Preview } from './Card4x6Preview';
-import { LetterSlotGrid } from './LetterSlotGrid';
+import { RecoveryBookmarkCard } from '../common/RecoveryBookmarkCard';
+import { CraftStepPeek } from './CraftStepPeek';
+import { CraftStepPick } from './CraftStepPick';
+import { CraftStepPrint } from './CraftStepPrint';
+import { CraftStepWrap } from './CraftStepWrap';
 import { PaperModePill, PaperModeSheet } from './PaperModeToggle';
-import { PrintActionBar } from './PrintActionBar';
-import { PrintQueueStrip } from './PrintQueueStrip';
 import { SpineCustomizerSheet } from './SpineCustomizerSheet';
+
+type WizardStep = 1 | 2 | 3 | 4;
+
+const STEP_LABELS: Record<WizardStep, string> = {
+  1: 'Pick Your Sheet',
+  2: 'Quick Peek',
+  3: 'Paper & Pre-Flight',
+  4: 'Peel, Wrap & Pair',
+};
+
+const WIZARD_STEPS: WizardStep[] = [1, 2, 3, 4];
 
 export const PrintStudioScreen: React.FC = () => {
   const navigate = useNavigate();
   const {
     books,
-    usedSlots,
     sheetMode,
     openSlotCount,
     setSheetMode,
     selectedPrintIds,
-    checkedBookIds,
     togglePrintSelection,
-    fillOpenSlots,
-    clearPrintSelection,
-    toggleSlotUsed,
-    resetLetterSheet,
-    printSelectedBooks,
-    confirmPendingPrint,
-    dismissPendingPrint,
-    clearPrintError,
-    pendingPrintSheet,
-    printError,
-    downloadSheetPreview,
-    bulkUpdateBookStatus,
     coverFetchStatus,
     pushToast,
-    bookSizeMode,
-    nfcEnabled,
+    craftStep,
+    setCraftStep,
   } = useStudio();
 
   const [customizingBookId, setCustomizingBookId] = useState<string | null>(null);
   const [paperSheetOpen, setPaperSheetOpen] = useState(false);
-  const [highlightQueue, setHighlightQueue] = useState(false);
-  const [isSending, setIsSending] = useState(false);
-  const queueSectionRef = useRef<HTMLElement>(null);
+
+  const queuedBooks = useMemo(() => books.filter((b) => b.status === 'queued'), [books]);
+  const printedBooks = useMemo(() => books.filter((b) => b.status === 'printed'), [books]);
 
   const selectedBooks = useMemo(() => {
     const byId = new Map(books.map((b) => [b.id, b]));
@@ -59,284 +56,140 @@ export const PrintStudioScreen: React.FC = () => {
     [openSlotCount, selectedBooks]
   );
 
-  const blanksJarSummary = useMemo(
-    () => formatPlainJarTally(sheetBooks, bookSizeMode),
-    [bookSizeMode, sheetBooks]
-  );
-
   const customizingBook = useMemo(
     () => books.find((b) => b.id === customizingBookId) ?? null,
     [books, customizingBookId]
   );
 
-  const handleOpenProofingFlow = () => {
-    if (sheetBooks.length === 0) return;
-    const firstUnchecked = sheetBooks.find((b) => !checkedBookIds.includes(b.id));
-    setCustomizingBookId((firstUnchecked ?? sheetBooks[0]).id);
-  };
-
-  const handleTapEmptySlot = () => {
-    queueSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    setHighlightQueue(true);
-    window.setTimeout(() => setHighlightQueue(false), 1400);
-    pushToast('Tap any book below to place it in an open sticker spot');
-  };
-
-  const handlePrint = async () => {
-    setIsSending(true);
-    try {
-      await printSelectedBooks();
-    } finally {
-      setIsSending(false);
-    }
-  };
-
   return (
     <div className="flex min-h-full flex-col">
       <header
-        className="sticky top-0 z-20 px-4 pt-3.5 pb-3 border-b backdrop-blur-sm flex items-center justify-between gap-2"
+        className="sticky top-0 z-20 px-4 pt-3.5 pb-2.5 border-b backdrop-blur-sm space-y-1.5"
         style={{
           backgroundColor: 'rgba(246, 242, 233, 0.94)',
           borderColor: 'var(--border-hairline)',
         }}
       >
-        <div className="min-w-0">
-          <h1
-            className="font-serif-editorial text-[22px] font-semibold tracking-tight leading-none"
-            style={{ color: 'var(--ink-primary)' }}
-          >
-            Print Studio
-          </h1>
-          <p className="mt-1 text-xs" style={{ color: 'var(--ink-secondary)' }}>
-            Sticker covers for your mini books
-          </p>
-        </div>
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h1
+              className="font-serif-editorial text-[22px] font-semibold tracking-tight leading-none"
+              style={{ color: 'var(--ink-primary)' }}
+            >
+              Craft Lane
+            </h1>
+            <p
+              className="font-mono-stamp mt-1 text-[11.5px] leading-none"
+              style={{ color: 'var(--ink-secondary)' }}
+            >
+              Step {craftStep} of 4 · {STEP_LABELS[craftStep]}
+            </p>
+          </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          {coverFetchStatus.running && (
-            <span
-              className="inline-flex min-h-[34px] items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold"
+          <div className="flex items-center gap-1.5 shrink-0">
+            {coverFetchStatus.running && (
+              <span
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--accent-primary)',
+                }}
+              >
+                <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                <span className="font-mono-stamp">
+                  {coverFetchStatus.completed}/{coverFetchStatus.total}
+                </span>
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => navigate('/workshop')}
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors hover:bg-[#F2E2DA]/40 active:scale-[0.98]"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-hairline)',
-                color: 'var(--accent-primary)',
+                color: 'var(--ink-primary)',
               }}
             >
-              <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-              <span className="font-mono-stamp">
-                {coverFetchStatus.completed}/{coverFetchStatus.total}
-              </span>
-            </span>
-          )}
+              <Wrench className="h-3.5 w-3.5" style={{ color: 'var(--ink-secondary)' }} aria-hidden="true" />
+              <span>Workshop</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Progress Row + Active Paper Pill */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1" role="group" aria-label="Wizard progress">
+            {WIZARD_STEPS.map((stepNum) => {
+              const isCurrent = stepNum === craftStep;
+              const isDone = stepNum < craftStep;
+              return (
+                <button
+                  key={stepNum}
+                  type="button"
+                  onClick={() => setCraftStep(stepNum)}
+                  aria-label={`Step ${stepNum}: ${STEP_LABELS[stepNum]}`}
+                  aria-current={isCurrent ? 'step' : undefined}
+                  className={`flex min-h-[44px] items-center justify-center ${
+                    isCurrent ? 'min-w-[44px]' : 'min-w-[34px]'
+                  }`}
+                >
+                  <span
+                    className={`block h-2 rounded-full transition-all ${
+                      isCurrent ? 'w-10' : 'w-7'
+                    }`}
+                    style={{
+                      backgroundColor: isCurrent
+                        ? 'var(--accent-primary)'
+                        : isDone
+                          ? 'var(--accent-sage)'
+                          : 'var(--border-hairline)',
+                    }}
+                    aria-hidden="true"
+                  />
+                </button>
+              );
+            })}
+          </div>
+
           <PaperModePill mode={sheetMode} onClick={() => setPaperSheetOpen(true)} />
         </div>
       </header>
 
       <div className="flex-1 px-4 py-4 space-y-4">
-        {/* 1. Live Visual Sticker Sheet Anchored at Top */}
-        {sheetMode === '4x6' ? (
-          <Card4x6Preview
-            selectedBooks={sheetBooks}
-            bookSizeMode={bookSizeMode}
-            checkedBookIds={checkedBookIds}
-            onCustomizeBook={(book) => setCustomizingBookId(book.id)}
-            onProofSheet={handleOpenProofingFlow}
-            onTapEmptySlot={handleTapEmptySlot}
-          />
-        ) : (
-          <LetterSlotGrid
-            mode={sheetMode}
-            usedSlots={usedSlots}
-            selectedBooks={sheetBooks}
-            bookSizeMode={bookSizeMode}
-            checkedBookIds={checkedBookIds}
-            onCustomizeBook={(book) => setCustomizingBookId(book.id)}
-            onProofSheet={handleOpenProofingFlow}
-            onTapEmptySlot={handleTapEmptySlot}
-            onToggleSlotUsed={toggleSlotUsed}
-            onResetSheet={resetLetterSheet}
-            onAutoExitPeelMode={() =>
-              pushToast('Turned off Mark Peeled after break — tap stickers safely')
-            }
+        <RecoveryBookmarkCard onResume={(step) => setCraftStep(step)} />
+
+        {craftStep === 1 && (
+          <CraftStepPick
+            queuedBooks={queuedBooks}
+            printedBooks={printedBooks}
+            selectedBooks={selectedBooks}
+            sheetBooks={sheetBooks}
           />
         )}
 
-        {/* 2. Plain-English "Grab from your jar" Tally */}
-        {blanksJarSummary && (
-          <div
-            className="flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-hairline)',
-              color: 'var(--ink-secondary)',
-            }}
-          >
-            <span>Grab from your jar:</span>
-            <span
-              className="font-semibold tabular-nums text-right"
-              style={{ color: 'var(--ink-primary)' }}
-            >
-              {blanksJarSummary}
-            </span>
-          </div>
+        {craftStep === 2 && (
+          <CraftStepPeek
+            sheetBooks={sheetBooks}
+            onOpenFullEditor={(bookId) => setCustomizingBookId(bookId)}
+          />
         )}
 
-        {/* 3. 2-Column Vertical Books Waiting Grid */}
-        <PrintQueueStrip
-          allBooks={books}
-          selectedIds={selectedPrintIds}
-          checkedBookIds={checkedBookIds}
-          openSlotCount={openSlotCount}
-          bookSizeMode={bookSizeMode}
-          nfcEnabled={nfcEnabled}
-          highlightGrid={highlightQueue}
-          sectionRef={queueSectionRef}
-          onToggleSelect={togglePrintSelection}
-          onFillSheet={fillOpenSlots}
-          onClearSelection={clearPrintSelection}
-          onCustomizeBook={(book) => setCustomizingBookId(book.id)}
-          onMovePrintedToShelved={async (ids) => {
-            await bulkUpdateBookStatus(ids, 'shelved');
-            pushToast(`Marked ${ids.length} printed books as shelved`, 'sage');
-          }}
-          onMovePrintedToQueue={async (ids) => {
-            await bulkUpdateBookStatus(ids, 'queued');
-            pushToast(`Moved ${ids.length} books back to Waiting to Print`);
-          }}
-          onMarkSelectedDone={async (ids) => {
-            const targetStatus = nfcEnabled ? 'printed' : 'shelved';
-            await bulkUpdateBookStatus(ids, targetStatus);
-            clearPrintSelection();
-            pushToast(
-              targetStatus === 'shelved'
-                ? `Marked ${ids.length} book${ids.length === 1 ? '' : 's'} shelved`
-                : `Marked ${ids.length} book${ids.length === 1 ? '' : 's'} printed`,
-              'sage'
-            );
-          }}
-        />
-      </div>
-
-      {/* Sticky Thumb-Zone Footer: Print Errors + Docked Confirmation + Print Action Bar */}
-      <div className="sticky bottom-0 z-20 mt-auto">
-        {printError && (
-          <div
-            role="alert"
-            className="mx-3 mb-2 rounded-2xl border p-3.5 space-y-2.5 shadow-lg"
-            style={{
-              backgroundColor: '#FAF0EC',
-              borderColor: 'var(--accent-primary)',
-            }}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-start gap-2">
-                <AlertTriangle
-                  className="mt-0.5 h-4 w-4 shrink-0"
-                  style={{ color: 'var(--accent-primary)' }}
-                  aria-hidden="true"
-                />
-                <div className="space-y-0.5">
-                  <p className="text-xs font-semibold" style={{ color: 'var(--ink-primary)' }}>
-                    Printer didn&apos;t complete this sheet
-                  </p>
-                  <p className="text-[11px] leading-snug" style={{ color: 'var(--ink-secondary)' }}>
-                    {printError} Your sheet spots and selected books were kept intact.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={clearPrintError}
-                aria-label="Dismiss print error"
-                className="rounded-lg p-1"
-                style={{ color: 'var(--ink-secondary)' }}
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={downloadSheetPreview}
-                className="min-h-[36px] rounded-xl px-3 text-[11px] font-semibold text-white"
-                style={{ backgroundColor: 'var(--accent-primary)' }}
-              >
-                Save Print File Instead
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/workshop')}
-                className="min-h-[36px] rounded-xl border px-3 text-[11px] font-semibold"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-hairline)',
-                  color: 'var(--ink-primary)',
-                }}
-              >
-                Check Printer Settings
-              </button>
-            </div>
-          </div>
+        {craftStep === 3 && (
+          <CraftStepPrint
+            sheetBooks={sheetBooks}
+            printedBooks={printedBooks}
+            onCustomizeBook={(book) => setCustomizingBookId(book.id)}
+          />
         )}
 
-        {pendingPrintSheet && (
-          <div
-            role="status"
-            className="mx-3 mb-2 rounded-2xl border p-3.5 space-y-2.5 shadow-lg"
-            style={{
-              backgroundColor: '#EDF3EE',
-              borderColor: 'var(--accent-sage)',
-            }}
-          >
-            <div className="flex items-start gap-2">
-              <CheckCircle2
-                className="mt-0.5 h-4 w-4 shrink-0"
-                style={{ color: 'var(--accent-sage)' }}
-                aria-hidden="true"
-              />
-              <div className="space-y-0.5">
-                <p className="text-xs font-semibold" style={{ color: 'var(--ink-primary)' }}>
-                  Did your sheet print cleanly?
-                </p>
-                <p className="text-[11px] leading-snug" style={{ color: 'var(--ink-secondary)' }}>
-                  {pendingPrintSheet.message}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={confirmPendingPrint}
-                className="min-h-[40px] flex-1 rounded-xl px-3 text-xs font-semibold text-white transition-transform active:scale-[0.98]"
-                style={{ backgroundColor: 'var(--accent-sage)' }}
-              >
-                Yes, Mark Printed
-              </button>
-              <button
-                type="button"
-                onClick={dismissPendingPrint}
-                className="min-h-[40px] rounded-xl border px-3 text-xs font-medium"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-hairline)',
-                  color: 'var(--ink-secondary)',
-                }}
-              >
-                Didn&apos;t Print — Keep Sheet
-              </button>
-            </div>
-          </div>
+        {craftStep === 4 && (
+          <CraftStepWrap
+            printedBooks={printedBooks}
+            queuedCount={queuedBooks.length}
+          />
         )}
-
-        <PrintActionBar
-          sheetCount={sheetBooks.length}
-          openSlotCount={openSlotCount}
-          sheetMode={sheetMode}
-          isSending={isSending}
-          onPrintToInkjet={handlePrint}
-          onResetSheet={resetLetterSheet}
-          onDownloadPdf={downloadSheetPreview}
-        />
       </div>
 
       <PaperModeSheet

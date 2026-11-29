@@ -10,7 +10,7 @@ interface CalendarViewProps {
 
 export const CalendarView: React.FC<CalendarViewProps> = ({ books }) => {
   const navigate = useNavigate();
-  const { setLastViewedBookId } = useStudio();
+  const { setLastViewedBookId, nfcEnabled } = useStudio();
 
   const months = useMemo(() => {
     const sorted = [...books].sort((a, b) => b.finishDate.localeCompare(a.finishDate));
@@ -29,7 +29,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ books }) => {
   }, [books]);
 
   return (
-    <div className="px-4 pt-3 pb-24 space-y-5">
+    <div className="px-4 pt-3 pb-8 space-y-5">
       {months.map(([key, group]) => (
         <section
           key={key}
@@ -39,7 +39,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ books }) => {
             borderColor: 'var(--border-hairline)',
           }}
         >
-          <div className="flex items-baseline justify-between border-b pb-2 mb-3" style={{ borderColor: 'var(--border-hairline)' }}>
+          <div
+            className="flex items-baseline justify-between border-b pb-2 mb-3"
+            style={{ borderColor: 'var(--border-hairline)' }}
+          >
             <h2
               className="font-serif-editorial text-base font-semibold"
               style={{ color: 'var(--ink-primary)' }}
@@ -51,12 +54,37 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ books }) => {
             </span>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {group.items.map((book) => {
               const dayStr = new Date(`${book.finishDate}T12:00:00`).toLocaleDateString('en-US', {
                 month: 'short',
                 day: '2-digit',
               });
+              const effectiveStatus =
+                !nfcEnabled && book.status === 'printed' ? 'shelved' : book.status;
+
+              const statusLabel =
+                effectiveStatus === 'shelved'
+                  ? 'Shelved ✓'
+                  : effectiveStatus === 'printed'
+                    ? 'Ready to Wrap'
+                    : 'Needs Cover';
+
+              const statusStyle =
+                effectiveStatus === 'shelved'
+                  ? {
+                      backgroundColor: 'var(--accent-sage)',
+                      color: '#FFFDF9',
+                    }
+                  : effectiveStatus === 'printed'
+                    ? {
+                        backgroundColor: 'var(--accent-sage-soft)',
+                        color: 'var(--accent-sage-ink)',
+                      }
+                    : {
+                        backgroundColor: 'var(--accent-soft)',
+                        color: 'var(--accent-primary)',
+                      };
 
               return (
                 <button
@@ -66,7 +94,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ books }) => {
                     setLastViewedBookId(book.id);
                     navigate(`/book/${book.id}`);
                   }}
-                  className="w-full flex items-center gap-3 rounded-xl p-1.5 text-left transition-colors hover:bg-[#F6F2E9]"
+                  className="w-full min-h-[56px] flex items-center gap-3 rounded-xl border px-2.5 py-2 text-left transition-colors hover:bg-[#F6F2E9]"
+                  style={{
+                    borderColor: 'var(--border-hairline)',
+                    backgroundColor: 'var(--bg-surface)',
+                  }}
                 >
                   <div className="h-14 w-10 shrink-0 overflow-hidden rounded-md shadow-xs">
                     <BookCoverArt
@@ -92,12 +124,18 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ books }) => {
                     <p className="text-xs truncate" style={{ color: 'var(--ink-secondary)' }}>
                       {book.author}
                     </p>
-                    <div className="mt-1 flex items-center gap-2">
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
                       <span
                         className="font-mono-stamp text-[10px] uppercase"
                         style={{ color: 'var(--ink-secondary)' }}
                       >
                         {dayStr}
+                      </span>
+                      <span
+                        className="font-mono-stamp text-[10px] font-semibold"
+                        style={{ color: 'var(--accent-primary)' }}
+                      >
+                        {book.rating.toFixed(1)}★
                       </span>
                       {book.isKindleUnlimited && (
                         <span
@@ -113,10 +151,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ books }) => {
                     </div>
                   </div>
                   <span
-                    className="font-mono-stamp shrink-0 text-xs font-semibold"
-                    style={{ color: 'var(--accent-primary)' }}
+                    className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                    style={statusStyle}
                   >
-                    {book.rating.toFixed(1)}★
+                    {statusLabel}
                   </span>
                 </button>
               );

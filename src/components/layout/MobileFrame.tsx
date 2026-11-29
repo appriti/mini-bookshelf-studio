@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Nfc, Smartphone, X } from 'lucide-react';
+import { Coffee, Nfc, Smartphone, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useStudio, type ToastMessage } from '../../state/StudioContext';
 import { BottomNav } from './BottomNav';
@@ -69,8 +69,8 @@ const ToastItem: React.FC<{
         }
       }}
     >
-      <div className="flex items-center justify-between gap-2.5 px-4 py-3">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex items-center justify-between gap-2 px-4 py-1.5">
+        <div className="flex items-center gap-2.5 min-w-0 py-1.5">
           <span
             className="h-2.5 w-2.5 shrink-0 rounded-full"
             style={{
@@ -82,7 +82,7 @@ const ToastItem: React.FC<{
           <p className="text-xs font-medium leading-snug text-[#FFFDF9]">{toast.text}</p>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           {toast.action && (
             <button
               type="button"
@@ -95,7 +95,7 @@ const ToastItem: React.FC<{
                 }
                 await actionFn?.();
               }}
-              className="min-h-[30px] rounded-lg px-2.5 text-xs font-semibold transition-colors hover:opacity-95 active:scale-95"
+              className="min-h-[44px] rounded-xl px-3 text-xs font-semibold transition-colors hover:opacity-95 active:scale-95"
               style={{
                 backgroundColor: '#F2E2DA',
                 color: '#241F1C',
@@ -110,9 +110,9 @@ const ToastItem: React.FC<{
             popoverTargetAction="hide"
             onClick={handleManualDismiss}
             aria-label="Dismiss notification"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#E5DCCB] hover:bg-white/10"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#E5DCCB] hover:bg-white/10"
           >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -123,7 +123,14 @@ const ToastItem: React.FC<{
 export const MobileFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { toasts, dismissToast, liveAnnouncement, nfcEnabled } = useStudio();
+  const {
+    toasts,
+    dismissToast,
+    liveAnnouncement,
+    nfcEnabled,
+    recoveryBookmark,
+    triggerDistractionRecovery,
+  } = useStudio();
   const regionRef = useRef<HTMLDivElement>(null);
   const priorFocusRef = useRef<HTMLElement | null>(null);
 
@@ -178,7 +185,7 @@ export const MobileFrame: React.FC<{ children: React.ReactNode }> = ({ children 
 
       {/* Mockup Preview Bar (for Phase 1 visual review & NFC tap simulation) */}
       <div className="w-full max-w-[390px] sm:mb-2.5 px-3 py-2 sm:px-0 sm:py-0 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           <Smartphone className="h-3.5 w-3.5" style={{ color: 'var(--ink-secondary)' }} aria-hidden="true" />
           <span
             className="font-mono-stamp text-[10px] uppercase tracking-wider font-medium"
@@ -188,47 +195,62 @@ export const MobileFrame: React.FC<{ children: React.ReactNode }> = ({ children 
           </span>
         </div>
 
-        {nfcEnabled && (
-          <div className="flex items-center gap-1.5">
-            <span
-              className="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium"
-              style={{ color: 'var(--ink-secondary)' }}
-            >
-              <Nfc className="h-3.5 w-3.5" style={{ color: 'var(--accent-primary)' }} aria-hidden="true" />
-              Simulate NFC Tap:
-            </span>
-            <button
-              type="button"
-              onClick={() => navigate('/t/042')}
-              className={`min-h-[30px] rounded-full px-2.5 py-1 text-[11px] font-medium border transition-colors ${
-                location.pathname === '/t/042' ? 'font-semibold' : ''
-              }`}
-              style={{
-                backgroundColor:
-                  location.pathname === '/t/042' ? 'var(--accent-primary)' : 'var(--bg-surface)',
-                color: location.pathname === '/t/042' ? '#FFFDF9' : 'var(--ink-primary)',
-                borderColor: 'var(--border-hairline)',
-              }}
-            >
-              New #042
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/t/007')}
-              className={`min-h-[30px] rounded-full px-2.5 py-1 text-[11px] font-medium border transition-colors ${
-                location.pathname === '/t/007' ? 'font-semibold' : ''
-              }`}
-              style={{
-                backgroundColor:
-                  location.pathname === '/t/007' ? 'var(--accent-sage)' : 'var(--bg-surface)',
-                color: location.pathname === '/t/007' ? '#FFFDF9' : 'var(--ink-primary)',
-                borderColor: 'var(--border-hairline)',
-              }}
-            >
-              Paired #007
-            </button>
-          </div>
-        )}
+        <div className="flex items-center gap-1.5">
+          {nfcEnabled && (
+            <>
+              <Nfc
+                className="hidden sm:inline-block h-3.5 w-3.5 shrink-0"
+                style={{ color: 'var(--accent-primary)' }}
+                aria-hidden="true"
+              />
+              <button
+                type="button"
+                onClick={() => navigate('/t/042')}
+                className={`min-h-[34px] rounded-full px-2.5 py-1 text-[11px] font-medium border transition-colors ${
+                  location.pathname === '/t/042' ? 'font-semibold' : ''
+                }`}
+                style={{
+                  backgroundColor:
+                    location.pathname === '/t/042' ? 'var(--accent-primary)' : 'var(--bg-surface)',
+                  color: location.pathname === '/t/042' ? '#FFFDF9' : 'var(--ink-primary)',
+                  borderColor: 'var(--border-hairline)',
+                }}
+              >
+                New #042
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/t/007')}
+                className={`min-h-[34px] rounded-full px-2.5 py-1 text-[11px] font-medium border transition-colors ${
+                  location.pathname === '/t/007' ? 'font-semibold' : ''
+                }`}
+                style={{
+                  backgroundColor:
+                    location.pathname === '/t/007' ? 'var(--accent-sage)' : 'var(--bg-surface)',
+                  color: location.pathname === '/t/007' ? '#FFFDF9' : 'var(--ink-primary)',
+                  borderColor: 'var(--border-hairline)',
+                }}
+              >
+                Paired #007
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => triggerDistractionRecovery('Picked right back up after a short break')}
+            aria-label="Simulate Break"
+            title="Simulate Break"
+            className="inline-flex min-h-[34px] items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors"
+            style={{
+              backgroundColor: recoveryBookmark?.active ? 'var(--accent-sage)' : 'var(--bg-surface)',
+              color: recoveryBookmark?.active ? '#FFFDF9' : 'var(--accent-sage-ink)',
+              borderColor: recoveryBookmark?.active ? 'var(--accent-sage)' : 'var(--border-hairline)',
+            }}
+          >
+            <Coffee className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span>Break</span>
+          </button>
+        </div>
       </div>
 
       {/* Android PWA 390x844 Mobile Frame */}

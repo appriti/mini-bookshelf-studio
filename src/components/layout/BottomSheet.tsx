@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
+import { useStudio } from '../../state/StudioContext';
 
 interface BottomSheetProps {
   open: boolean;
@@ -26,17 +27,19 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
 }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const { dismissAllToasts } = useStudio();
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
     if (open && !dialog.open) {
+      dismissAllToasts();
       dialog.showModal();
     } else if (!open && dialog.open) {
       dialog.close();
     }
-  }, [open]);
+  }, [dismissAllToasts, open]);
 
   // Reset returnValue on native close & sync state
   useEffect(() => {
@@ -131,7 +134,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
           type="button"
           onClick={() => dialogRef.current?.close()}
           aria-label={`Close ${title}`}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[#F2E2DA]/60 active:scale-95"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[#F2E2DA]/60 active:scale-95"
           style={{ color: 'var(--ink-secondary)' }}
         >
           <X className="h-5 w-5" />

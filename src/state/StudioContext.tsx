@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { apiBambuAdapter } from '../adapters/api/apiBambuAdapter';
 import { apiRequest, checkBackendOnline } from '../adapters/api/apiClient';
 import { apiNfcAdapter } from '../adapters/api/apiNfcAdapter';
@@ -60,6 +60,15 @@ export interface PendingPrintSheet {
   mode: SheetMode;
   dispatchMode: string;
   message: string;
+}
+
+export type CraftLaneStep = 1 | 2 | 3 | 4;
+
+export interface RecoveryBookmark {
+  active: boolean;
+  step: CraftLaneStep;
+  savedAt: number;
+  note?: string;
 }
 
 interface StudioContextValue {
@@ -154,8 +163,19 @@ interface StudioContextValue {
   liveAnnouncement: string;
   pushToast: (text: string, toneOrOptions?: 'warm' | 'sage' | PushToastOptions) => void;
   dismissToast: (id: string) => void;
+  dismissAllToasts: () => void;
   checkedBookIds: string[];
   markBookChecked: (bookId: string) => void;
+  craftStep: CraftLaneStep;
+  setCraftStep: (step: CraftLaneStep) => void;
+  craftPeekIndex: number;
+  setCraftPeekIndex: (idx: number) => void;
+  craftCompletedSessionCount: number;
+  incrementCraftSessionCount: () => void;
+  recoveryBookmark: RecoveryBookmark | null;
+  triggerDistractionRecovery: (note?: string) => void;
+  dismissRecoveryBookmark: () => void;
+  stageSingleBookForCraft: (bookId: string) => CraftLaneStep;
 }
 
 const StudioContext = createContext<StudioContextValue | null>(null);
@@ -185,6 +205,11 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [checkedBookIds, setCheckedBookIds] = useState<string[]>([]);
   const [pendingPrintSheet, setPendingPrintSheet] = useState<PendingPrintSheet | null>(null);
   const [printError, setPrintError] = useState<string | null>(null);
+  const [craftStep, setCraftStep] = useState<CraftLaneStep>(1);
+  const [craftPeekIndex, setCraftPeekIndex] = useState<number>(0);
+  const [craftCompletedSessionCount, setCraftCompletedSessionCount] = useState<number>(0);
+  const [recoveryBookmark, setRecoveryBookmark] = useState<RecoveryBookmark | null>(null);
+  const hiddenAtRef = useRef<number | null>(null);
   const [adminConfig, setAdminConfig] = useState<AdminConfig>({
     a1MiniIp: '192.168.1.44',
     a1MiniAccessCode: '84920173',
@@ -315,6 +340,19 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  const dismissAllToasts = useCallback(() => {
+    setToasts([]);
+    document.querySelectorAll<HTMLElement>('.studio-toast').forEach((el) => {
+      const htmlEl = el as HTMLElement & { hidePopover?: () => void };
+      try {
+        htmlEl.hidePopover?.();
+      } catch {
+        // ignore if already closed or unsupported
+      }
+      el.classList.remove(':popover-open');
+    });
+  }, []);
+
   const pushToast = useCallback(
     (text: string, toneOrOptions?: 'warm' | 'sage' | PushToastOptions) => {
       const opts: PushToastOptions =
@@ -329,7 +367,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         navWithNotify.ariaNotify(announcement);
       }
 
-      if (document.querySelector('dialog:modal')) {
+      if (document.querySelector('dialog[open], dialog:modal')) {
         return;
       }
 
@@ -529,6 +567,10 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setSelectedPrintIds((prev) => prev.filter((id) => !committedIds.includes(id)));
     setPendingPrintSheet(null);
     setPrintError(null);
+    setCraftStep(4);
+    if (!nfcActive) {
+      setCraftCompletedSessionCount((prev) => prev + 1);
+    }
 
     const count = committedIds.length;
     pushToast(`Marked ${count} cover${count === 1 ? '' : 's'} printed & updated sheet`, {
@@ -1381,6 +1423,10 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setCheckedBookIds([]);
       setPendingPrintSheet(null);
       setPrintError(null);
+      setRecoveryBookmark(null);
+      setCraftStep(1);
+      setCraftPeekIndex(0);
+      setCraftCompletedSessionCount(0);
       pushToast(
         mode === 'empty'
           ? 'Cleared library & print history (printer settings kept)'
@@ -1402,8 +1448,8 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       await updateAdminConfig({ bookSizeMode: mode });
       pushToast(
         mode === 'standard-only'
-          ? 'Switched to Single Standard Size (12 mm blanks)'
-          : 'Switched to Dimensional Sizes (Thin / Standard / Brick)',
+          ? 'Switched to Same Size (Regular blanks)'
+          : 'Switched to Assorted Sizes (Thin / Regular / Thick)',
         'sage'
       );
     },
@@ -1492,6 +1538,72 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     pushToast('Removed Inkjet printer');
   }, [pushToast, updateAdminConfig]);
 
+  const incrementCraftSessionCount = useCallback(() => {
+    setCraftCompletedSessionCount((prev) => prev + 1);
+  }, []);
+
+  const triggerDistractionRecovery = useCallback(
+    (note?: string) => {
+      setRecoveryBookmark((prev) => ({
+        active: true,
+        step: craftStep,
+        savedAt: Date.now(),
+        note: note ?? prev?.note,
+      }));
+    },
+    [craftStep]
+  );
+
+  const dismissRecoveryBookmark = useCallback(() => {
+    setRecoveryBookmark(null);
+  }, []);
+
+  const stageSingleBookForCraft = useCallback(
+    (bookId: string): CraftLaneStep => {
+      const book = books.find((b) => b.id === bookId);
+      if (!book) return craftStep;
+      const nfcActive = adminConfig.nfcEnabled !== false;
+      if (book.status === 'printed' && nfcActive) {
+        setCraftStep(4);
+        return 4;
+      }
+      if (book.status === 'shelved' || (book.status === 'printed' && !nfcActive)) {
+        void updateBook(bookId, { status: 'queued', shelfLocation: 'Print Queue' });
+      }
+      const maxSlots = Math.max(1, openSlotCount);
+      setSelectedPrintIds((prev) => [bookId, ...prev.filter((id) => id !== bookId)].slice(0, maxSlots));
+      setCraftPeekIndex(0);
+      setCraftStep(2);
+      return 2;
+    },
+    [adminConfig.nfcEnabled, books, craftStep, openSlotCount, updateBook]
+  );
+
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAtRef.current = Date.now();
+      } else if (document.visibilityState === 'visible') {
+        const hiddenAt = hiddenAtRef.current;
+        hiddenAtRef.current = null;
+        if (hiddenAt && Date.now() - hiddenAt > 60_000) {
+          const hasStaged = selectedPrintIds.length > 0;
+          const hasPrinted = nfcEnabled && books.some((b) => b.status === 'printed');
+          if (hasStaged || hasPrinted) {
+            setRecoveryBookmark({
+              active: true,
+              step: craftStep,
+              savedAt: Date.now(),
+              note: 'Picked right back up after a short break',
+            });
+          }
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [books, craftStep, nfcEnabled, selectedPrintIds.length]);
+
   const value: StudioContextValue = {
     backendConnected,
     books,
@@ -1563,8 +1675,19 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     liveAnnouncement,
     pushToast,
     dismissToast,
+    dismissAllToasts,
     checkedBookIds,
     markBookChecked,
+    craftStep,
+    setCraftStep,
+    craftPeekIndex,
+    setCraftPeekIndex,
+    craftCompletedSessionCount,
+    incrementCraftSessionCount,
+    recoveryBookmark,
+    triggerDistractionRecovery,
+    dismissRecoveryBookmark,
+    stageSingleBookForCraft,
   };
 
   return <StudioContext.Provider value={value}>{children}</StudioContext.Provider>;

@@ -112,7 +112,7 @@ export const LetterSlotGrid: React.FC<LetterSlotGridProps> = ({
           type="button"
           aria-pressed={peelMode}
           onClick={() => setPeelMode((v) => !v)}
-          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all active:scale-[0.98]"
+          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition-all active:scale-[0.98]"
           style={{
             backgroundColor: peelMode ? 'var(--accent-soft)' : 'var(--bg-canvas)',
             borderColor: peelMode ? 'var(--accent-primary)' : 'var(--border-hairline)',
@@ -302,7 +302,10 @@ export const LetterSlotGrid: React.FC<LetterSlotGridProps> = ({
                   {isChecked && !peelMode && (
                     <span
                       className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full"
-                      style={{ backgroundColor: '#EDF3EE', color: '#435747' }}
+                      style={{
+                        backgroundColor: 'var(--accent-sage-soft)',
+                        color: 'var(--accent-sage-ink)',
+                      }}
                       aria-label="Proofed in this session"
                     >
                       <Check className="h-2.5 w-2.5" strokeWidth={3} aria-hidden="true" />
@@ -350,7 +353,7 @@ export const LetterSlotGrid: React.FC<LetterSlotGridProps> = ({
           <button
             type="button"
             onClick={onProofSheet}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors hover:bg-[#F2E2DA]/70 active:scale-[0.98]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors hover:bg-[#F2E2DA]/70 active:scale-[0.98]"
             style={{
               backgroundColor: 'var(--accent-soft)',
               borderColor: 'rgba(184, 93, 59, 0.35)',
@@ -368,10 +371,10 @@ export const LetterSlotGrid: React.FC<LetterSlotGridProps> = ({
 
         {activeUsedCount === 0 ? (
           <span
-            className="inline-flex min-h-[32px] items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium"
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-full px-3 py-1 text-[11px] font-medium"
             style={{
-              backgroundColor: '#EDF3EE',
-              color: '#435747',
+              backgroundColor: 'var(--accent-sage-soft)',
+              color: 'var(--accent-sage-ink)',
             }}
           >
             Fresh sheet ✓
@@ -380,14 +383,14 @@ export const LetterSlotGrid: React.FC<LetterSlotGridProps> = ({
           <button
             type="button"
             onClick={onResetSheet}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 py-1 text-[11.5px] font-medium transition-colors hover:bg-[#F6F2E9] active:scale-[0.98]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors hover:bg-[#F6F2E9] active:scale-[0.98]"
             style={{
               backgroundColor: 'var(--bg-canvas)',
               borderColor: 'var(--border-hairline)',
               color: 'var(--ink-secondary)',
             }}
           >
-            <RefreshCw className="h-3 w-3" aria-hidden="true" />
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Fresh Sheet</span>
           </button>
         )}

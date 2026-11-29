@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { apiIntakeAdapter } from '../../adapters/api/apiIntakeAdapter';
 import { useStudio } from '../../state/StudioContext';
+import { RecoveryBookmarkCard } from '../common/RecoveryBookmarkCard';
 import { CalendarView } from './CalendarView';
 import { CoverGridView } from './CoverGridView';
 import { QuickAddSheet } from './QuickAddSheet';
@@ -10,7 +10,16 @@ import { ShelfHeader, type ShelfViewMode } from './ShelfHeader';
 import { SpineShelfView } from './SpineShelfView';
 
 export const ShelfScreen: React.FC = () => {
-  const { books, selectedYear, setSelectedYear, addBook } = useStudio();
+  const navigate = useNavigate();
+  const {
+    books,
+    selectedYear,
+    setSelectedYear,
+    addBook,
+    queuedCount,
+    nfcEnabled,
+    setCraftStep,
+  } = useStudio();
   const [viewMode, setViewMode] = useState<ShelfViewMode>('spines');
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -57,6 +66,26 @@ export const ShelfScreen: React.FC = () => {
     });
   }, [books, searchQuery, selectedYear]);
 
+  const printedCount = useMemo(
+    () => books.filter((b) => b.status === 'printed').length,
+    [books]
+  );
+
+  const handleStatusStripClick = () => {
+    if (queuedCount > 0) {
+      setCraftStep(1);
+      navigate('/print');
+      return;
+    }
+    if (nfcEnabled && printedCount > 0) {
+      setCraftStep(4);
+      navigate('/print');
+      return;
+    }
+    setCraftStep(1);
+    navigate('/print');
+  };
+
   return (
     <div className="relative min-h-full">
       <ShelfHeader
@@ -75,28 +104,55 @@ export const ShelfScreen: React.FC = () => {
         }}
         searchQuery={searchQuery}
         onChangeSearch={setSearchQuery}
+        onOpenQuickAdd={() => setQuickAddOpen(true)}
       />
+
+      <div className="px-4 pt-3 space-y-3">
+        <RecoveryBookmarkCard
+          onResume={(step) => {
+            setCraftStep(step);
+            navigate('/print');
+          }}
+        />
+
+        {queuedCount > 0 ? (
+          <button
+            type="button"
+            onClick={handleStatusStripClick}
+            className="w-full min-h-[48px] flex items-center justify-between gap-2 rounded-2xl border border-[var(--accent-primary)]/40 bg-[var(--bg-surface)] px-4 py-3 text-left text-xs font-semibold transition-colors"
+            style={{ color: 'var(--accent-primary)' }}
+          >
+            <span>
+              {queuedCount} book{queuedCount === 1 ? '' : 's'} waiting for covers • Start Craft Lane →
+            </span>
+          </button>
+        ) : nfcEnabled && printedCount > 0 ? (
+          <button
+            type="button"
+            onClick={handleStatusStripClick}
+            className="w-full min-h-[48px] flex items-center justify-between gap-2 rounded-2xl border border-[var(--accent-sage)]/45 bg-[var(--accent-sage-soft)] px-4 py-3 text-left text-xs font-semibold transition-colors"
+            style={{ color: 'var(--accent-sage-ink)' }}
+          >
+            <span>
+              {printedCount} printed cover{printedCount === 1 ? '' : 's'} ready to wrap &amp; pair →
+            </span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleStatusStripClick}
+            className="w-full min-h-[48px] flex items-center justify-between gap-2 rounded-2xl border border-[var(--accent-sage)]/35 bg-[var(--accent-sage-soft)] px-4 py-3 text-left text-xs font-semibold transition-colors"
+            style={{ color: 'var(--accent-sage-ink)' }}
+          >
+            <span>All books shelved ✓</span>
+            <span style={{ color: 'var(--accent-sage)' }}>Craft Lane →</span>
+          </button>
+        )}
+      </div>
 
       {viewMode === 'spines' && <SpineShelfView books={visibleBooks} />}
       {viewMode === 'grid' && <CoverGridView books={visibleBooks} />}
       {viewMode === 'calendar' && <CalendarView books={visibleBooks} />}
-
-      {/* Floating Quick Add FAB */}
-      <div className="sticky bottom-4 z-20 flex justify-end px-4 pointer-events-none">
-        <button
-          type="button"
-          onClick={() => setQuickAddOpen(true)}
-          aria-label="Add finished book"
-          className="pointer-events-auto flex h-13 items-center gap-2 rounded-full px-4 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-95"
-          style={{
-            backgroundColor: 'var(--accent-primary)',
-            boxShadow: '0 10px 24px rgba(184, 93, 59, 0.34)',
-          }}
-        >
-          <Plus className="h-5 w-5" />
-          <span>Add Book</span>
-        </button>
-      </div>
 
       <QuickAddSheet open={quickAddOpen} onClose={() => setQuickAddOpen(false)} />
     </div>

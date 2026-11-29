@@ -99,7 +99,10 @@ export const Card4x6Preview: React.FC<Card4x6PreviewProps> = ({
         {isChecked && (
           <span
             className="inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-            style={{ backgroundColor: '#EDF3EE', color: '#435747' }}
+            style={{
+              backgroundColor: 'var(--accent-sage-soft)',
+              color: 'var(--accent-sage-ink)',
+            }}
           >
             <Check className="h-2.5 w-2.5" strokeWidth={2.8} aria-hidden="true" />
             <span>Checked</span>
@@ -196,7 +199,7 @@ export const Card4x6Preview: React.FC<Card4x6PreviewProps> = ({
           <button
             type="button"
             onClick={onProofSheet}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors hover:bg-[#F2E2DA]/70 active:scale-[0.98]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors hover:bg-[#F2E2DA]/70 active:scale-[0.98]"
             style={{
               backgroundColor: 'var(--accent-soft)',
               borderColor: 'rgba(184, 93, 59, 0.35)',

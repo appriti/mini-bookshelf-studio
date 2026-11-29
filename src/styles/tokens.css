@@ -9,6 +9,8 @@
   --accent-primary:  #B85D3B;
   --accent-soft:     #F2E2DA;
   --accent-sage:     #5E7261;
+  --accent-sage-soft: #EDF3EE;
+  --accent-sage-ink: #3D4E40;
   --border-hairline: #E6DFD3;
 
   --font-serif: 'Fraunces', Georgia, Cambria, serif;
@@ -229,6 +231,21 @@ dialog[open].center-dialog {
     [popover].studio-toast:is(:popover-open, .\:popover-open) {
       opacity: 0;
       transform: translateY(-8px) scale(0.98);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .recovery-pulse {
+    animation: calmPulse 1.2s ease-in-out 2;
+  }
+
+  @keyframes calmPulse {
+    0%, 100% {
+      box-shadow: 0 0 0 0 rgba(94, 114, 97, 0.45);
+    }
+    50% {
+      box-shadow: 0 0 0 8px rgba(94, 114, 97, 0);
     }
   }
 }

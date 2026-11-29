@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { apiIntakeAdapter } from '../../adapters/api/apiIntakeAdapter';
 import { useStudio } from '../../state/StudioContext';
 import type { Book, BookSearchResult } from '../../types/book';
-import { inferThicknessTier, TIER_DIMENSIONS } from '../../utils/bookGeometry';
+import { inferThicknessTier, PLAIN_TIER_LABELS } from '../../utils/bookGeometry';
 import { BookCoverArt } from '../common/BookCoverArt';
 import { BottomSheet } from '../layout/BottomSheet';
 import { IsbnBarcodeScanner } from './IsbnBarcodeScanner';
@@ -31,7 +31,7 @@ function cleanIsbn(isbn?: string): string {
 
 export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({ open, onClose }) => {
   const navigate = useNavigate();
-  const { books, addBook } = useStudio();
+  const { books, addBook, nfcEnabled } = useStudio();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<BookSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
@@ -194,7 +194,7 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({ open, onClose }) =
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Title, author, or ISBN..."
               autoFocus
-              className="min-h-[44px] w-full rounded-xl border pl-9 pr-9 text-sm focus:outline-2"
+              className="min-h-[44px] w-full rounded-xl border pl-9 pr-11 text-sm focus:outline-2"
               style={{
                 backgroundColor: 'var(--bg-canvas)',
                 borderColor: 'var(--border-hairline)',
@@ -206,10 +206,10 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({ open, onClose }) =
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label="Clear book search"
-                className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full hover:bg-black/5"
+                className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full hover:bg-black/5"
                 style={{ color: 'var(--ink-secondary)' }}
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-4 w-4" />
               </button>
             )}
           </div>
@@ -217,7 +217,7 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({ open, onClose }) =
             type="button"
             onClick={() => setScannerOpen((v) => !v)}
             aria-label="Scan book ISBN barcode"
-            className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border transition-colors"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors"
             style={{
               backgroundColor: scannerOpen ? 'var(--accent-soft)' : 'var(--bg-canvas)',
               borderColor: scannerOpen ? 'var(--accent-primary)' : 'var(--border-hairline)',
@@ -228,7 +228,7 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({ open, onClose }) =
           </button>
         </form>
 
-        {/* Recent Searches Autocomplete Chips with individual tiny × */}
+        {/* Recent Searches Autocomplete Chips */}
         {visibleRecentChips.length > 0 && (
           <div className="space-y-1.5">
             <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-secondary)' }}>
@@ -238,7 +238,7 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({ open, onClose }) =
               {visibleRecentChips.map((term) => (
                 <div
                   key={term}
-                  className="inline-flex items-center rounded-full border pl-2.5 pr-1 py-0.5 text-[11px]"
+                  className="inline-flex items-center rounded-full border pl-3 pr-0.5 text-xs"
                   style={{
                     backgroundColor: 'var(--bg-canvas)',
                     borderColor: 'var(--border-hairline)',
@@ -248,7 +248,7 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({ open, onClose }) =
                   <button
                     type="button"
                     onClick={() => setQuery(term)}
-                    className="pr-1.5 py-0.5 font-medium"
+                    className="min-h-[44px] pr-1 font-medium"
                   >
                     {term}
                   </button>
@@ -256,10 +256,10 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({ open, onClose }) =
                     type="button"
                     onClick={() => removeRecentSearch(term)}
                     aria-label={`Remove "${term}" from recent searches`}
-                    className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-black/5"
+                    className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-black/5"
                     style={{ color: 'var(--ink-secondary)' }}
                   >
-                    <X className="h-3 w-3" />
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
               ))}
@@ -280,7 +280,7 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({ open, onClose }) =
         )}
 
         {/* Kindle Unlimited toggle */}
-        <label className="flex min-h-[36px] cursor-pointer items-center gap-2 text-xs font-medium">
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-xs font-medium">
           <input
             type="checkbox"
             checked={isKu}
@@ -308,7 +308,7 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({ open, onClose }) =
             )}
 
             {results.map((item) => {
-              const tier = TIER_DIMENSIONS[inferThicknessTier(item.pageCount)];
+              const tierLabel = PLAIN_TIER_LABELS[inferThicknessTier(item.pageCount)];
               const normKey = normalizeBookKey(item.title, item.author);
               const ci = cleanIsbn(item.isbn);
               const wasJustAdded = Boolean(justAddedKeys[normKey]);
@@ -351,7 +351,7 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({ open, onClose }) =
                         className="font-mono-stamp text-[10px]"
                         style={{ color: 'var(--ink-secondary)' }}
                       >
-                        {item.pageCount} pp • {tier.label}
+                        {item.pageCount} pp • {tierLabel}
                       </span>
                     </div>
                   </div>
@@ -359,12 +359,12 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({ open, onClose }) =
                     type="button"
                     disabled={alreadyOnShelf}
                     onClick={() => handleSelectBook(item)}
-                    className="flex h-10 shrink-0 items-center gap-1 rounded-full px-3.5 text-xs font-semibold transition-transform active:scale-95 disabled:active:scale-100"
+                    className="flex h-11 shrink-0 items-center gap-1 rounded-full px-3.5 text-xs font-semibold transition-transform active:scale-95 disabled:active:scale-100"
                     style={
                       alreadyOnShelf
                         ? {
-                            backgroundColor: 'rgba(94, 114, 97, 0.14)',
-                            color: 'var(--accent-sage)',
+                            backgroundColor: 'var(--accent-sage-soft)',
+                            color: 'var(--accent-sage-ink)',
                           }
                         : {
                             backgroundColor: 'var(--accent-primary)',
@@ -405,7 +405,7 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({ open, onClose }) =
                       key={author}
                       type="button"
                       onClick={() => setQuery(author)}
-                      className="min-h-[30px] rounded-full border px-3 text-[11px] font-medium transition-colors hover:bg-[#F2E2DA]/40"
+                      className="min-h-[44px] rounded-full border px-3.5 text-xs font-medium transition-colors hover:bg-[#F2E2DA]/40"
                       style={{
                         backgroundColor: 'var(--bg-canvas)',
                         borderColor: 'var(--border-hairline)',
@@ -428,63 +428,76 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({ open, onClose }) =
                   Recently on Your Shelf
                 </p>
                 <div className="space-y-2">
-                  {recentShelfBooks.map((b) => (
-                    <button
-                      key={b.id}
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        navigate(`/book/${b.id}`);
-                      }}
-                      className="flex w-full items-center gap-3 rounded-2xl border p-2.5 text-left transition-colors hover:bg-[#F6F2E9]"
-                      style={{
-                        backgroundColor: 'var(--bg-canvas)',
-                        borderColor: 'var(--border-hairline)',
-                      }}
-                    >
-                      <div className="h-12 w-8 shrink-0 overflow-hidden rounded-md shadow-xs">
-                        <BookCoverArt
-                          title={b.title}
-                          author={b.author}
-                          paletteSwatches={b.paletteSwatches}
-                          coverAccent={b.coverAccent}
-                          coverPattern={b.coverPattern}
-                          coverMode={b.coverMode}
-                          publisherCoverUrl={b.publisherCoverUrl}
-                          customCoverUrl={b.customCoverUrl}
-                          compact
-                          className="h-full w-full"
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-serif-editorial text-xs font-semibold truncate">
-                          {b.title}
-                        </p>
-                        <p className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
-                          {b.author}
-                        </p>
-                      </div>
-                      <span
-                        className="font-mono-stamp shrink-0 rounded-full px-2 py-0.5 text-[9px] font-medium"
+                  {recentShelfBooks.map((b) => {
+                    const effectiveStatus =
+                      !nfcEnabled && b.status === 'printed' ? 'shelved' : b.status;
+                    const statusLabel =
+                      effectiveStatus === 'shelved'
+                        ? 'Shelved ✓'
+                        : effectiveStatus === 'printed'
+                          ? 'Ready to Wrap'
+                          : 'Needs Cover';
+                    const statusStyle =
+                      effectiveStatus === 'shelved'
+                        ? {
+                            backgroundColor: 'var(--accent-sage)',
+                            color: '#FFFDF9',
+                          }
+                        : effectiveStatus === 'printed'
+                          ? {
+                              backgroundColor: 'var(--accent-sage-soft)',
+                              color: 'var(--accent-sage-ink)',
+                            }
+                          : {
+                              backgroundColor: 'var(--accent-soft)',
+                              color: 'var(--accent-primary)',
+                            };
+
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          navigate(`/book/${b.id}`);
+                        }}
+                        className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl border p-2.5 text-left transition-colors hover:bg-[#F6F2E9]"
                         style={{
-                          backgroundColor:
-                            b.status === 'shelved'
-                              ? 'rgba(94, 114, 97, 0.14)'
-                              : 'var(--accent-soft)',
-                          color:
-                            b.status === 'shelved'
-                              ? 'var(--accent-sage)'
-                              : 'var(--accent-primary)',
+                          backgroundColor: 'var(--bg-canvas)',
+                          borderColor: 'var(--border-hairline)',
                         }}
                       >
-                        {b.status === 'shelved'
-                          ? 'Shelved'
-                          : b.status === 'printed'
-                            ? 'Printed'
-                            : 'To Print'}
-                      </span>
-                    </button>
-                  ))}
+                        <div className="h-12 w-8 shrink-0 overflow-hidden rounded-md shadow-xs">
+                          <BookCoverArt
+                            title={b.title}
+                            author={b.author}
+                            paletteSwatches={b.paletteSwatches}
+                            coverAccent={b.coverAccent}
+                            coverPattern={b.coverPattern}
+                            coverMode={b.coverMode}
+                            publisherCoverUrl={b.publisherCoverUrl}
+                            customCoverUrl={b.customCoverUrl}
+                            compact
+                            className="h-full w-full"
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-serif-editorial text-xs font-semibold truncate">
+                            {b.title}
+                          </p>
+                          <p className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
+                            {b.author}
+                          </p>
+                        </div>
+                        <span
+                          className="shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
+                          style={statusStyle}
+                        >
+                          {statusLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ) : (
@@ -510,7 +523,7 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({ open, onClose }) =
                     onClose();
                     navigate('/workshop');
                   }}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 text-xs font-semibold"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-hairline)',
@@ -530,7 +543,7 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({ open, onClose }) =
           style={{ color: 'var(--ink-secondary)' }}
         >
           <Sparkles className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
-          <span>New books auto-queue in Print Studio; keep adding as many as you like.</span>
+          <span>New books auto-queue in Craft Lane; keep adding as many as you like.</span>
         </p>
       </div>
     </BottomSheet>

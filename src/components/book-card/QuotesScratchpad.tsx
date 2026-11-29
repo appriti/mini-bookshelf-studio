@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ExternalLink, MapPin, Plus, Quote } from 'lucide-react';
+import { ExternalLink, MapPin, Plus, Quote, X } from 'lucide-react';
 import { useStudio } from '../../state/StudioContext';
 import type { Book } from '../../types/book';
 
@@ -36,9 +36,12 @@ export const QuotesScratchpad: React.FC<QuotesScratchpadProps> = ({ book }) => {
         }}
       >
         <div className="flex items-center justify-between">
-          <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-secondary)' }}>
+          <h2
+            className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider"
+            style={{ color: 'var(--ink-secondary)' }}
+          >
             <Quote className="h-3.5 w-3.5" style={{ color: 'var(--accent-primary)' }} />
-            <span>Favorite Quotes &amp; Memories</span>
+            <span>Favorite Quotes ({book.quotes.length})</span>
           </h2>
           <span className="font-mono-stamp text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
             {book.quotes.length} saved
@@ -50,27 +53,43 @@ export const QuotesScratchpad: React.FC<QuotesScratchpadProps> = ({ book }) => {
             {book.quotes.map((q) => (
               <li
                 key={q.id}
-                className="rounded-xl border-l-2 px-3 py-2"
+                className="flex items-start justify-between gap-2 rounded-xl border border-l-2 pl-3 pr-1.5 py-2"
                 style={{
                   backgroundColor: 'var(--bg-canvas)',
+                  borderColor: 'var(--border-hairline)',
                   borderLeftColor: 'var(--accent-primary)',
                 }}
               >
-                <p
-                  className="font-serif-editorial italic text-[13px] leading-relaxed"
-                  style={{ color: 'var(--ink-primary)' }}
+                <div className="min-w-0 flex-1 py-0.5">
+                  <p
+                    className="font-serif-editorial italic text-[13px] leading-relaxed"
+                    style={{ color: 'var(--ink-primary)' }}
+                  >
+                    &ldquo;{q.text}&rdquo;
+                  </p>
+                  <p className="font-mono-stamp mt-1 text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
+                    {q.createdAt}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateBook(book.id, {
+                      quotes: book.quotes.filter((item) => item.id !== q.id),
+                    })
+                  }
+                  aria-label="Delete quote"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors hover:bg-[#F2E2DA] hover:text-[#B85D3B]"
+                  style={{ color: 'var(--ink-secondary)' }}
                 >
-                  &ldquo;{q.text}&rdquo;
-                </p>
-                <p className="font-mono-stamp mt-1 text-[9px]" style={{ color: 'var(--ink-secondary)' }}>
-                  {q.createdAt}
-                </p>
+                  <X className="h-4 w-4" />
+                </button>
               </li>
             ))}
           </ul>
         ) : (
           <p className="text-xs italic" style={{ color: 'var(--ink-secondary)' }}>
-            Jot down a line you loved or where you were when you finished this one.
+            Save a line you loved — it can print on the back cover.
           </p>
         )}
 
@@ -80,7 +99,8 @@ export const QuotesScratchpad: React.FC<QuotesScratchpadProps> = ({ book }) => {
             value={draftQuote}
             onChange={(e) => setDraftQuote(e.target.value)}
             placeholder="Add a favorite quote or memory..."
-            className="min-h-[42px] flex-1 rounded-xl border px-3 text-xs focus:outline-2"
+            aria-label="Add a favorite quote or memory"
+            className="min-h-[44px] flex-1 rounded-xl border px-3 text-sm focus:outline-2"
             style={{
               backgroundColor: 'var(--bg-canvas)',
               borderColor: 'var(--border-hairline)',
@@ -91,7 +111,7 @@ export const QuotesScratchpad: React.FC<QuotesScratchpadProps> = ({ book }) => {
             type="submit"
             disabled={!draftQuote.trim()}
             aria-label="Save quote"
-            className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl text-white transition-opacity disabled:opacity-40"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white transition-opacity disabled:opacity-40"
             style={{ backgroundColor: 'var(--accent-primary)' }}
           >
             <Plus className="h-4 w-4" />
@@ -108,24 +128,26 @@ export const QuotesScratchpad: React.FC<QuotesScratchpadProps> = ({ book }) => {
         }}
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             <MapPin className="h-4 w-4 shrink-0" style={{ color: 'var(--accent-sage)' }} />
             {editingLocation ? (
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-1 items-center gap-2 min-w-0">
                 <input
                   type="text"
                   value={locationDraft}
                   onChange={(e) => setLocationDraft(e.target.value)}
-                  className="min-h-[34px] rounded-lg border px-2 text-xs"
+                  aria-label="Physical shelf spot"
+                  className="min-h-[44px] min-w-0 flex-1 rounded-xl border px-3 text-sm"
                   style={{
                     backgroundColor: 'var(--bg-canvas)',
                     borderColor: 'var(--border-hairline)',
+                    color: 'var(--ink-primary)',
                   }}
                 />
                 <button
                   type="button"
                   onClick={handleSaveLocation}
-                  className="rounded-lg px-2.5 py-1 text-xs font-semibold text-white"
+                  className="min-h-[44px] shrink-0 rounded-xl px-3.5 text-xs font-semibold text-white"
                   style={{ backgroundColor: 'var(--accent-sage)' }}
                 >
                   Save
@@ -148,7 +170,7 @@ export const QuotesScratchpad: React.FC<QuotesScratchpadProps> = ({ book }) => {
                 setLocationDraft(book.shelfLocation);
                 setEditingLocation(true);
               }}
-              className="min-h-[32px] text-xs font-medium px-2"
+              className="min-h-[44px] shrink-0 rounded-xl px-3 text-xs font-semibold"
               style={{ color: 'var(--accent-primary)' }}
             >
               Edit

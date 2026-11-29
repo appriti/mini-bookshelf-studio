@@ -48,7 +48,7 @@ export const BookSizeSelector: React.FC = () => {
           }}
         >
           <p className="text-[13px] font-semibold leading-tight">All Same Size</p>
-          <p className="text-[11px] opacity-85">All 12 mm regular</p>
+          <p className="text-[11px] opacity-85">Every book uses regular size</p>
         </button>
       </div>
     </div>

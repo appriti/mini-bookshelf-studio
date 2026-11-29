@@ -78,11 +78,11 @@ export const PlateLibraryManager: React.FC<PlateLibraryManagerProps> = ({
             type="button"
             aria-pressed={nfcRecess}
             onClick={() => setNfcRecess((v) => !v)}
-            className="min-h-[34px] rounded-full border px-3 text-[11px] font-medium transition-colors"
+            className="min-h-[44px] rounded-full border px-3.5 text-[11px] font-medium transition-colors"
             style={{
-              backgroundColor: nfcRecess ? '#EDF3EE' : 'var(--bg-canvas)',
+              backgroundColor: nfcRecess ? 'var(--accent-sage-soft)' : 'var(--bg-canvas)',
               borderColor: nfcRecess ? 'var(--accent-sage)' : 'var(--border-hairline)',
-              color: nfcRecess ? 'var(--accent-sage)' : 'var(--ink-secondary)',
+              color: nfcRecess ? 'var(--accent-sage-ink)' : 'var(--ink-secondary)',
             }}
           >
             25mm NFC Recess: {nfcRecess ? 'On' : 'Off'}
@@ -109,7 +109,7 @@ export const PlateLibraryManager: React.FC<PlateLibraryManagerProps> = ({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setStlOrientation(ori.id)}
-                className="min-h-[38px] rounded-lg px-2 text-[11px] font-semibold transition-colors"
+                className="min-h-[44px] rounded-lg px-2 text-[11px] font-semibold transition-colors"
                 style={{
                   backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
                   color: active ? 'var(--ink-primary)' : 'var(--ink-secondary)',
@@ -134,15 +134,15 @@ export const PlateLibraryManager: React.FC<PlateLibraryManagerProps> = ({
             {(
               [
                 { cat: 'mixed-jar', label: 'Mixed' },
-                { cat: 'standard-only', label: 'Standard' },
-                { cat: 'brick-only', label: 'Thick Brick' },
+                { cat: 'standard-only', label: 'Regular' },
+                { cat: 'brick-only', label: 'Thick' },
               ] as const
             ).map((item) => (
               <a
                 key={item.cat}
                 href={`/api/workshop/stl-plate?printerModel=${modelKey}&plateCategory=${item.cat}&orientation=${stlOrientation}&nfcRecess=${nfcRecess}`}
                 download
-                className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border px-2 text-[11px] font-semibold transition-colors hover:bg-[#F6F2E9]"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border px-2 text-[11px] font-semibold transition-colors hover:bg-[#F6F2E9]"
                 style={{
                   backgroundColor: 'var(--accent-soft)',
                   borderColor: 'var(--accent-primary)',
@@ -159,9 +159,9 @@ export const PlateLibraryManager: React.FC<PlateLibraryManagerProps> = ({
         <div className="grid grid-cols-2 gap-1.5 pt-0.5">
           {(
             [
-              { tier: 'thin', label: 'Thin (8.3 mm)' },
-              { tier: 'standard', label: 'Standard (12.4 mm)' },
-              { tier: 'brick', label: 'Brick (16.5 mm)' },
+              { tier: 'thin', label: 'Thin Blank' },
+              { tier: 'standard', label: 'Regular Blank' },
+              { tier: 'brick', label: 'Thick Blank' },
               { tier: 'all', label: 'All Single Sizes (.zip)' },
             ] as const
           ).map((item) => (
@@ -169,7 +169,7 @@ export const PlateLibraryManager: React.FC<PlateLibraryManagerProps> = ({
               key={item.tier}
               href={`/api/workshop/stl?tier=${item.tier}&orientation=${stlOrientation}&nfcRecess=${nfcRecess}`}
               download
-              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border px-2.5 text-[11px] font-medium transition-colors hover:bg-[#F6F2E9]"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-2.5 text-[11px] font-medium transition-colors hover:bg-[#F6F2E9]"
               style={{
                 backgroundColor: 'var(--bg-canvas)',
                 borderColor: 'var(--border-hairline)',
@@ -201,7 +201,7 @@ export const PlateLibraryManager: React.FC<PlateLibraryManagerProps> = ({
             id="plate-category-select"
             value={uploadCategory}
             onChange={(e) => setUploadCategory(e.target.value as PlateCategoryOption)}
-            className="min-h-[42px] w-full sm:w-auto rounded-xl border px-3 py-2 text-xs leading-normal"
+            className="min-h-[44px] w-full sm:w-auto rounded-xl border px-3 py-2 text-xs leading-normal"
             style={{
               backgroundColor: 'var(--bg-canvas)',
               borderColor: 'var(--border-hairline)',
@@ -225,7 +225,7 @@ export const PlateLibraryManager: React.FC<PlateLibraryManagerProps> = ({
             type="button"
             disabled={!backendConnected || uploading}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold disabled:opacity-45"
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold disabled:opacity-45"
             style={{
               backgroundColor: 'var(--bg-canvas)',
               borderColor: 'var(--accent-primary)',
@@ -275,7 +275,7 @@ export const PlateLibraryManager: React.FC<PlateLibraryManagerProps> = ({
                     type="button"
                     onClick={() => onDeletePlate(up.id)}
                     aria-label={`Delete ${up.filename}`}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border"
                     style={{
                       borderColor: 'var(--border-hairline)',
                       color: 'var(--ink-secondary)',
