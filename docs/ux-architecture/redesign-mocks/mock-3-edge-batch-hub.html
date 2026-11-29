@@ -1,0 +1,3793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bookshelf Studio — Edge Case B: Power-Crafter Batch Pipeline Hub</title>
+  <style>
+    :root {
+      --bg-canvas: #F6F2E9;
+      --bg-surface: #FFFDF9;
+      --bg-shelf-ledge: #E5DCCB;
+      --ink-primary: #241F1C;
+      --ink-secondary: #6B6259;
+      --accent-primary: #B85D3B;
+      --accent-soft: #F2E2DA;
+      --accent-sage: #5E7261;
+      --accent-sage-soft: #EDF3EE;
+      --border-hairline: #E6DFD3;
+
+      --font-serif: 'Fraunces', Georgia, Cambria, serif;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #EFE9DC;
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      min-height: 100vh;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      background: transparent;
+      border: none;
+      padding: 0;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+
+    :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+      outline: 2px solid var(--ink-primary);
+      outline-offset: 2px;
+    }
+
+    .studio-toast :where(a, button):focus-visible {
+      outline-color: #FFFDF9;
+    }
+
+    h1, h2, h3, h4, p {
+      margin: 0;
+    }
+
+    h1, h2, h3 {
+      text-wrap: balance;
+    }
+
+    .bs-serif { font-family: var(--font-serif); }
+    .bs-sans { font-family: var(--font-sans); }
+    .bs-mono { font-family: var(--font-mono); }
+
+    /* ---------- Desktop Test Workbench Bar ---------- */
+    .workbench-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 253, 249, 0.96);
+      border-bottom: 1px solid var(--border-hairline);
+      backdrop-filter: blur(6px);
+    }
+
+    .workbench-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .workbench-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .workbench-title {
+      font-family: var(--font-serif);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .workbench-badge {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 9999px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-canvas);
+      padding: 2px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+    }
+
+    .workbench-sub {
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+      margin-top: 2px;
+    }
+
+    .workbench-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .wb-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 34px;
+      padding: 5px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .wb-btn:hover {
+      background: var(--bg-canvas);
+    }
+
+    .wb-btn.is-active {
+      background: var(--accent-soft);
+      border-color: var(--accent-primary);
+      color: var(--accent-primary);
+    }
+
+    .wb-btn.is-sage {
+      background: var(--accent-sage-soft);
+      border-color: var(--accent-sage);
+      color: var(--accent-sage);
+    }
+
+    .wb-btn.is-primary {
+      background: var(--accent-primary);
+      border-color: var(--accent-primary);
+      color: #FFFDF9;
+    }
+
+    .wb-btn.is-primary:hover {
+      opacity: 0.92;
+    }
+
+    .wb-tap-pill {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 9999px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+    }
+
+    /* ---------- Phone Stage & Frame (375x740px) ---------- */
+    .stage-main {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 18px 16px 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .phone-frame {
+      width: 375px;
+      max-width: 100%;
+      height: 740px;
+      background-color: var(--bg-canvas);
+      border-radius: 36px;
+      border: 8px solid #2B2522;
+      box-shadow: 0 22px 48px rgba(36, 31, 28, 0.24);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ---------- Scroller ---------- */
+    .studio-scroller {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      overflow-x: hidden;
+      --scrollbar-thumb: #7B7064;
+      --scrollbar-track: #EDE6D8;
+      scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+      scrollbar-width: thin;
+      scroll-padding-top: 3rem;
+      scroll-padding-bottom: 4.5rem;
+    }
+
+    .studio-scroller::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .studio-scroller::-webkit-scrollbar-thumb {
+      background: var(--scrollbar-thumb);
+      border-radius: 9999px;
+    }
+    .studio-scroller::-webkit-scrollbar-track {
+      background: var(--scrollbar-track);
+      border-radius: 9999px;
+    }
+
+    /* ---------- App Header & Pipeline Strip ---------- */
+    .app-header {
+      flex-shrink: 0;
+      padding: 10px 14px 8px;
+      background: rgba(246, 242, 233, 0.96);
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .app-header-title {
+      font-family: var(--font-serif);
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--ink-primary);
+    }
+
+    .app-header-sub {
+      font-size: 11px;
+      color: var(--ink-secondary);
+      margin-top: 2px;
+    }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-height: 44px;
+      padding: 0 11px;
+      border-radius: 9999px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      flex-shrink: 0;
+    }
+
+    .pill-btn-compact {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-height: 44px;
+      padding: 0 10px;
+      border-radius: 9999px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      flex-shrink: 0;
+    }
+
+    .pipeline-strip {
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 6px 10px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .stage-tab {
+      min-height: 44px;
+      border-radius: 10px;
+      padding: 4px 3px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-secondary);
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .stage-tab.is-active {
+      background: var(--accent-soft);
+      border-color: rgba(184, 93, 59, 0.35);
+      color: var(--accent-primary);
+    }
+
+    .stage-tab.is-done-active {
+      background: var(--accent-sage-soft);
+      border-color: rgba(94, 114, 97, 0.35);
+      color: var(--accent-sage);
+    }
+
+    .stage-tab-num {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .stage-tab-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    /* ---------- Bottom Navigation (3-Tab, 44-48px targets) ---------- */
+    .bottom-nav {
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 6px 10px 8px;
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    .nav-btn {
+      min-height: 46px;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .nav-btn.is-active {
+      background: var(--accent-soft);
+      color: var(--accent-primary);
+    }
+
+    /* ---------- Cards, Alerts, Chips ---------- */
+    .content-pad {
+      padding: 10px 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 16px;
+      padding: 11px;
+    }
+
+    .card-terracotta {
+      background: #FAF0EC;
+      border: 1px solid var(--accent-primary);
+      border-radius: 16px;
+      padding: 11px;
+    }
+
+    .card-sage {
+      background: var(--accent-sage-soft);
+      border: 1px solid var(--accent-sage);
+      border-radius: 16px;
+      padding: 11px;
+    }
+
+    .chip-row {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+
+    .chip-row::-webkit-scrollbar {
+      display: none;
+    }
+
+    .filter-chip {
+      min-height: 44px;
+      padding: 0 11px;
+      border-radius: 9999px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .filter-chip.is-active {
+      background: var(--ink-primary);
+      border-color: var(--ink-primary);
+      color: #FFFDF9;
+    }
+
+    .btn-primary {
+      min-height: 44px;
+      width: 100%;
+      border-radius: 12px;
+      padding: 8px 12px;
+      background: var(--accent-primary);
+      color: #FFFDF9;
+      font-size: 12.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-sage {
+      min-height: 44px;
+      width: 100%;
+      border-radius: 12px;
+      padding: 8px 12px;
+      background: var(--accent-sage);
+      color: #FFFDF9;
+      font-size: 12.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-secondary {
+      min-height: 44px;
+      border-radius: 12px;
+      padding: 8px 11px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      color: var(--ink-primary);
+      font-size: 11.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    /* ---------- Compact Batch Row (Checkbox left vs Open Book Card right) ---------- */
+    .batch-row {
+      display: flex;
+      align-items: stretch;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      overflow: hidden;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .batch-row.is-selected {
+      border-color: var(--accent-primary);
+      background: #FFFBF7;
+    }
+
+    .batch-check-zone {
+      width: 46px;
+      min-height: 58px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-right: 1px solid var(--border-hairline);
+      background: rgba(246, 242, 233, 0.55);
+    }
+
+    .batch-checkbox-box {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      border: 1.5px solid var(--ink-secondary);
+      background: var(--bg-surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: #FFFDF9;
+    }
+
+    .batch-row.is-selected .batch-checkbox-box {
+      background: var(--accent-primary);
+      border-color: var(--accent-primary);
+    }
+
+    .batch-card-zone {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      text-align: left;
+      min-height: 58px;
+    }
+
+    /* ---------- 3D Tilted Book, Mini Wrap, Convex/Ghost Spines & Shelf Ledge ---------- */
+    .bs-shelf-ledge {
+      height: 11px;
+      border-radius: 4px;
+      background: linear-gradient(180deg, #EDE4D3 0%, #DFD3BE 55%, #C9B99F 100%);
+      box-shadow: 0 3px 6px rgba(36, 31, 28, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    }
+
+    .bs-spine-convex {
+      border-radius: 3px 3px 2px 2px;
+      box-shadow: inset 3px 0 6px rgba(255, 255, 255, 0.18), inset -3px 0 6px rgba(0, 0, 0, 0.22), 1px 2px 4px rgba(36, 31, 28, 0.18);
+    }
+
+    .bs-spine-ghost {
+      border-radius: 3px 3px 2px 2px;
+      border: 1.5px dashed rgba(107, 98, 89, 0.58);
+      box-shadow: inset 0 0 0 1px rgba(255, 253, 249, 0.45);
+    }
+
+    .bs-spine-title {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      line-height: 1.05;
+      letter-spacing: 0.01em;
+    }
+
+    .bs-3d-book {
+      display: flex;
+      align-items: stretch;
+      transform: perspective(700px) rotateY(-12deg) rotateX(2deg);
+      filter: drop-shadow(0 12px 18px rgba(36, 31, 28, 0.2));
+    }
+
+    .bs-3d-pages {
+      position: absolute;
+      inset: 3px 0 3px auto;
+      width: 5px;
+      background: repeating-linear-gradient(180deg, #FBF8F1 0px, #FBF8F1 2px, #E4DAC8 2px, #E4DAC8 3px);
+      border-left: 1px solid rgba(36, 31, 28, 0.12);
+    }
+
+    .mini-wrap-pair {
+      display: flex;
+      height: 44px;
+      width: 38px;
+      flex-shrink: 0;
+      overflow: hidden;
+      border-radius: 5px;
+      border: 1px solid rgba(36, 31, 28, 0.16);
+    }
+
+    /* ---------- Letter Slot Grid ---------- */
+    .slot-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .slot-grid.is-single-col {
+      grid-template-columns: 1fr;
+    }
+
+    .slot-cell {
+      min-height: 52px;
+      border-radius: 10px;
+      border: 1px solid var(--border-hairline);
+      padding: 5px 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      text-align: left;
+      background: var(--bg-surface);
+    }
+
+    .slot-cell.is-filled {
+      border-color: var(--accent-primary);
+    }
+
+    .slot-cell.is-peeled {
+      background: repeating-linear-gradient(-45deg, #E5DCCB, #E5DCCB 5px, #DDD2BF 5px, #DDD2BF 10px);
+      border-color: #CFC3AE;
+      color: #4B433C;
+      justify-content: center;
+      flex-direction: column;
+      text-align: center;
+      gap: 1px;
+    }
+
+    .slot-cell.is-open {
+      border-style: dashed;
+      border-color: #CFC4B0;
+      background: rgba(255, 253, 249, 0.72);
+      color: var(--ink-secondary);
+      justify-content: center;
+      flex-direction: column;
+      text-align: center;
+    }
+
+    /* ---------- Native <details> Accordion (modern-web-guidance) ---------- */
+    .studio-accordion details {
+      border-radius: 14px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+    }
+
+    .studio-accordion summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .studio-accordion summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .studio-accordion summary::before {
+      content: "";
+      inline-size: 1em;
+      block-size: 1em;
+      flex-shrink: 0;
+      background-color: var(--ink-secondary);
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat center / contain;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat center / contain;
+      rotate: -90deg;
+    }
+
+    .studio-accordion details[open] > summary::before {
+      rotate: 0deg;
+    }
+
+    .studio-accordion details::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      contain: layout;
+    }
+
+    .studio-accordion details:not([open])::details-content {
+      block-size: 0;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .studio-accordion summary::before {
+        transition: rotate 0.2s ease;
+      }
+      .studio-accordion details::details-content {
+        transition: block-size, content-visibility, display;
+        transition-duration: 0.26s;
+        transition-timing-function: ease-in-out;
+        transition-behavior: allow-discrete;
+      }
+    }
+
+    /* ---------- Native <dialog> Modals (modern-web-guidance) ---------- */
+    dialog.studio-dialog:modal {
+      overscroll-behavior: contain;
+      background: transparent;
+      border: none;
+      padding: 0;
+      max-width: 100vw;
+      max-height: 100dvh;
+      color: var(--ink-primary);
+    }
+
+    dialog.studio-dialog::backdrop {
+      overflow: hidden;
+      overscroll-behavior: contain;
+      background: rgba(36, 31, 28, 0.46);
+      backdrop-filter: blur(2.5px);
+    }
+
+    dialog[open].center-dialog {
+      display: flex;
+      flex-direction: column;
+      margin: auto;
+      width: min(calc(100vw - 24px), 364px);
+      max-height: min(88dvh, 690px);
+      background: var(--bg-surface);
+      border-radius: 22px;
+      border: 1px solid var(--border-hairline);
+      box-shadow: 0 24px 52px rgba(24, 20, 18, 0.28);
+      overflow: hidden;
+    }
+
+    dialog[open].sheet-dialog {
+      display: flex;
+      flex-direction: column;
+      margin: auto auto 0 auto;
+      width: min(100vw, 375px);
+      max-height: 88dvh;
+      background: var(--bg-surface);
+      border-top-left-radius: 24px;
+      border-top-right-radius: 24px;
+      border-top: 1px solid var(--border-hairline);
+      box-shadow: 0 -14px 40px rgba(36, 31, 28, 0.2);
+      overflow: hidden;
+    }
+
+    @media (min-width: 640px) {
+      dialog[open].sheet-dialog {
+        margin: auto;
+        width: min(calc(100vw - 32px), 374px);
+        max-height: min(740px, calc(100dvh - 48px));
+        border-radius: 24px;
+        border: 1px solid var(--border-hairline);
+        box-shadow: 0 24px 48px rgba(36, 31, 28, 0.24);
+      }
+    }
+
+    /* ---------- Manual Popover Toast (modern-web-guidance) ---------- */
+    [popover].studio-toast {
+      position: fixed;
+      inset: 14px 0 auto 0;
+      margin-inline: auto;
+      width: min(calc(100vw - 32px), 390px);
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 253, 249, 0.16);
+      background: #241F1C;
+      color: #FFFDF9;
+      box-shadow: 0 12px 28px rgba(24, 20, 18, 0.28);
+      opacity: 0;
+      transform: translateY(-8px) scale(0.98);
+      font-size: 12px;
+    }
+
+    [popover].studio-toast:is(:popover-open, .\:popover-open) {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    @supports not selector(:popover-open) {
+      [popover].studio-toast:not(.\:popover-open) {
+        display: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      [popover].studio-toast {
+        transition: opacity 0.2s ease, transform 0.2s ease, display 0.2s, overlay 0.2s;
+        transition-behavior: allow-discrete;
+      }
+      @starting-style {
+        [popover].studio-toast:is(:popover-open, .\:popover-open) {
+          opacity: 0;
+          transform: translateY(-8px) scale(0.98);
+        }
+      }
+    }
+
+    @keyframes bsRecoveryPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(184, 93, 59, 0.55); }
+      50% { box-shadow: 0 0 0 6px rgba(184, 93, 59, 0); }
+    }
+
+    .bs-recovery-highlight {
+      animation: bsRecoveryPulse 1.1s ease-in-out 2;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .bs-recovery-highlight {
+        animation: none !important;
+        box-shadow: 0 0 0 3px rgba(184, 93, 59, 0.45);
+      }
+      * {
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    .inclusively-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* ---------- Misc Layout Helpers ---------- */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 9999px;
+      padding: 2px 7px;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .badge-muted {
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      color: var(--ink-secondary);
+    }
+
+    .badge-terracotta {
+      background: var(--accent-soft);
+      color: var(--accent-primary);
+    }
+
+    .badge-sage {
+      background: var(--accent-sage-soft);
+      color: var(--accent-sage);
+    }
+
+    .badge-warn {
+      background: #FEF3C7;
+      border: 1px solid #F59E0B;
+      color: #92400E;
+    }
+
+    .truncate {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .line-clamp-3 {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .input-field {
+      width: 100%;
+      min-height: 44px;
+      border-radius: 11px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-canvas);
+      padding: 7px 11px;
+      font-size: 12px;
+      color: var(--ink-primary);
+    }
+
+    .jar-stepper-btn {
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 12px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-canvas);
+      font-size: 16px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 9999px;
+      background: var(--border-hairline);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 9999px;
+      background: var(--accent-primary);
+      transition: width 0.25s ease;
+    }
+  </style>
+</head>
+<body>
+  <!-- Persistent Toast Container (modern-web-guidance: suppresses when modal <dialog> open) -->
+  <div role="region" aria-label="Notifications">
+    <div id="studio-toast" popover="manual" class="studio-toast">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+        <span id="toast-dot" style="width:8px;height:8px;border-radius:9999px;flex-shrink:0;background:#B85D3B;"></span>
+        <span id="toast-message" class="truncate" style="line-height:1.3;"></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        <button id="toast-action-btn" type="button" style="display:none;border-radius:8px;padding:5px 9px;font-size:11px;font-weight:700;background:#B85D3B;color:#FFFDF9;"></button>
+        <button type="button" popovertarget="studio-toast" popovertargetaction="hide" aria-label="Close notification" style="border-radius:8px;padding:5px 8px;font-size:11px;font-weight:600;color:#E6DFD3;">Close</button>
+      </div>
+    </div>
+    <p class="inclusively-hidden">Screen reader notifications</p>
+    <div id="toast-live-fallback" class="inclusively-hidden" aria-live="polite"></div>
+  </div>
+
+  <!-- Desktop Test Workbench Bar -->
+  <header class="workbench-header">
+    <div class="workbench-inner">
+      <div>
+        <div class="workbench-title-row">
+          <h1 class="workbench-title">Edge Case B: Power-Crafter Batch Pipeline Hub</h1>
+          <span class="workbench-badge">375×740 Android</span>
+          <span id="wb-book-count" class="workbench-badge">20 Books</span>
+        </div>
+        <p class="workbench-sub">
+          High-volume backlog assembly line + 3D Blank-Jar sync + Multi-sheet planner + Rapid-fire NFC conveyor.
+        </p>
+      </div>
+
+      <div class="workbench-controls">
+        <button id="wb-paper-btn" type="button" class="wb-btn">Paper: 8-Sticker · 2 Peeled</button>
+        <button id="wb-nfc-btn" type="button" class="wb-btn is-sage" aria-pressed="true">NFC: On</button>
+        <button id="wb-sizes-btn" type="button" class="wb-btn" aria-pressed="false">Sizes: Assorted</button>
+        <button id="wb-goodreads-btn" type="button" class="wb-btn is-primary">+ Import 8 Goodreads Books</button>
+        <button id="wb-error-btn" type="button" class="wb-btn" aria-pressed="false">Printer Error Sim: Off</button>
+        <button id="wb-distraction-btn" type="button" class="wb-btn">Simulate 2-Min Distraction</button>
+        <button id="wb-reset-btn" type="button" class="wb-btn">Reset</button>
+        <span id="wb-taps" class="wb-tap-pill">Taps: 0</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Centered 375x740px Android Phone Frame -->
+  <main class="stage-main">
+    <div id="phone-app" class="phone-frame" aria-label="Bookshelf Studio Android App"></div>
+  </main>
+
+  <!-- Native Modal <dialog>s -->
+  <dialog id="bookcard-dialog" class="studio-dialog sheet-dialog" aria-labelledby="bookcard-dialog-title">
+    <div id="bookcard-dialog-body" style="display:flex;flex-direction:column;max-height:88dvh;overflow:hidden;"></div>
+  </dialog>
+
+  <dialog id="safety-dialog" class="studio-dialog center-dialog" aria-labelledby="safety-dialog-title">
+    <div id="safety-dialog-body" style="display:flex;flex-direction:column;max-height:88dvh;overflow:hidden;"></div>
+  </dialog>
+
+  <dialog id="bambu-safety-dialog" class="studio-dialog center-dialog" aria-labelledby="bambu-safety-title">
+    <div id="bambu-safety-body" style="display:flex;flex-direction:column;max-height:88dvh;overflow:hidden;"></div>
+  </dialog>
+
+  <dialog id="customizer-dialog" class="studio-dialog center-dialog" aria-labelledby="customizer-dialog-title">
+    <div id="customizer-dialog-body" style="display:flex;flex-direction:column;max-height:88dvh;overflow:hidden;"></div>
+  </dialog>
+
+  <dialog id="conveyor-dialog" class="studio-dialog center-dialog" aria-labelledby="conveyor-dialog-title">
+    <div id="conveyor-dialog-body" style="display:flex;flex-direction:column;max-height:88dvh;overflow:hidden;"></div>
+  </dialog>
+
+  <dialog id="quickadd-dialog" class="studio-dialog center-dialog" aria-labelledby="quickadd-dialog-title">
+    <div id="quickadd-dialog-body" style="display:flex;flex-direction:column;max-height:88dvh;overflow:hidden;"></div>
+  </dialog>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ---------- Vocabulary & Geometry Constants (aligned with src/utils/bookGeometry.ts) ----------
+      const TIER_PLAIN = { thin: 'Thin', standard: 'Regular', brick: 'Thick' };
+      const TIER_PX = { thin: 28, standard: 40, brick: 50 };
+      const TIER_HEIGHT = { thin: 126, standard: 132, brick: 138 };
+      const BACK_STYLE_LABELS = {
+        quote: 'Favorite Quote',
+        bookplate: 'Library Bookplate',
+        minimal: 'Minimal Back',
+      };
+
+      const PAPER_PRESETS = [
+        {
+          key: 'avery-2peeled',
+          mode: 'avery-94237',
+          label: '8-Sticker Sheet (Avery 94237)',
+          short: '8-Sticker',
+          capacity: 8,
+          cols: 2,
+          initialUsed: [0, 1],
+          wbText: 'Paper: 8-Sticker · 2 Peeled',
+        },
+        {
+          key: 'pls504-2peeled',
+          mode: 'letter-10up',
+          label: '10-Sticker PLS504 (OL996)',
+          short: '10-Sticker',
+          capacity: 10,
+          cols: 2,
+          initialUsed: [0, 1],
+          wbText: 'Paper: 10-Sticker PLS504 · 2 Peeled',
+        },
+        {
+          key: 'avery-fresh',
+          mode: 'avery-94237',
+          label: 'Fresh 8-Sticker Sheet',
+          short: 'Fresh 8-Sticker',
+          capacity: 8,
+          cols: 2,
+          initialUsed: [],
+          wbText: 'Paper: Fresh 8-Sticker',
+        },
+        {
+          key: '4x6',
+          mode: '4x6',
+          label: '4" × 6" Sticker Card',
+          short: '4×6 Card',
+          capacity: 2,
+          cols: 1,
+          initialUsed: [],
+          wbText: 'Paper: 4×6 Card',
+        },
+      ];
+
+      const BAMBU_PRINTERS = [
+        {
+          id: 'a1-mini',
+          name: 'Bambu A1 Mini',
+          shortName: 'A1 Mini',
+          loadedTray: { label: 'Slot A1', material: 'PLA Matte', subBrand: 'Bone White', colorHex: '#F3ECE0' },
+          trays: [
+            { index: 0, label: 'Slot A1', material: 'PLA Matte', subBrand: 'Bone White', colorHex: '#F3ECE0' },
+            { index: 1, label: 'Slot A2', material: 'PLA Basic', subBrand: 'Warm Cream', colorHex: '#E8DAC2' },
+            { index: 2, label: 'Slot A3', material: 'PLA Matte', subBrand: 'Charcoal', colorHex: '#312D2B' },
+          ],
+          plates: [
+            { id: 'match-shortage', title: 'Matched Shortage Plate', desc: 'Auto-sized for your exact jar shortage', counts: { thin: 3, standard: 4, brick: 3 }, estMinutes: 68 },
+            { id: 'mixed-jar', title: 'Mixed Book Assortment', desc: 'Balanced restock for everyday shelves', counts: { thin: 3, standard: 6, brick: 2 }, estMinutes: 74 },
+            { id: 'standard-only', title: 'All Regular Size', desc: '12 uniform regular blanks', counts: { thin: 0, standard: 12, brick: 0 }, estMinutes: 78 },
+            { id: 'brick-only', title: 'Thick Hardcovers Only', desc: '8 chunky hardcover blanks', counts: { thin: 0, standard: 0, brick: 8 }, estMinutes: 70 },
+          ],
+        },
+        {
+          id: 'p1s',
+          name: 'Bambu P1S',
+          shortName: 'P1S',
+          loadedTray: { label: 'AMS B1', material: 'PLA Matte', subBrand: 'Linen Ivory', colorHex: '#EFE6D5' },
+          trays: [
+            { index: 0, label: 'AMS B1', material: 'PLA Matte', subBrand: 'Linen Ivory', colorHex: '#EFE6D5' },
+            { index: 1, label: 'AMS B2', material: 'PLA Basic', subBrand: 'Warm Espresso', colorHex: '#4E3C32' },
+          ],
+          plates: [
+            { id: 'match-shortage', title: 'Matched Shortage Plate', desc: 'Auto-sized for your exact jar shortage', counts: { thin: 4, standard: 6, brick: 4 }, estMinutes: 72 },
+            { id: 'mixed-jar', title: 'Mixed Book Assortment', desc: 'High-capacity multi-size tray', counts: { thin: 4, standard: 8, brick: 4 }, estMinutes: 86 },
+            { id: 'standard-only', title: 'All Regular Size', desc: '16 uniform regular blanks', counts: { thin: 0, standard: 16, brick: 0 }, estMinutes: 88 },
+            { id: 'brick-only', title: 'Thick Hardcovers Only', desc: '12 chunky hardcover blanks', counts: { thin: 0, standard: 0, brick: 12 }, estMinutes: 82 },
+          ],
+        },
+      ];
+
+      // ---------- 20 Seed Books: 12 Waiting (5 Reg / 4 Thin / 3 Thick, 2 Missing Cover), 4 Printed, 4 Shelved ----------
+      const SEED_BOOKS = [
+        // 12 Waiting (queued)
+        {
+          id: 'bk-01', title: 'Yours Truly', author: 'Abby Jimenez', pageCount: 416,
+          thicknessTier: 'standard', spineColor: '#C57D6D', paletteSwatches: ['#C57D6D', '#5F7768', '#E0B59A', '#8A4E43'],
+          coverAccent: '#FAF0E2', status: 'queued', rating: 4.5, finishDate: '2026-11-19', finishYear: 2026,
+          genre: 'Romance', isKU: false, missingCover: false, backCoverStyle: 'quote',
+          goodreadsReview: 'Jacob Maddox writing letters is peak soft romance.',
+          quotes: ['Please feel free to reach out if you ever need someone to listen.'],
+        },
+        {
+          id: 'bk-02', title: 'Beach Read', author: 'Emily Henry', pageCount: 368,
+          thicknessTier: 'standard', spineColor: '#D67B5A', paletteSwatches: ['#D67B5A', '#3F5D50', '#E8B878', '#8C4832'],
+          coverAccent: '#FFF6E8', status: 'queued', rating: 4.5, finishDate: '2026-11-16', finishYear: 2026,
+          genre: 'Romance', isKU: false, missingCover: false, backCoverStyle: 'quote',
+          goodreadsReview: 'Two writers swapping genres in neighboring lake houses.',
+          quotes: ['You are a good story, and I want to keep reading you.'],
+        },
+        {
+          id: 'bk-03', title: 'The Seven Husbands of Evelyn Hugo', author: 'Taylor Jenkins Reid', pageCount: 389,
+          thicknessTier: 'standard', spineColor: '#2E6B5E', paletteSwatches: ['#2E6B5E', '#D4A857', '#1E463D', '#8C6239'],
+          coverAccent: '#F8EED8', status: 'queued', rating: 5.0, finishDate: '2026-11-14', finishYear: 2026,
+          genre: 'Historical Fiction', isKU: false, missingCover: false, backCoverStyle: 'quote',
+          goodreadsReview: 'Old Hollywood glamour and heartbreak that stayed with me for weeks.',
+          quotes: ['People think that intimacy is about sex. But intimacy is about truth.'],
+        },
+        {
+          id: 'bk-04', title: 'Lessons in Chemistry', author: 'Bonnie Garmus', pageCount: 400,
+          thicknessTier: 'standard', spineColor: '#3E5E7A', paletteSwatches: ['#3E5E7A', '#C96D4B', '#5B7358', '#2A3F52'],
+          coverAccent: '#F5EFE2', status: 'queued', rating: 4.5, finishDate: '2026-11-12', finishYear: 2026,
+          genre: 'Fiction', isKU: false, missingCover: true, backCoverStyle: 'bookplate',
+          goodreadsReview: 'Elizabeth Zott and Six-Thirty are unforgettable.',
+          quotes: ['Courage is the root of change.'],
+        },
+        {
+          id: 'bk-05', title: 'Tomorrow, and Tomorrow, and Tomorrow', author: 'Gabrielle Zevin', pageCount: 416,
+          thicknessTier: 'standard', spineColor: '#7A5478', paletteSwatches: ['#7A5478', '#D88B5A', '#4A607A', '#3B283A'],
+          coverAccent: '#F4EAEF', status: 'queued', rating: 5.0, finishDate: '2026-11-10', finishYear: 2026,
+          genre: 'Contemporary', isKU: false, missingCover: false, backCoverStyle: 'quote',
+          goodreadsReview: 'A sprawling tribute to creative friendship and second chances.',
+          quotes: ['What is a game? It is tomorrow, and tomorrow, and tomorrow.'],
+        },
+        {
+          id: 'bk-06', title: 'Before the Coffee Gets Cold', author: 'Toshikazu Kawaguchi', pageCount: 213,
+          thicknessTier: 'thin', spineColor: '#8C5E3C', paletteSwatches: ['#8C5E3C', '#DFD2BD', '#3A322C', '#B85D3B'],
+          coverAccent: '#FAF2E3', status: 'queued', rating: 4.5, finishDate: '2026-11-08', finishYear: 2026,
+          genre: 'Magical Realism', isKU: false, missingCover: false, backCoverStyle: 'quote',
+          goodreadsReview: 'Quietly devastating in the best way. Keep tissues nearby.',
+          quotes: ['Water flows from high places to low places.'],
+        },
+        {
+          id: 'bk-07', title: 'Irregular Witches', author: 'Sangu Mandanna', pageCount: 240,
+          thicknessTier: 'thin', spineColor: '#764B5E', paletteSwatches: ['#764B5E', '#D38A5C', '#9E6E83', '#445C50'],
+          coverAccent: '#F6EBD8', status: 'queued', rating: 5.0, finishDate: '2026-11-06', finishYear: 2026,
+          genre: 'Cozy Fantasy', isKU: true, missingCover: false, backCoverStyle: 'bookplate',
+          goodreadsReview: 'Found family perfection at Nowhere House.',
+          quotes: ['Magic belongs to anyone patient enough to tend it.'],
+        },
+        {
+          id: 'bk-08', title: 'Small Things Like These', author: 'Claire Keegan', pageCount: 128,
+          thicknessTier: 'thin', spineColor: '#4B6358', paletteSwatches: ['#4B6358', '#9C734B', '#2F4038', '#B85D3B'],
+          coverAccent: '#F4EFE2', status: 'queued', rating: 4.5, finishDate: '2026-11-04', finishYear: 2026,
+          genre: 'Literary', isKU: false, missingCover: false, backCoverStyle: 'quote',
+          goodreadsReview: 'Slim winter gem where every single word carries weight.',
+          quotes: [],
+        },
+        {
+          id: 'bk-09', title: 'Foster', author: 'Claire Keegan', pageCount: 96,
+          thicknessTier: 'thin', spineColor: '#69788A', paletteSwatches: ['#69788A', '#C88D55', '#465260', '#5E7261'],
+          coverAccent: '#F2EDE2', status: 'queued', rating: 5.0, finishDate: '2026-11-02', finishYear: 2026,
+          genre: 'Literary', isKU: false, missingCover: true, backCoverStyle: 'minimal',
+          goodreadsReview: 'Short enough for one evening, tender enough for a lifetime.',
+          quotes: [],
+        },
+        {
+          id: 'bk-10', title: 'Things We Never Got Over', author: 'Lucy Score', pageCount: 572,
+          thicknessTier: 'brick', spineColor: '#4A607A', paletteSwatches: ['#4A607A', '#D6895E', '#788EA8', '#2E3C4E'],
+          coverAccent: '#F8EFE0', status: 'queued', rating: 4.0, finishDate: '2026-10-30', finishYear: 2026,
+          genre: 'Romance', isKU: true, missingCover: false, backCoverStyle: 'quote',
+          goodreadsReview: 'Chunky small-town comfort read on KU. Knox grew on me fast!',
+          quotes: [],
+        },
+        {
+          id: 'bk-11', title: 'Iron Flame', author: 'Rebecca Yarros', pageCount: 640,
+          thicknessTier: 'brick', spineColor: '#7A352C', paletteSwatches: ['#7A352C', '#D8AE5E', '#26211F', '#A3483A'],
+          coverAccent: '#F3DFC1', status: 'queued', rating: 4.5, finishDate: '2026-10-27', finishYear: 2026,
+          genre: 'Fantasy', isKU: true, missingCover: false, backCoverStyle: 'quote',
+          goodreadsReview: 'Non-stop dragon rider chaos and cliffhangers.',
+          quotes: ['We do not eat our allies.'],
+        },
+        {
+          id: 'bk-12', title: 'The Priory of the Orange Tree', author: 'Samantha Shannon', pageCount: 848,
+          thicknessTier: 'brick', spineColor: '#B85D3B', paletteSwatches: ['#B85D3B', '#2B4240', '#D9A74A', '#6E3A25'],
+          coverAccent: '#FAF0DC', status: 'queued', rating: 4.5, finishDate: '2026-10-24', finishYear: 2026,
+          genre: 'Fantasy', isKU: false, missingCover: false, backCoverStyle: 'bookplate',
+          goodreadsReview: 'Massive worldbuilding brick — deserved its thickest mini blank!',
+          quotes: [],
+        },
+        // 4 Printed (waiting for NFC / wrap)
+        {
+          id: 'bk-13', title: 'The Spellshop', author: 'Sarah Beth Durst', pageCount: 384,
+          thicknessTier: 'standard', spineColor: '#48686B', paletteSwatches: ['#48686B', '#C9895B', '#2F4649', '#6B8B8E'],
+          coverAccent: '#F5E7CE', status: 'printed', rating: 5.0, finishDate: '2026-11-23', finishYear: 2026,
+          genre: 'Cozy Fantasy', isKU: true, missingCover: false, backCoverStyle: 'quote',
+          goodreadsReview: 'Talking spider plants, blackberry jam, and island magic.',
+          quotes: ['Every shelf holds a small mercy if you know where to reach.'],
+        },
+        {
+          id: 'bk-14', title: 'Never Lie', author: 'Freida McFadden', pageCount: 288,
+          thicknessTier: 'standard', spineColor: '#36323B', paletteSwatches: ['#36323B', '#A3483A', '#675D6E', '#574E61'],
+          coverAccent: '#F2E5D7', status: 'printed', rating: 4.0, finishDate: '2026-11-21', finishYear: 2026,
+          genre: 'Thriller', isKU: true, missingCover: false, backCoverStyle: 'quote',
+          goodreadsReview: 'Snowed-in manor cassette tapes — eerie and compulsive.',
+          quotes: [],
+        },
+        {
+          id: 'bk-15', title: 'Remarkably Bright Creatures', author: 'Shelby Van Pelt', pageCount: 368,
+          thicknessTier: 'standard', spineColor: '#2B5B6C', paletteSwatches: ['#2B5B6C', '#D8825E', '#5E7261', '#1E3F4B'],
+          coverAccent: '#F5ECE0', status: 'printed', rating: 5.0, finishDate: '2026-11-18', finishYear: 2026,
+          genre: 'Fiction', isKU: false, missingCover: false, backCoverStyle: 'quote',
+          goodreadsReview: 'Marcellus the giant Pacific octopus stole my whole heart.',
+          quotes: ['Humans. For the most part, you are dull and blundering.'],
+        },
+        {
+          id: 'bk-16', title: 'A Psalm for the Wild-Built', author: 'Becky Chambers', pageCount: 160,
+          thicknessTier: 'thin', spineColor: '#5B7358', paletteSwatches: ['#5B7358', '#90A882', '#8F6242', '#3B4D39'],
+          coverAccent: '#F4ECDA', status: 'printed', rating: 4.5, finishDate: '2026-11-15', finishYear: 2026,
+          genre: 'Sci-Fi', isKU: false, missingCover: false, backCoverStyle: 'quote',
+          goodreadsReview: 'A gentle cup of tea for the soul. Tiny book, huge heart.',
+          quotes: ['You are allowed to just live.'],
+        },
+        // 4 Shelved (across 2026 & 2025)
+        {
+          id: 'bk-17', title: 'Piranesi', author: 'Susanna Clarke', pageCount: 245,
+          thicknessTier: 'thin', spineColor: '#2B4240', paletteSwatches: ['#2B4240', '#5E7C76', '#8B5A3C', '#3E5E5B'],
+          coverAccent: '#EADBC0', status: 'shelved', rating: 5.0, finishDate: '2026-10-18', finishYear: 2026,
+          genre: 'Fantasy', isKU: false, missingCover: false, backCoverStyle: 'quote', nfcTagId: '007',
+          goodreadsReview: 'Pure quiet magic inside endless marble halls.',
+          quotes: ['The Beauty of the House is immeasurable; its Kindness infinite.'],
+        },
+        {
+          id: 'bk-18', title: 'Fourth Wing', author: 'Rebecca Yarros', pageCount: 528,
+          thicknessTier: 'brick', spineColor: '#26211F', paletteSwatches: ['#26211F', '#8E5A2B', '#5A3A28', '#73573E'],
+          coverAccent: '#E7C87D', status: 'shelved', rating: 5.0, finishDate: '2026-08-22', finishYear: 2026,
+          genre: 'Fantasy', isKU: true, missingCover: false, backCoverStyle: 'quote', nfcTagId: '004',
+          goodreadsReview: 'Total adrenaline rush. Tairn and Andarna stole every scene.',
+          quotes: ['A dragon without its rider is a tragedy.'],
+        },
+        {
+          id: 'bk-19', title: 'The Night Circus', author: 'Erin Morgenstern', pageCount: 516,
+          thicknessTier: 'brick', spineColor: '#221E1D', paletteSwatches: ['#221E1D', '#A63A2B', '#72655C', '#4A3F3A'],
+          coverAccent: '#F5EDE0', status: 'shelved', rating: 5.0, finishDate: '2025-11-21', finishYear: 2025,
+          genre: 'Fantasy', isKU: false, missingCover: false, backCoverStyle: 'quote', nfcTagId: '010',
+          goodreadsReview: 'The circus arrives without warning. Lush, sensory, unforgettable.',
+          quotes: ['Secrets have power. And that power diminishes when they are shared.'],
+        },
+        {
+          id: 'bk-20', title: 'Verity', author: 'Colleen Hoover', pageCount: 336,
+          thicknessTier: 'standard', spineColor: '#5B6B5C', paletteSwatches: ['#5B6B5C', '#9C4D3B', '#2B332C', '#7D8C7E'],
+          coverAccent: '#F3EAE0', status: 'shelved', rating: 3.5, finishDate: '2025-06-02', finishYear: 2025,
+          genre: 'Thriller', isKU: true, missingCover: false, backCoverStyle: 'minimal', nfcTagId: '012',
+          goodreadsReview: 'Wild, unhinged, and impossible to put down.',
+          quotes: [],
+        },
+      ];
+
+      const GOODREADS_BATCH_8 = [
+        {
+          id: 'bk-gr-21', title: 'The Wedding People', author: 'Alison Espach', pageCount: 384,
+          thicknessTier: 'standard', spineColor: '#C97B63', paletteSwatches: ['#C97B63', '#5E7261', '#8C4E3C', '#3A4A42'],
+          coverAccent: '#FFF6E8', status: 'queued', rating: 4.5, finishDate: '2026-11-25', finishYear: 2026,
+          genre: 'Fiction', isKU: false, missingCover: false, backCoverStyle: 'quote',
+          goodreadsReview: 'Funny, tender, and surprisingly uplifting.',
+          quotes: ['Sometimes you have to ruin the plan to start living.'],
+        },
+        {
+          id: 'bk-gr-22', title: 'Quicksilver', author: 'Callie Hart', pageCount: 624,
+          thicknessTier: 'brick', spineColor: '#2F3B4C', paletteSwatches: ['#2F3B4C', '#7C8FA6', '#B85D3B', '#1C2430'],
+          coverAccent: '#E8EDF2', status: 'queued', rating: 4.5, finishDate: '2026-11-24', finishYear: 2026,
+          genre: 'Fantasy', isKU: true, missingCover: false, backCoverStyle: 'quote',
+          goodreadsReview: 'Fae alchemy and fierce banter.',
+          quotes: [],
+        },
+        {
+          id: 'bk-gr-23', title: 'Bride', author: 'Ali Hazelwood', pageCount: 416,
+          thicknessTier: 'standard', spineColor: '#6C3B4D', paletteSwatches: ['#6C3B4D', '#B87489', '#382029', '#5E7261'],
+          coverAccent: '#F7EBF0', status: 'queued', rating: 4.0, finishDate: '2026-11-22', finishYear: 2026,
+          genre: 'Romance', isKU: false, missingCover: false, backCoverStyle: 'quote',
+          goodreadsReview: 'Sharp humor and delightfully weird paranormal romance.',
+          quotes: [],
+        },
+        {
+          id: 'bk-gr-24', title: 'The Frozen River', author: 'Ariel Lawhon', pageCount: 432,
+          thicknessTier: 'standard', spineColor: '#36566E', paletteSwatches: ['#36566E', '#7FA1B8', '#223848', '#8C5E3C'],
+          coverAccent: '#ECF2F6', status: 'queued', rating: 5.0, finishDate: '2026-11-20', finishYear: 2026,
+          genre: 'Historical Fiction', isKU: false, missingCover: false, backCoverStyle: 'bookplate',
+          goodreadsReview: 'Martha Ballard is one of the fiercest heroines I have ever read.',
+          quotes: [],
+        },
+        {
+          id: 'bk-gr-25', title: 'The God of the Woods', author: 'Liz Moore', pageCount: 496,
+          thicknessTier: 'brick', spineColor: '#2F4A38', paletteSwatches: ['#2F4A38', '#8B6242', '#1C2E22', '#B85D3B'],
+          coverAccent: '#EDF2EB', status: 'queued', rating: 4.5, finishDate: '2026-11-17', finishYear: 2026,
+          genre: 'Mystery', isKU: false, missingCover: false, backCoverStyle: 'quote',
+          goodreadsReview: 'Atmospheric Adirondack summer camp mystery.',
+          quotes: [],
+        },
+        {
+          id: 'bk-gr-26', title: 'Nettle & Bone', author: 'T. Kingfisher', pageCount: 245,
+          thicknessTier: 'thin', spineColor: '#544663', paletteSwatches: ['#544663', '#8E7AA3', '#362D40', '#5E7261'],
+          coverAccent: '#F2EEF7', status: 'queued', rating: 4.5, finishDate: '2026-11-13', finishYear: 2026,
+          genre: 'Fantasy', isKU: false, missingCover: false, backCoverStyle: 'quote',
+          goodreadsReview: 'A bone dog, a dust-wife, and dark fairytale wit.',
+          quotes: [],
+        },
+        {
+          id: 'bk-gr-27', title: 'Happy Place', author: 'Emily Henry', pageCount: 400,
+          thicknessTier: 'standard', spineColor: '#D67B5A', paletteSwatches: ['#D67B5A', '#5E7261', '#B85D3B', '#8C4D36'],
+          coverAccent: '#FAF0E6', status: 'queued', rating: 4.0, finishDate: '2025-08-11', finishYear: 2025,
+          genre: 'Romance', isKU: false, missingCover: true, backCoverStyle: 'quote',
+          goodreadsReview: 'Maine cottage nostalgia and bittersweet growing up.',
+          quotes: [],
+        },
+        {
+          id: 'bk-gr-28', title: 'All Systems Red', author: 'Martha Wells', pageCount: 144,
+          thicknessTier: 'thin', spineColor: '#7A3E36', paletteSwatches: ['#7A3E36', '#4A5A6B', '#2B2522', '#B85D3B'],
+          coverAccent: '#F5ECE9', status: 'queued', rating: 5.0, finishDate: '2025-04-18', finishYear: 2025,
+          genre: 'Sci-Fi', isKU: true, missingCover: false, backCoverStyle: 'minimal',
+          goodreadsReview: 'Murderbot just wants to watch soap operas in peace.',
+          quotes: [],
+        },
+      ];
+
+      // ---------- Application State ----------
+      let state = createInitialState();
+
+      function createInitialState(overrides = {}) {
+        const paperIdx = overrides.paperIdx ?? 0;
+        const paper = PAPER_PRESETS[paperIdx];
+        const books = SEED_BOOKS.map((b) => ({
+          ...b,
+          paletteSwatches: [...b.paletteSwatches],
+          quotes: [...b.quotes],
+        }));
+        const queuedIds = books.filter((b) => b.status === 'queued').map((b) => b.id);
+        return {
+          taps: 0,
+          paperIdx,
+          nfcEnabled: overrides.nfcEnabled ?? true,
+          bookSizeMode: overrides.bookSizeMode ?? 'dimensional', // 'dimensional' | 'standard-only'
+          simulateError: overrides.simulateError ?? false,
+          goodreadsImported: false,
+
+          activeTab: 'pipeline', // 'pipeline' | 'shelf' | 'workshop'
+          pipelineStage: 'print', // 'print' | 'sheets' | 'conveyor' | 'done'
+
+          books,
+          selectedPrintIds: [...queuedIds], // Pre-packed for immediate multi-sheet visibility
+          checkedIds: [],
+
+          // Stage 1 filters & bulk back style drawer
+          stage1Filter: 'all', // 'all' | 'thin' | 'standard' | 'brick' | 'missing'
+          stage1BackPickerOpen: false,
+
+          // Stage 2 Multi-sheet planner state
+          sheetUsedSlots: { 0: [...paper.initialUsed] },
+          completedSheetsCount: 0,
+          peelModeSheetIdx: null,
+          pendingPrintBatch: null, // { sheetNumber, sheetIdx, bookIds, slotIndices }
+          printErrorMsg: null,
+
+          // Session accomplishments for Stage 4 Done
+          sessionPrintedIds: [],
+          sessionShelvedIds: [],
+          nextTagNum: 19,
+
+          // Shelf tab state
+          shelfView: 'spines', // 'spines' | 'covers' | 'calendar'
+          shelfYear: 'all', // 'all' | '2026' | '2025'
+          shelfSearchOpen: false,
+          shelfSearch: '',
+          shelfArrangeMode: false,
+          shelfArrangeSelectedId: null,
+
+          // Workshop tab state
+          jarStock: { thin: 2, standard: 3, brick: 1 },
+          selectedPrinterId: 'a1-mini',
+          defaultBackStyle: 'quote',
+          active3dPrint: null, // { printerId, printerName, plateTitle, counts, progress, etaMinutes }
+
+          // Distraction & Recovery
+          distractionBanner: false,
+          recoveryHighlight: false,
+        };
+      }
+
+      // ---------- Helpers ----------
+      function esc(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function countTap() {
+        state.taps += 1;
+        const el = document.getElementById('wb-taps');
+        if (el) el.textContent = `Taps: ${state.taps}`;
+      }
+
+      function getPaper() {
+        return PAPER_PRESETS[state.paperIdx];
+      }
+
+      function getEffectiveTier(tier) {
+        return state.bookSizeMode === 'standard-only' ? 'standard' : tier;
+      }
+
+      function getTierLabel(tier) {
+        return TIER_PLAIN[getEffectiveTier(tier)];
+      }
+
+      function formatJarTally(bookList) {
+        if (!bookList.length) return 'None needed';
+        if (state.bookSizeMode === 'standard-only') {
+          return `${bookList.length} Regular (Uniform)`;
+        }
+        const c = { standard: 0, thin: 0, brick: 0 };
+        bookList.forEach((b) => {
+          const t = getEffectiveTier(b.thicknessTier);
+          c[t] = (c[t] || 0) + 1;
+        });
+        const parts = [];
+        if (c.standard) parts.push(`${c.standard} Regular`);
+        if (c.thin) parts.push(`${c.thin} Thin`);
+        if (c.brick) parts.push(`${c.brick} Thick`);
+        return parts.join(' • ');
+      }
+
+      function getJarSummaryText(counts) {
+        if (state.bookSizeMode === 'standard-only') {
+          const total = (counts.standard || 0) + (counts.thin || 0) + (counts.brick || 0);
+          return `${total} Regular`;
+        }
+        const parts = [];
+        if (counts.standard) parts.push(`${counts.standard} Regular`);
+        if (counts.thin) parts.push(`${counts.thin} Thin`);
+        if (counts.brick) parts.push(`${counts.brick} Thick`);
+        return parts.length ? parts.join(', ') : '0 blanks';
+      }
+
+      function computeJarSync() {
+        const queued = state.books.filter((b) => b.status === 'queued');
+        const need = { thin: 0, standard: 0, brick: 0 };
+        queued.forEach((b) => {
+          const eff = getEffectiveTier(b.thicknessTier);
+          need[eff] += 1;
+        });
+        const jar = state.jarStock;
+        const short = {
+          thin: Math.max(0, need.thin - jar.thin),
+          standard: Math.max(0, need.standard - jar.standard),
+          brick: Math.max(0, need.brick - jar.brick),
+        };
+        const totalShort = short.thin + short.standard + short.brick;
+        return { queuedCount: queued.length, need, jar, short, totalShort };
+      }
+
+      function computeSheets() {
+        const paper = getPaper();
+        const stagedBooks = state.selectedPrintIds
+          .map((id) => state.books.find((b) => b.id === id && b.status === 'queued'))
+          .filter(Boolean);
+
+        const sheets = [];
+        let cursor = 0;
+        let sheetOffset = 0;
+
+        if (stagedBooks.length === 0) {
+          const physicalNum = state.completedSheetsCount + 1;
+          const usedSlots = paper.mode === '4x6' ? [] : (state.sheetUsedSlots[0] || []);
+          const openCount = Math.max(0, paper.capacity - usedSlots.length);
+          sheets.push({
+            sheetIdx: 0,
+            sheetNumber: physicalNum,
+            label: usedSlots.length > 0 ? `Sheet #${physicalNum} (Partial: ${openCount} open)` : `Sheet #${physicalNum} (Fresh: ${paper.capacity} spots)`,
+            usedSlots,
+            books: [],
+            slotAssignments: new Map(),
+            openCount,
+          });
+          return sheets;
+        }
+
+        while (cursor < stagedBooks.length) {
+          const physicalNum = state.completedSheetsCount + sheetOffset + 1;
+          const usedSlots = paper.mode === '4x6' ? [] : (state.sheetUsedSlots[sheetOffset] || []);
+          const openIndices = [];
+          for (let i = 0; i < paper.capacity; i++) {
+            if (!usedSlots.includes(i)) openIndices.push(i);
+          }
+
+          const slotAssignments = new Map();
+          const sheetBooks = [];
+          for (const slotIdx of openIndices) {
+            if (cursor < stagedBooks.length) {
+              const bk = stagedBooks[cursor++];
+              slotAssignments.set(slotIdx, bk);
+              sheetBooks.push(bk);
+            }
+          }
+
+          const isPartial = usedSlots.length > 0;
+          const openSpots = openIndices.length;
+          sheets.push({
+            sheetIdx: sheetOffset,
+            sheetNumber: physicalNum,
+            label: paper.mode === '4x6'
+              ? `Card #${physicalNum} (${sheetBooks.length}/${paper.capacity} spots)`
+              : isPartial
+                ? `Sheet #${physicalNum} (Partial: ${openSpots} open)`
+                : `Sheet #${physicalNum} (Fresh: ${paper.capacity} spots)`,
+            usedSlots,
+            books: sheetBooks,
+            slotAssignments,
+            openCount: openSpots,
+          });
+
+          sheetOffset += 1;
+          if (openIndices.length === 0 && sheetOffset > 12) break;
+        }
+
+        return sheets;
+      }
+
+      function contrastInk(hex) {
+        const clean = (hex || '#241F1C').replace('#', '');
+        const r = parseInt(clean.slice(0, 2), 16) || 36;
+        const g = parseInt(clean.slice(2, 4), 16) || 31;
+        const b = parseInt(clean.slice(4, 6), 16) || 28;
+        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        return lum > 0.62 ? '#241F1C' : '#FFFDF9';
+      }
+
+      function formatStars(rating) {
+        const full = Math.floor(rating);
+        const half = rating % 1 >= 0.5 ? '½' : '';
+        return '★'.repeat(full) + half;
+      }
+
+      function formatNfcTagNum(n) {
+        return String(n).padStart(3, '0');
+      }
+
+      // ---------- Toast Notifications (modern-web-guidance: suppresses when modal <dialog> open) ----------
+      let toastTimer = null;
+      let toastUndoFn = null;
+
+      function hideToast() {
+        const toast = document.getElementById('studio-toast');
+        if (!toast) return;
+        try { toast.hidePopover?.(); } catch (_) {}
+        toast.classList.remove(':popover-open');
+      }
+
+      function showToast(text, tone = 'warm', undoFn = null) {
+        if (document.querySelector('dialog[open]')) return;
+        const toast = document.getElementById('studio-toast');
+        const msg = document.getElementById('toast-message');
+        const dot = document.getElementById('toast-dot');
+        const actBtn = document.getElementById('toast-action-btn');
+        const live = document.getElementById('toast-live-fallback');
+        if (!toast || !msg) return;
+
+        msg.textContent = text;
+        dot.style.background = tone === 'sage' ? '#5E7261' : '#B85D3B';
+        toastUndoFn = undoFn;
+        if (undoFn) {
+          actBtn.textContent = 'Undo';
+          actBtn.style.display = 'inline-block';
+        } else {
+          actBtn.style.display = 'none';
+        }
+
+        if (typeof toast.showPopover === 'function') {
+          try { toast.showPopover(); } catch (_) { toast.classList.add(':popover-open'); }
+        } else {
+          toast.classList.add(':popover-open');
+        }
+
+        if (typeof document.ariaNotify === 'function') {
+          document.ariaNotify(undoFn ? `${text}. Undo available` : text);
+        } else if (live) {
+          live.textContent = text;
+        }
+
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          if (toast.contains(document.activeElement)) return;
+          hideToast();
+        }, 4800);
+      }
+
+      document.getElementById('toast-action-btn').addEventListener('click', () => {
+        if (toastUndoFn) {
+          const fn = toastUndoFn;
+          toastUndoFn = null;
+          fn();
+        }
+        hideToast();
+      });
+
+      // ---------- Visual Renderers (Cover Thumb, 3D Hero, Flat Wrap, Spine Ledges) ----------
+      function renderCoverThumb(book, compact = false) {
+        if (book.missingCover) {
+          return `
+            <div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:5px;text-align:center;background:#EFE7D8;color:#6B6259;border:1px dashed #B85D3B;">
+              <span style="font-size:13px;line-height:1;">⚠</span>
+              <span class="bs-serif line-clamp-2" style="font-size:${compact ? '7px' : '9px'};font-weight:700;color:#241F1C;margin-top:2px;">${esc(book.title)}</span>
+              ${compact ? '' : `<span style="font-size:7.5px;color:#B85D3B;font-weight:700;margin-top:2px;">Missing Cover</span>`}
+            </div>
+          `;
+        }
+        const bg = book.spineColor || '#4A607A';
+        const bg2 = (book.paletteSwatches && book.paletteSwatches[2]) || bg;
+        const accent = book.coverAccent || '#FFFDF9';
+        const ink = contrastInk(bg);
+        const titleSize = compact ? '7.5px' : '10px';
+        return `
+          <div style="position:relative;width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:6px;overflow:hidden;user-select:none;background:linear-gradient(155deg, ${esc(bg)} 0%, ${esc(bg2)} 100%);color:${ink};">
+            <div style="width:100%;height:3px;border-radius:9999px;opacity:0.45;background:${esc(accent)};"></div>
+            <div style="margin:auto 0;text-align:center;padding:0 2px;">
+              <div class="bs-serif line-clamp-3" style="font-size:${titleSize};font-weight:700;line-height:1.15;">${esc(book.title)}</div>
+              ${compact ? '' : `<div class="truncate" style="opacity:0.82;margin-top:2px;font-size:7.5px;">${esc(book.author)}</div>`}
+            </div>
+            <div style="width:60%;margin:0 auto;height:2px;border-radius:9999px;opacity:0.55;background:${esc(accent)};"></div>
+          </div>
+        `;
+      }
+
+      function renderMiniWrapPair(book) {
+        return `
+          <div class="mini-wrap-pair">
+            <div style="width:10px;height:100%;flex-shrink:0;background:${esc(book.spineColor)};"></div>
+            <div style="width:1px;height:100%;background:rgba(255,255,255,0.45);flex-shrink:0;"></div>
+            <div style="flex:1;height:100%;">${renderCoverThumb(book, true)}</div>
+          </div>
+        `;
+      }
+
+      function render3DBookHero(book) {
+        const spineInk = contrastInk(book.spineColor);
+        const effTier = getEffectiveTier(book.thicknessTier);
+        const w = Math.round(TIER_PX[effTier] * 0.65);
+        return `
+          <div style="display:flex;justify-content:center;padding:14px 12px;background:radial-gradient(circle at 50% 45%, #FFFDF9 0%, #F6F2E9 100%);border-bottom:1px solid var(--border-hairline);">
+            <div class="bs-3d-book">
+              <div class="bs-spine-convex" style="width:${w}px;height:128px;background:${esc(book.spineColor)};color:${spineInk};display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:7px 2px;">
+                <span style="width:66%;height:1px;opacity:0.4;background:${spineInk};"></span>
+                <div style="flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;margin:4px 0;">
+                  <span class="bs-spine-title bs-serif truncate" style="font-size:8.5px;font-weight:700;max-height:92px;">${esc(book.title)}</span>
+                </div>
+                <span class="bs-mono" style="font-size:6.5px;opacity:0.8;">${String(book.finishYear || 2026).slice(-2)}</span>
+              </div>
+              <div style="position:relative;height:128px;width:88px;overflow:hidden;border-radius:0 6px 6px 0;box-shadow:0 4px 10px rgba(36,31,28,0.18);">
+                ${renderCoverThumb(book, false)}
+                <div class="bs-3d-pages" aria-hidden="true"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderFlatWrapPreview(book) {
+        const spineInk = contrastInk(book.spineColor);
+        const backLabel = BACK_STYLE_LABELS[book.backCoverStyle || 'quote'];
+        const quoteText = (book.quotes && book.quotes[0]) || book.goodreadsReview || 'Saved reading memory';
+        return `
+          <div style="border-radius:12px;border:1px solid var(--border-hairline);padding:9px;background:#FCF9F2;">
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:10.5px;color:var(--ink-secondary);margin-bottom:6px;">
+              <span style="font-weight:600;">Flat Sticker Wrap Preview</span>
+              <span class="bs-mono">${esc(getTierLabel(book.thicknessTier))} blank</span>
+            </div>
+            <div style="margin:0 auto;display:flex;height:86px;width:100%;max-width:260px;overflow:hidden;border-radius:8px;border:1px solid rgba(36,31,28,0.18);box-shadow:0 2px 5px rgba(36,31,28,0.08);">
+              <div style="flex:1;padding:6px;display:flex;flex-direction:column;justify-content:space-between;font-size:7.5px;line-height:1.2;overflow:hidden;background:${esc(book.coverAccent)};color:#241F1C;">
+                <span class="bs-mono" style="text-transform:uppercase;letter-spacing:0.05em;opacity:0.7;">${esc(backLabel)}</span>
+                <p class="bs-serif line-clamp-3" style="font-style:italic;">${esc(quoteText)}</p>
+                <span class="truncate" style="opacity:0.65;">${esc(book.author)}</span>
+              </div>
+              <div style="width:24px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-left:1px solid rgba(0,0,0,0.1);border-right:1px solid rgba(0,0,0,0.1);overflow:hidden;padding:0 2px;background:${esc(book.spineColor)};color:${spineInk};">
+                <span class="bs-spine-title bs-serif truncate" style="font-size:7px;font-weight:700;max-height:74px;">${esc(book.title)}</span>
+              </div>
+              <div style="flex:1;overflow:hidden;">${renderCoverThumb(book, false)}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderSpineLedges(books, opts = {}) {
+        const { activeReorderId = null } = opts;
+        if (!books.length) {
+          return `<div class="card" style="text-align:center;border-style:dashed;padding:18px;font-size:12px;color:var(--ink-secondary);">No matching books on this shelf.</div>`;
+        }
+        const rows = [];
+        let row = [];
+        let width = 0;
+        for (const b of books) {
+          const eff = getEffectiveTier(b.thicknessTier);
+          const w = TIER_PX[eff] + 5;
+          if (row.length && width + w > 312) {
+            rows.push(row);
+            row = [b];
+            width = w;
+          } else {
+            row.push(b);
+            width += w;
+          }
+        }
+        if (row.length) rows.push(row);
+
+        return rows.map((r) => `
+          <div style="margin-bottom:10px;">
+            <div style="display:flex;align-items:flex-end;gap:5px;padding:0 8px;">
+              ${r.map((b) => {
+                const eff = getEffectiveTier(b.thicknessTier);
+                const isGhost = b.status !== 'shelved';
+                const ink = isGhost ? '#4D453E' : contrastInk(b.spineColor);
+                const isSelected = activeReorderId === b.id;
+                const dotColor = b.status === 'printed' ? 'var(--accent-sage)' : 'var(--accent-primary)';
+                const bg = isGhost ? `${esc(b.spineColor)}24` : esc(b.spineColor);
+                const ringStyle = isSelected ? 'outline:2px solid #B85D3B;outline-offset:2px;' : '';
+                return `
+                  <button type="button" data-open-book="${esc(b.id)}"
+                    class="${isGhost ? 'bs-spine-ghost' : 'bs-spine-convex'}"
+                    style="position:relative;flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:6px 2px;width:${TIER_PX[eff]}px;height:${TIER_HEIGHT[eff]}px;background:${bg};color:${ink};${ringStyle}">
+                    <span style="width:60%;height:1.5px;border-radius:9999px;opacity:0.35;background:${ink};"></span>
+                    <span class="bs-spine-title bs-serif" style="font-size:9px;font-weight:700;max-height:84px;overflow:hidden;">${esc(b.title)}</span>
+                    <span class="bs-mono" style="font-size:7px;opacity:0.8;">${b.rating >= 4.5 ? '★' : '•'}</span>
+                    ${isGhost ? `<span style="position:absolute;top:-3px;right:0;width:9px;height:9px;border-radius:9999px;border:1.5px solid #FFFDF9;background:${dotColor};"></span>` : ''}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            <div class="bs-shelf-ledge"></div>
+          </div>
+        `).join('');
+      }
+
+      // ---------- Docked Status Banners (Post-Print Confirmation / Error Recovery / Live 3D Print) ----------
+      function renderDockedBanners() {
+        const parts = [];
+
+        if (state.active3dPrint) {
+          const p = state.active3dPrint;
+          parts.push(`
+            <div role="status" style="margin:0 10px 6px;border-radius:14px;border:1px solid var(--accent-primary);background:#FFFBF7;padding:9px 11px;display:flex;flex-direction:column;gap:6px;box-shadow:0 4px 12px rgba(36,31,28,0.1);">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <div style="min-width:0;">
+                  <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--accent-primary);">3D Printing • ${esc(p.printerName)}</div>
+                  <div class="truncate" style="font-size:12px;font-weight:700;">${esc(p.plateTitle)} (${p.progress}%)</div>
+                </div>
+                <button type="button" data-act="finish-3d-demo" class="pill-btn-compact" style="background:var(--accent-sage);color:#FFFDF9;border-color:var(--accent-sage);">Finish Demo ✓</button>
+              </div>
+              <div class="progress-track"><div class="progress-fill" style="width:${p.progress}%;"></div></div>
+            </div>
+          `);
+        }
+
+        if (state.printErrorMsg) {
+          parts.push(`
+            <div role="alert" style="margin:0 10px 6px;border-radius:14px;border:1px solid var(--accent-primary);background:#FAF0EC;padding:10px 11px;display:flex;flex-direction:column;gap:8px;box-shadow:0 6px 16px rgba(36,31,28,0.12);">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+                <div style="font-size:11.5px;line-height:1.35;">
+                  <div style="font-weight:700;">Printer didn't complete Sheet #${state.printErrorSheetNum || 1}</div>
+                  <div style="color:var(--ink-secondary);margin-top:2px;">${esc(state.printErrorMsg)}</div>
+                </div>
+                <button type="button" data-act="dismiss-print-error" aria-label="Dismiss printer error" style="min-width:44px;min-height:44px;font-weight:700;color:var(--ink-secondary);">✕</button>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" data-act="save-pdf-fallback" class="btn-primary" style="flex:1;min-height:44px;font-size:11.5px;">Save Print File Instead</button>
+                <button type="button" data-act="dismiss-print-error" class="btn-secondary" style="min-height:44px;background:var(--bg-surface);">Keep Sheet</button>
+              </div>
+            </div>
+          `);
+        }
+
+        if (state.pendingPrintBatch) {
+          const b = state.pendingPrintBatch;
+          parts.push(`
+            <div role="status" class="${state.recoveryHighlight ? 'bs-recovery-highlight' : ''}" style="margin:0 10px 6px;border-radius:14px;border:1.5px solid var(--accent-sage);background:var(--accent-sage-soft);padding:10px 11px;display:flex;flex-direction:column;gap:8px;box-shadow:0 6px 16px rgba(36,31,28,0.12);">
+              <div style="font-size:11.5px;line-height:1.35;">
+                <div style="font-weight:700;color:var(--ink-primary);">Did Sheet #${b.sheetNumber} print cleanly?</div>
+                <div style="color:var(--ink-secondary);margin-top:2px;">Confirming moves ${b.bookIds.length} cover${b.bookIds.length === 1 ? '' : 's'} to ${state.nfcEnabled ? 'Wrap & NFC' : 'Wrap & Shelve'} and advances to Sheet #${b.sheetNumber + 1}.</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" data-act="confirm-sheet-printed" class="btn-sage" style="flex:1;min-height:44px;font-size:11.5px;">Yes, Mark Printed</button>
+                <button type="button" data-act="dismiss-pending-print" class="btn-secondary" style="min-height:44px;background:var(--bg-surface);color:var(--ink-secondary);">Didn't Print</button>
+              </div>
+            </div>
+          `);
+        }
+
+        return parts.join('');
+      }
+
+      // ---------- Stage Renderers for Pipeline Tab ----------
+      function renderPipelineTab() {
+        const queued = state.books.filter((b) => b.status === 'queued');
+        const printed = state.books.filter((b) => b.status === 'printed');
+        const shelved = state.books.filter((b) => b.status === 'shelved');
+        const sheets = computeSheets();
+        const stage3Label = state.nfcEnabled ? 'Wrap & NFC' : 'Wrap & Shelve';
+
+        const stripHtml = `
+          <div class="pipeline-strip" role="tablist" aria-label="Craft pipeline stages">
+            <button type="button" role="tab" aria-selected="${state.pipelineStage === 'print'}" data-stage="print" class="stage-tab ${state.pipelineStage === 'print' ? 'is-active' : ''}">
+              <span class="stage-tab-num">${queued.length}</span>
+              <span class="stage-tab-lbl">To Print</span>
+            </button>
+            <button type="button" role="tab" aria-selected="${state.pipelineStage === 'sheets'}" data-stage="sheets" class="stage-tab ${state.pipelineStage === 'sheets' ? 'is-active' : ''}">
+              <span class="stage-tab-num">${sheets.length}</span>
+              <span class="stage-tab-lbl">Sheets</span>
+            </button>
+            <button type="button" role="tab" aria-selected="${state.pipelineStage === 'conveyor'}" data-stage="conveyor" class="stage-tab ${state.pipelineStage === 'conveyor' ? 'is-active' : ''}">
+              <span class="stage-tab-num">${printed.length}</span>
+              <span class="stage-tab-lbl">${stage3Label}</span>
+            </button>
+            <button type="button" role="tab" aria-selected="${state.pipelineStage === 'done'}" data-stage="done" class="stage-tab ${state.pipelineStage === 'done' ? 'is-done-active' : ''}">
+              <span class="stage-tab-num">${shelved.length}</span>
+              <span class="stage-tab-lbl">Done</span>
+            </button>
+          </div>
+        `;
+
+        let stageBody = '';
+        if (state.pipelineStage === 'print') stageBody = renderStage1ToPrint(queued);
+        else if (state.pipelineStage === 'sheets') stageBody = renderStage2Sheets(sheets);
+        else if (state.pipelineStage === 'conveyor') stageBody = renderStage3Conveyor(printed);
+        else stageBody = renderStage4Done(shelved);
+
+        return `
+          <header class="app-header">
+            <div style="min-width:0;">
+              <h2 class="app-header-title">Batch Pipeline</h2>
+              <p class="app-header-sub">${queued.length} waiting • ${state.selectedPrintIds.filter((id) => queued.some((b) => b.id === id)).length} staged across ${sheets.length} sheet${sheets.length === 1 ? '' : 's'}</p>
+            </div>
+            <button type="button" data-act="cycle-paper" class="pill-btn-compact">${esc(getPaper().short)} ▾</button>
+          </header>
+          ${stripHtml}
+          <div class="studio-scroller">
+            <div class="content-pad">
+              ${state.distractionBanner ? `
+                <div class="card-sage ${state.recoveryHighlight ? 'bs-recovery-highlight' : ''}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;">
+                  <div style="font-size:11px;line-height:1.35;">
+                    <strong>Welcome back!</strong> Queue, multi-sheet pack &amp; jar counts saved. Transient peel/arrange modes exited safely.
+                  </div>
+                  <button type="button" data-act="dismiss-distraction" aria-label="Dismiss welcome back banner" style="min-width:44px;min-height:44px;font-weight:700;">✕</button>
+                </div>
+              ` : ''}
+              ${stageBody}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderStage1ToPrint(queued) {
+        const sync = computeJarSync();
+        const missingCount = queued.filter((b) => b.missingCover).length;
+        const selectedQueuedCount = state.selectedPrintIds.filter((id) => queued.some((b) => b.id === id)).length;
+
+        // Live 3D Blank-Jar Sync Alert
+        const jarSyncCard = sync.totalShort > 0 ? `
+          <section aria-label="3D Blank-Jar Sync Alert" class="card-terracotta ${state.recoveryHighlight ? 'bs-recovery-highlight' : ''}" style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+              <div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span class="badge badge-terracotta" style="border:1px solid rgba(184,93,59,0.35);">3D Blank-Jar Sync</span>
+                  <span class="bs-mono" style="font-size:10.5px;font-weight:700;color:var(--accent-primary);">Short ${sync.totalShort}</span>
+                </div>
+                <p style="font-size:12px;font-weight:700;margin-top:4px;">Short: ${esc(getJarSummaryText(sync.short))}</p>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:10.5px;background:rgba(255,253,249,0.75);border-radius:10px;padding:7px 9px;border:1px solid rgba(184,93,59,0.2);">
+              <div><span style="color:var(--ink-secondary);">Jar Stock:</span><br/><strong>${esc(getJarSummaryText(sync.jar))}</strong></div>
+              <div><span style="color:var(--ink-secondary);">Queue Needs:</span><br/><strong>${esc(getJarSummaryText(sync.need))}</strong></div>
+            </div>
+            <button type="button" data-act="print-matching-plate" class="btn-primary" style="min-height:44px;font-size:12px;" ${state.active3dPrint ? 'disabled' : ''}>
+              ${state.active3dPrint ? '3D Printer Busy — Check Progress Below' : 'Print Matching 3D Blank Plate'}
+            </button>
+          </section>
+        ` : `
+          <section aria-label="3D Blank-Jar Sync Ready" class="card-sage" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="font-size:11.5px;line-height:1.3;">
+              <strong style="color:var(--accent-sage);">Blank Jar Synced ✓</strong>
+              <div style="color:var(--ink-secondary);margin-top:1px;">Jar (${esc(getJarSummaryText(sync.jar))}) covers all ${sync.queuedCount} waiting books.</div>
+            </div>
+            <button type="button" data-nav="workshop" class="pill-btn-compact" style="border-color:var(--accent-sage);color:var(--accent-sage);">Jar ›</button>
+          </section>
+        `;
+
+        // Filter chips by thickness
+        const countThin = queued.filter((b) => getEffectiveTier(b.thicknessTier) === 'thin').length;
+        const countReg = queued.filter((b) => getEffectiveTier(b.thicknessTier) === 'standard').length;
+        const countThick = queued.filter((b) => getEffectiveTier(b.thicknessTier) === 'brick').length;
+
+        const chips = [
+          ['all', `All (${queued.length})`],
+          ['thin', `Thin (${countThin})`],
+          ['standard', `Regular (${countReg})`],
+          ['brick', `Thick (${countThick})`],
+          ['missing', `Missing Cover (${missingCount})`],
+        ];
+
+        const filtered = queued.filter((b) => {
+          if (state.stage1Filter === 'all') return true;
+          if (state.stage1Filter === 'missing') return Boolean(b.missingCover);
+          return getEffectiveTier(b.thicknessTier) === state.stage1Filter;
+        });
+
+        const filterChipsHtml = `
+          <div class="chip-row" role="group" aria-label="Filter waiting books">
+            ${chips.map(([id, lbl]) => `
+              <button type="button" data-s1-filter="${id}" class="filter-chip ${state.stage1Filter === id ? 'is-active' : ''}">${esc(lbl)}</button>
+            `).join('')}
+          </div>
+        `;
+
+        // Bulk Action Bar
+        const bulkBarHtml = `
+          <div class="card" style="padding:9px 10px;display:flex;flex-direction:column;gap:7px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <span style="font-size:11px;color:var(--ink-secondary);"><strong>${selectedQueuedCount}</strong> of ${queued.length} selected for sheets</span>
+              <button type="button" data-act="toggle-select-all" style="font-size:11px;font-weight:700;color:var(--accent-primary);min-height:44px;padding:0 6px;">
+                ${selectedQueuedCount === queued.length && queued.length > 0 ? 'Clear All' : 'Select All'}
+              </button>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+              <button type="button" data-act="auto-pack-sheets" class="btn-primary" style="grid-column:1 / -1;min-height:44px;font-size:12px;">
+                Auto-Pack All into Sheets (${queued.length}) →
+              </button>
+              <button type="button" data-act="fetch-missing-covers" class="btn-secondary" style="min-height:44px;" ${missingCount === 0 ? 'disabled' : ''}>
+                Fetch Missing Covers (${missingCount})
+              </button>
+              <button type="button" data-act="toggle-back-style-picker" class="btn-secondary" style="min-height:44px;">
+                Set Back Style ▾
+              </button>
+            </div>
+            ${state.stage1BackPickerOpen ? `
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding-top:4px;border-top:1px solid var(--border-hairline);">
+                ${['quote', 'bookplate', 'minimal'].map((styleKey) => `
+                  <button type="button" data-bulk-back="${styleKey}" class="btn-secondary" style="min-height:44px;font-size:10.5px;padding:4px 6px;">
+                    ${esc(BACK_STYLE_LABELS[styleKey].split(' ')[0])}
+                  </button>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+
+        // Compact rows: left checkbox vs right tap-to-open Slide-Up Book Card Sheet
+        const listHtml = filtered.length ? filtered.map((b) => {
+          const isSel = state.selectedPrintIds.includes(b.id);
+          const isChecked = state.checkedIds.includes(b.id);
+          return `
+            <div class="batch-row ${isSel ? 'is-selected' : ''}">
+              <button type="button" data-toggle-stage="${esc(b.id)}" aria-pressed="${isSel}" aria-label="Select ${esc(b.title)} for print sheets" class="batch-check-zone">
+                <span class="batch-checkbox-box">${isSel ? '✓' : ''}</span>
+              </button>
+              <button type="button" data-open-book="${esc(b.id)}" class="batch-card-zone">
+                ${renderMiniWrapPair(b)}
+                <div style="flex:1;min-width:0;">
+                  <div class="bs-serif truncate" style="font-size:12.5px;font-weight:700;color:var(--ink-primary);">${esc(b.title)}</div>
+                  <div class="truncate" style="font-size:10.5px;color:var(--ink-secondary);margin-top:1px;">${esc(b.author)}</div>
+                  <div style="display:flex;align-items:center;gap:4px;margin-top:3px;flex-wrap:wrap;">
+                    <span class="badge badge-muted">${esc(getTierLabel(b.thicknessTier))}</span>
+                    ${b.missingCover ? `<span class="badge badge-warn">Missing Cover</span>` : ''}
+                    ${isChecked ? `<span class="badge badge-sage">Checked ✓</span>` : ''}
+                  </div>
+                </div>
+                <span style="font-size:13px;font-weight:700;color:var(--ink-secondary);flex-shrink:0;">›</span>
+              </button>
+            </div>
+          `;
+        }).join('') : `
+          <div class="card" style="text-align:center;border-style:dashed;padding:20px;font-size:12px;color:var(--ink-secondary);">
+            ${queued.length === 0 ? 'All queued books are printed! Check Wrap &amp; NFC or Shelf.' : 'No waiting books match this filter.'}
+          </div>
+        `;
+
+        return `${jarSyncCard}${filterChipsHtml}${bulkBarHtml}<div style="display:flex;flex-direction:column;gap:7px;">${listHtml}</div>`;
+      }
+
+      function renderStage2Sheets(sheets) {
+        const paper = getPaper();
+        const stagedBooks = state.selectedPrintIds
+          .map((id) => state.books.find((b) => b.id === id && b.status === 'queued'))
+          .filter(Boolean);
+
+        if (!stagedBooks.length) {
+          return `
+            <div class="card" style="text-align:center;padding:22px 14px;display:flex;flex-direction:column;gap:10px;">
+              <p class="bs-serif" style="font-size:15px;font-weight:700;">No books packed onto sheets yet</p>
+              <p style="font-size:12px;color:var(--ink-secondary);">Head to To Print to select books, or auto-pack all waiting books right now.</p>
+              <button type="button" data-act="auto-pack-sheets" class="btn-primary">Auto-Pack Waiting Books into Sheets</button>
+            </div>
+          `;
+        }
+
+        const totalSummary = `
+          <div class="card" style="padding:9px 11px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="font-size:11.5px;">
+              <strong>${stagedBooks.length} covers</strong> across <strong>${sheets.length} ${paper.mode === '4x6' ? 'card' : 'sheet'}${sheets.length === 1 ? '' : 's'}</strong>
+              <div style="font-size:10.5px;color:var(--ink-secondary);margin-top:1px;">${esc(paper.label)}</div>
+            </div>
+            <button type="button" data-act="cycle-paper" class="pill-btn-compact">Switch Paper</button>
+          </div>
+        `;
+
+        const sheetCards = sheets.map((sh, idx) => {
+          const isFocused = idx === 0;
+          const isPeeling = state.peelModeSheetIdx === sh.sheetIdx;
+          const slots = Array.from({ length: paper.capacity }, (_, s) => s);
+
+          const gridCells = slots.map((s) => {
+            const isUsed = paper.mode !== '4x6' && sh.usedSlots.includes(s);
+            const book = sh.slotAssignments.get(s);
+
+            if (isUsed) {
+              return `
+                <button type="button" ${isPeeling ? `data-peel-slot="${sh.sheetIdx}:${s}"` : 'disabled'} class="slot-cell is-peeled" style="${isPeeling ? 'border-color:var(--accent-primary);' : ''}">
+                  <span style="font-size:10px;font-weight:700;">Peeled · No Ink</span>
+                  <span class="bs-mono" style="font-size:9px;opacity:0.8;">${isPeeling ? 'Tap to restore' : `Spot ${s + 1}`}</span>
+                </button>
+              `;
+            }
+
+            if (book) {
+              const isChecked = state.checkedIds.includes(book.id);
+              return `
+                <button type="button" ${isPeeling ? `data-peel-slot="${sh.sheetIdx}:${s}"` : `data-proof-book="${esc(book.id)}"`} class="slot-cell is-filled" style="${isPeeling ? 'border-color:var(--ink-secondary);' : ''}">
+                  ${renderMiniWrapPair(book)}
+                  <div style="flex:1;min-width:0;">
+                    <div class="bs-serif truncate" style="font-size:10.5px;font-weight:700;">${esc(book.title)}</div>
+                    <div class="truncate" style="font-size:9.5px;color:var(--ink-secondary);">${isPeeling ? 'Tap to mark peeled' : esc(getTierLabel(book.thicknessTier))}</div>
+                  </div>
+                  ${isChecked && !isPeeling ? `<span style="width:16px;height:16px;border-radius:9999px;background:var(--accent-sage-soft);color:var(--accent-sage);font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;">✓</span>` : ''}
+                </button>
+              `;
+            }
+
+            return `
+              <button type="button" ${isPeeling ? `data-peel-slot="${sh.sheetIdx}:${s}"` : 'data-empty-slot="1"'} class="slot-cell is-open">
+                <span style="font-size:10.5px;font-weight:600;">${isPeeling ? 'Mark Peeled' : `Open #${s + 1}`}</span>
+              </button>
+            `;
+          }).join('');
+
+          return `
+            <section class="card" style="${isFocused ? 'border:1.5px solid var(--accent-primary);' : ''}display:flex;flex-direction:column;gap:9px;">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+                <div>
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <h3 class="bs-serif" style="font-size:14.5px;font-weight:700;">${esc(sh.label)}</h3>
+                    ${isFocused ? `<span class="badge badge-terracotta">Next Up</span>` : ''}
+                  </div>
+                  <p style="font-size:11px;color:var(--ink-secondary);margin-top:2px;">
+                    Grab from your jar: <strong>${esc(formatJarTally(sh.books))}</strong>
+                  </p>
+                </div>
+                ${paper.mode !== '4x6' ? `
+                  <button type="button" data-toggle-peel="${sh.sheetIdx}" class="pill-btn-compact" style="${isPeeling ? 'background:var(--accent-soft);border-color:var(--accent-primary);color:var(--accent-primary);' : ''}">
+                    ${isPeeling ? 'Done Peeling ✓' : 'Mark Peeled'}
+                  </button>
+                ` : ''}
+              </div>
+
+              ${isPeeling ? `<p style="border-radius:10px;padding:6px 9px;font-size:11px;background:var(--accent-soft);color:var(--ink-primary);">Tap any spot below to mark it peeled (no ink) or restore it.</p>` : ''}
+
+              <div style="border-radius:12px;border:1px solid var(--border-hairline);background:#FCF9F2;padding:8px;display:flex;flex-direction:column;gap:6px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;font-size:10px;">
+                  <span style="display:inline-flex;align-items:center;gap:4px;border-radius:9999px;border:1px solid var(--border-hairline);background:var(--bg-surface);padding:2px 8px;font-weight:600;">
+                    <span style="color:var(--accent-primary);">↑</span> Feed top edge first
+                  </span>
+                  <span style="color:var(--ink-secondary);">Tap cover to proof (Prev/Next)</span>
+                </div>
+                <div class="slot-grid ${paper.cols === 1 ? 'is-single-col' : ''}">
+                  ${gridCells}
+                </div>
+              </div>
+
+              <div style="display:flex;gap:6px;">
+                <button type="button" data-print-sheet="${sh.sheetIdx}" class="${isFocused ? 'btn-primary' : 'btn-secondary'}" style="flex:1;min-height:44px;" ${sh.books.length === 0 ? 'disabled' : ''}>
+                  Print Sheet #${sh.sheetNumber} (${sh.books.length})
+                </button>
+                <button type="button" data-act="save-pdf-fallback" class="btn-secondary" style="min-height:44px;">Save File</button>
+              </div>
+            </section>
+          `;
+        }).join('');
+
+        return `${totalSummary}${sheetCards}`;
+      }
+
+      function renderStage3Conveyor(printed) {
+        if (!printed.length) {
+          return `
+            <div class="card" style="text-align:center;padding:24px 14px;display:flex;flex-direction:column;gap:10px;">
+              <p class="bs-serif" style="font-size:15px;font-weight:700;">No printed covers waiting right now</p>
+              <p style="font-size:12px;color:var(--ink-secondary);">Print a sheet in Stage 2 and your covers will line up here for wrapping${state.nfcEnabled ? ' &amp; rapid-fire NFC pairing' : ''}.</p>
+              <button type="button" data-stage="sheets" class="btn-secondary">Go to Sheets →</button>
+            </div>
+          `;
+        }
+
+        const heroHtml = state.nfcEnabled ? `
+          <div class="card-sage" style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div>
+                <span class="badge badge-sage" style="background:rgba(94,114,97,0.18);">Rapid-Fire Conveyor Ready</span>
+                <p class="bs-serif" style="font-size:15px;font-weight:700;margin-top:4px;">${printed.length} Printed Cover${printed.length === 1 ? '' : 's'} to Wrap &amp; Pair</p>
+              </div>
+            </div>
+            <p style="font-size:11.5px;color:var(--ink-secondary);line-height:1.35;">
+              Peel each sticker, wrap its plastic blank, and tap NFC tags back-to-back without returning to the shelf.
+            </p>
+            <button type="button" data-act="start-conveyor" class="btn-sage" style="min-height:46px;font-size:13px;">
+              Start Rapid-Fire NFC Pairing (${printed.length})
+            </button>
+          </div>
+        ` : `
+          <div class="card-sage" style="display:flex;flex-direction:column;gap:8px;">
+            <div>
+              <span class="badge badge-sage" style="background:rgba(94,114,97,0.18);">NFC Off • Quick Wrap Checklist</span>
+              <p class="bs-serif" style="font-size:15px;font-weight:700;margin-top:4px;">${printed.length} Printed Cover${printed.length === 1 ? '' : 's'} to Wrap &amp; Shelve</p>
+            </div>
+            <p style="font-size:11.5px;color:var(--ink-secondary);line-height:1.35;">
+              NFC pairing is disabled. Tap any book below as you wrap it to move it straight onto your shelf.
+            </p>
+            <button type="button" data-act="shelve-all-printed" class="btn-sage" style="min-height:46px;font-size:13px;">
+              Wrap &amp; Mark All Shelved (${printed.length}) ✓
+            </button>
+          </div>
+        `;
+
+        const listHtml = printed.map((b) => `
+          <div class="card" style="padding:9px 10px;display:flex;align-items:center;gap:9px;">
+            <button type="button" data-open-book="${esc(b.id)}" style="flex:1;min-width:0;display:flex;align-items:center;gap:9px;text-align:left;min-height:44px;">
+              ${renderMiniWrapPair(b)}
+              <div style="flex:1;min-width:0;">
+                <div class="bs-serif truncate" style="font-size:12.5px;font-weight:700;">${esc(b.title)}</div>
+                <div style="font-size:10.5px;color:var(--ink-secondary);margin-top:1px;">Grab <strong>${esc(getTierLabel(b.thicknessTier))}</strong> blank</div>
+              </div>
+            </button>
+            ${state.nfcEnabled ? `
+              <button type="button" data-pair-single="${esc(b.id)}" class="pill-btn" style="background:var(--accent-sage-soft);border-color:var(--accent-sage);color:var(--accent-sage);">Pair NFC ›</button>
+            ` : `
+              <button type="button" data-shelve-single="${esc(b.id)}" class="pill-btn" style="background:var(--accent-sage);border-color:var(--accent-sage);color:#FFFDF9;">Shelve ✓</button>
+            `}
+          </div>
+        `).join('');
+
+        return `${heroHtml}<div style="display:flex;flex-direction:column;gap:7px;">${listHtml}</div>`;
+      }
+
+      function renderStage4Done(shelved) {
+        const sessionShelved = state.sessionShelvedIds
+          .map((id) => state.books.find((b) => b.id === id))
+          .filter(Boolean);
+        return `
+          <div class="card-sage" style="text-align:center;padding:18px 14px;display:flex;flex-direction:column;gap:8px;">
+            <div style="font-size:24px;line-height:1;">📚✨</div>
+            <h3 class="bs-serif" style="font-size:18px;font-weight:700;">Today's Craft Session</h3>
+            <p style="font-size:12px;color:var(--ink-secondary);line-height:1.4;">
+              <strong>${state.sessionPrintedIds.length}</strong> printed today • <strong>${sessionShelved.length}</strong> wrapped &amp; shelved today • <strong>${shelved.length}</strong> total on your bookcase.
+            </p>
+            <button type="button" data-nav="shelf" class="btn-sage" style="margin-top:4px;">Open Wooden Spine Shelf →</button>
+          </div>
+          ${sessionShelved.length ? `
+            <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+              <h4 class="bs-serif" style="font-size:13.5px;font-weight:700;">Newly Shelved This Session</h4>
+              ${sessionShelved.map((b) => `
+                <button type="button" data-open-book="${esc(b.id)}" style="display:flex;align-items:center;gap:9px;text-align:left;padding:6px;border-radius:10px;background:var(--bg-canvas);min-height:44px;">
+                  ${renderMiniWrapPair(b)}
+                  <div style="flex:1;min-width:0;">
+                    <div class="bs-serif truncate" style="font-size:12px;font-weight:700;">${esc(b.title)}</div>
+                    <div style="font-size:10.5px;color:var(--accent-sage);font-weight:600;">
+                      ${state.nfcEnabled && b.nfcTagId ? `Tag #${esc(b.nfcTagId)} Paired ✓` : 'Wrapped & Shelved ✓'}
+                    </div>
+                  </div>
+                  <span style="font-size:12px;color:var(--ink-secondary);">›</span>
+                </button>
+              `).join('')}
+            </div>
+          ` : `
+            <div class="card" style="text-align:center;font-size:12px;color:var(--ink-secondary);padding:16px;">
+              Shelved books from today's batch will appear here once wrapped${state.nfcEnabled ? ' &amp; NFC paired' : ''}.
+            </div>
+          `}
+        `;
+      }
+
+      // ---------- Shelf Tab ----------
+      function renderShelfTab() {
+        const q = state.shelfSearch.trim().toLowerCase();
+        const filtered = state.books.filter((b) => {
+          if (state.shelfYear !== 'all' && String(b.finishYear) !== state.shelfYear) return false;
+          if (!q) return true;
+          return b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q) || (b.genre || '').toLowerCase().includes(q);
+        });
+
+        let mainView = '';
+        if (state.shelfView === 'spines') {
+          mainView = `
+            ${state.shelfArrangeMode ? `
+              <div class="card-terracotta" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;">
+                <span style="font-size:11px;font-weight:600;">${state.shelfArrangeSelectedId ? 'Use arrows to move spine:' : 'Tap any spine to move it'}</span>
+                <div style="display:flex;gap:5px;">
+                  <button type="button" data-arrange-nudge="-1" class="pill-btn-compact" ${state.shelfArrangeSelectedId ? '' : 'disabled'}>← Earlier</button>
+                  <button type="button" data-arrange-nudge="1" class="pill-btn-compact" ${state.shelfArrangeSelectedId ? '' : 'disabled'}>Later →</button>
+                </div>
+              </div>
+            ` : ''}
+            ${renderSpineLedges(filtered, { activeReorderId: state.shelfArrangeSelectedId })}
+          `;
+        } else if (state.shelfView === 'covers') {
+          mainView = `
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:9px;">
+              ${filtered.map((b) => {
+                const pill = b.status === 'shelved'
+                  ? `<span class="badge badge-sage">Shelved ✓</span>`
+                  : b.status === 'printed'
+                    ? `<span class="badge badge-sage" style="background:#EDF3EE;">${state.nfcEnabled ? 'Ready to Pair' : 'Ready to Wrap'}</span>`
+                    : b.missingCover
+                      ? `<span class="badge badge-warn">Missing Cover</span>`
+                      : `<span class="badge badge-terracotta">Needs Wrap</span>`;
+                return `
+                  <button type="button" data-open-book="${esc(b.id)}" class="card" style="padding:8px;display:flex;flex-direction:column;gap:6px;text-align:left;">
+                    <div style="aspect-ratio:2/3;width:100%;overflow:hidden;border-radius:10px;">${renderCoverThumb(b, false)}</div>
+                    <div class="bs-serif line-clamp-2" style="font-size:11.5px;font-weight:700;line-height:1.2;">${esc(b.title)}</div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:auto;">
+                      <span class="badge badge-muted">${esc(getTierLabel(b.thicknessTier))}</span>
+                      ${pill}
+                    </div>
+                  </button>
+                `;
+              }).join('') || `<div class="card" style="grid-column:1/-1;text-align:center;font-size:12px;color:var(--ink-secondary);padding:18px;">No books match this filter.</div>`}
+            </div>
+          `;
+        } else {
+          // Calendar View grouped by Year + Month
+          const sorted = [...filtered].sort((a, b) => (b.finishDate || '').localeCompare(a.finishDate || ''));
+          const months = new Map();
+          sorted.forEach((b) => {
+            const key = (b.finishDate || `${b.finishYear}-01`).slice(0, 7);
+            if (!months.has(key)) months.set(key, []);
+            months.get(key).push(b);
+          });
+          mainView = Array.from(months.entries()).map(([ym, list]) => {
+            const [y, m] = ym.split('-');
+            const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const mLabel = `${monthNames[(Number(m) || 1) - 1]} ${y}`;
+            return `
+              <div class="card" style="display:flex;flex-direction:column;gap:7px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <h3 class="bs-serif" style="font-size:13.5px;font-weight:700;">${esc(mLabel)}</h3>
+                  <span class="bs-mono" style="font-size:10.5px;color:var(--ink-secondary);">${list.length} book${list.length === 1 ? '' : 's'}</span>
+                </div>
+                ${list.map((b) => `
+                  <button type="button" data-open-book="${esc(b.id)}" style="display:flex;align-items:center;gap:9px;padding:6px;border-radius:10px;background:var(--bg-canvas);text-align:left;min-height:44px;">
+                    ${renderMiniWrapPair(b)}
+                    <div style="flex:1;min-width:0;">
+                      <div class="bs-serif truncate" style="font-size:12px;font-weight:700;">${esc(b.title)}</div>
+                      <div style="font-size:10.5px;color:var(--ink-secondary);">${esc(b.author)} • ${formatStars(b.rating)}</div>
+                    </div>
+                    <span class="badge ${b.status === 'shelved' ? 'badge-sage' : 'badge-muted'}">${b.status === 'shelved' ? 'Shelved' : b.status === 'printed' ? 'Printed' : 'Waiting'}</span>
+                  </button>
+                `).join('')}
+              </div>
+            `;
+          }).join('') || `<div class="card" style="text-align:center;font-size:12px;color:var(--ink-secondary);padding:18px;">No books in this date range.</div>`;
+        }
+
+        return `
+          <header class="app-header" style="flex-direction:column;align-items:stretch;gap:7px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div>
+                <h2 class="app-header-title">My Shelf</h2>
+                <p class="app-header-sub">${filtered.length} of ${state.books.length} books</p>
+              </div>
+              <div style="display:flex;align-items:center;gap:5px;">
+                <button type="button" data-act="toggle-shelf-search" aria-label="Search shelf" class="pill-btn-compact" style="${state.shelfSearchOpen ? 'background:var(--accent-soft);border-color:var(--accent-primary);' : ''}">🔍</button>
+                <button type="button" data-act="open-quick-add" class="pill-btn-compact" style="background:var(--accent-primary);border-color:var(--accent-primary);color:#FFFDF9;">+ Add Book</button>
+              </div>
+            </div>
+            ${state.shelfSearchOpen ? `<input type="search" id="shelf-search-input" value="${esc(state.shelfSearch)}" placeholder="Search title, author, genre..." class="input-field" style="min-height:44px;" />` : ''}
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;">
+              <div role="tablist" aria-label="Shelf view" style="display:flex;border-radius:10px;border:1px solid var(--border-hairline);background:var(--bg-surface);padding:2px;gap:2px;">
+                ${[['spines', 'Spines'], ['covers', 'Covers'], ['calendar', 'Calendar']].map(([v, l]) => `
+                  <button type="button" data-shelf-view="${v}" style="min-height:44px;padding:0 8px;border-radius:8px;font-size:11px;font-weight:600;background:${state.shelfView === v ? 'var(--accent-soft)' : 'transparent'};color:${state.shelfView === v ? 'var(--accent-primary)' : 'var(--ink-secondary)'};">${l}</button>
+                `).join('')}
+              </div>
+              <div style="display:flex;align-items:center;gap:3px;">
+                ${[['all', 'All'], ['2026', '2026'], ['2025', '2025']].map(([yr, lbl]) => `
+                  <button type="button" data-shelf-year="${yr}" style="min-height:44px;padding:0 8px;border-radius:9999px;font-size:10.5px;font-weight:600;border:1px solid ${state.shelfYear === yr ? 'var(--ink-primary)' : 'var(--border-hairline)'};background:${state.shelfYear === yr ? 'var(--ink-primary)' : 'var(--bg-surface)'};color:${state.shelfYear === yr ? '#FFFDF9' : 'var(--ink-secondary)'};">${lbl}</button>
+                `).join('')}
+                ${state.shelfView === 'spines' ? `
+                  <button type="button" data-act="toggle-arrange" style="min-height:44px;padding:0 8px;border-radius:9999px;font-size:10.5px;font-weight:600;border:1px solid ${state.shelfArrangeMode ? 'var(--accent-primary)' : 'var(--border-hairline)'};background:${state.shelfArrangeMode ? 'var(--accent-soft)' : 'var(--bg-surface)'};color:${state.shelfArrangeMode ? 'var(--accent-primary)' : 'var(--ink-secondary)'};">${state.shelfArrangeMode ? 'Done' : 'Arrange'}</button>
+                ` : ''}
+              </div>
+            </div>
+          </header>
+          <div class="studio-scroller">
+            <div class="content-pad">${mainView}</div>
+          </div>
+        `;
+      }
+
+      // ---------- Workshop Tab ----------
+      function renderWorkshopTab() {
+        const printer = BAMBU_PRINTERS.find((p) => p.id === state.selectedPrinterId) || BAMBU_PRINTERS[0];
+        const sync = computeJarSync();
+        const missingCount = state.books.filter((b) => b.missingCover).length;
+        const cachedCount = state.books.length - missingCount;
+
+        return `
+          <header class="app-header">
+            <div>
+              <h2 class="app-header-title">Workshop</h2>
+              <p class="app-header-sub">3D Blank Jar, Bambu Printer &amp; Book Style</p>
+            </div>
+            <div style="display:flex;gap:4px;">
+              ${BAMBU_PRINTERS.map((p) => `
+                <button type="button" data-select-printer="${p.id}" class="pill-btn-compact" style="${p.id === printer.id ? 'background:var(--ink-primary);border-color:var(--ink-primary);color:#FFFDF9;' : ''}">
+                  ${esc(p.shortName)}
+                </button>
+              `).join('')}
+            </div>
+          </header>
+
+          <div class="studio-scroller">
+            <div class="content-pad">
+              <!-- Printer Ready Strip -->
+              ${state.active3dPrint ? `
+                <section class="card-terracotta" style="display:flex;flex-direction:column;gap:8px;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;">
+                    <span style="font-size:11px;font-weight:700;color:var(--accent-primary);">NOW PRINTING • ${esc(state.active3dPrint.printerName)}</span>
+                    <span class="bs-mono" style="font-size:11px;font-weight:700;">~${state.active3dPrint.etaMinutes}m left</span>
+                  </div>
+                  <p class="bs-serif" style="font-size:15px;font-weight:700;">${esc(state.active3dPrint.plateTitle)}</p>
+                  <div class="progress-track"><div class="progress-fill" style="width:${state.active3dPrint.progress}%;"></div></div>
+                  <button type="button" data-act="finish-3d-demo" class="btn-sage">Finish Print Demo &amp; Add to Jar ✓</button>
+                </section>
+              ` : `
+                <section class="card-sage" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <div style="font-size:12px;">
+                    <strong style="color:var(--accent-sage);">${esc(printer.name)} Ready ✓</strong>
+                    <div style="display:flex;align-items:center;gap:5px;margin-top:2px;font-size:11px;color:var(--ink-secondary);">
+                      <span style="width:10px;height:10px;border-radius:9999px;border:1px solid rgba(0,0,0,0.2);background:${esc(printer.loadedTray.colorHex)};display:inline-block;"></span>
+                      <span>${esc(printer.loadedTray.material)} ${esc(printer.loadedTray.subBrand)} (${esc(printer.loadedTray.label)})</span>
+                    </div>
+                  </div>
+                </section>
+              `}
+
+              <!-- Editable Blank Jar Inventory Counts -->
+              <section class="card" aria-label="Blank Jar Inventory" style="display:flex;flex-direction:column;gap:8px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <h3 class="bs-serif" style="font-size:14.5px;font-weight:700;">Blank Jar Inventory</h3>
+                  <span class="badge ${sync.totalShort > 0 ? 'badge-terracotta' : 'badge-sage'}">
+                    ${sync.totalShort > 0 ? `Short ${sync.totalShort} for Queue` : 'Covers Queue ✓'}
+                  </span>
+                </div>
+                ${[
+                  ['thin', 'Thin Blanks', 'Under 250 pp'],
+                  ['standard', 'Regular Blanks', '250–450 pp'],
+                  ['brick', 'Thick Blanks', '450+ pp'],
+                ].map(([tier, title, sub]) => `
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:12px;background:var(--bg-canvas);">
+                    <div>
+                      <div style="font-size:12.5px;font-weight:700;">${title}</div>
+                      <div style="font-size:10.5px;color:var(--ink-secondary);">${sub} • Queue needs ${sync.need[tier]}</div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      <button type="button" data-jar-adj="${tier}:-1" aria-label="Decrease ${title}" class="jar-stepper-btn">−</button>
+                      <span class="bs-mono" style="min-width:22px;text-align:center;font-size:14px;font-weight:700;">${state.jarStock[tier]}</span>
+                      <button type="button" data-jar-adj="${tier}:1" aria-label="Increase ${title}" class="jar-stepper-btn">+</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </section>
+
+              <!-- Restock Plates -->
+              <section class="card" aria-label="Restock Plates" style="display:flex;flex-direction:column;gap:8px;">
+                <h3 class="bs-serif" style="font-size:14.5px;font-weight:700;">Restock 3D Plates (${esc(printer.shortName)})</h3>
+                ${printer.plates.map((plate, idx) => {
+                  const total = plate.counts.thin + plate.counts.standard + plate.counts.brick;
+                  const isRec = idx === 0;
+                  return `
+                    <div style="border-radius:12px;border:1px solid ${isRec ? 'var(--accent-sage)' : 'var(--border-hairline)'};background:${isRec ? 'var(--accent-sage-soft)' : 'var(--bg-canvas)'};padding:9px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                      <div style="min-width:0;">
+                        ${isRec ? `<span class="badge badge-sage" style="margin-bottom:3px;">Recommended for Queue</span>` : ''}
+                        <div style="font-size:12.5px;font-weight:700;">${esc(plate.title)}</div>
+                        <div style="font-size:10.5px;color:var(--ink-secondary);">${total} blanks (${plate.counts.thin}T / ${plate.counts.standard}R / ${plate.counts.brick}K) • ~${plate.estMinutes}m</div>
+                      </div>
+                      <button type="button" data-open-bambu-plate="${plate.id}" class="pill-btn" style="background:var(--accent-primary);border-color:var(--accent-primary);color:#FFFDF9;" ${state.active3dPrint ? 'disabled' : ''}>
+                        Print ›
+                      </button>
+                    </div>
+                  `;
+                }).join('')}
+              </section>
+
+              <!-- My Book Style (Synced with Workbench Toggles) -->
+              <section class="card" aria-label="My Book Style" style="display:flex;flex-direction:column;gap:9px;">
+                <h3 class="bs-serif" style="font-size:14.5px;font-weight:700;">My Book Style</h3>
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                  <div style="font-size:11px;font-weight:600;color:var(--ink-secondary);">Book Sizes (Synced with Workbench)</div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                    <button type="button" data-set-size-mode="dimensional" class="btn-secondary" style="min-height:44px;${state.bookSizeMode === 'dimensional' ? 'background:var(--accent-soft);border-color:var(--accent-primary);color:var(--accent-primary);' : ''}">Assorted Sizes</button>
+                    <button type="button" data-set-size-mode="standard-only" class="btn-secondary" style="min-height:44px;${state.bookSizeMode === 'standard-only' ? 'background:var(--accent-soft);border-color:var(--accent-primary);color:var(--accent-primary);' : ''}">Uniform Regular</button>
+                  </div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                  <div style="font-size:11px;font-weight:600;color:var(--ink-secondary);">NFC Tag Pairing (Synced with Workbench)</div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                    <button type="button" data-set-nfc="true" class="btn-secondary" style="min-height:44px;${state.nfcEnabled ? 'background:var(--accent-sage-soft);border-color:var(--accent-sage);color:var(--accent-sage);' : ''}">NFC On</button>
+                    <button type="button" data-set-nfc="false" class="btn-secondary" style="min-height:44px;${!state.nfcEnabled ? 'background:var(--accent-soft);border-color:var(--accent-primary);color:var(--accent-primary);' : ''}">NFC Off (Wrap Only)</button>
+                  </div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                  <div style="font-size:11px;font-weight:600;color:var(--ink-secondary);">Default Back Cover Style</div>
+                  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;">
+                    ${['quote', 'bookplate', 'minimal'].map((k) => `
+                      <button type="button" data-set-default-back="${k}" class="btn-secondary" style="min-height:44px;font-size:10.5px;${state.defaultBackStyle === k ? 'background:var(--accent-soft);border-color:var(--accent-primary);color:var(--accent-primary);' : ''}">${esc(BACK_STYLE_LABELS[k].split(' ')[0])}</button>
+                    `).join('')}
+                  </div>
+                </div>
+              </section>
+
+              <!-- Goodreads Import & Cover Library Sync -->
+              <section class="card" style="display:flex;flex-direction:column;gap:8px;">
+                <h3 class="bs-serif" style="font-size:14.5px;font-weight:700;">Library &amp; Cover Sync</h3>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <div style="font-size:11.5px;">
+                    <strong>Goodreads CSV Backlog</strong>
+                    <div style="color:var(--ink-secondary);">${state.goodreadsImported ? '8 books imported (28 total)' : 'Import 8 more finished reads'}</div>
+                  </div>
+                  <button type="button" data-act="import-goodreads" class="pill-btn" style="background:var(--accent-primary);border-color:var(--accent-primary);color:#FFFDF9;" ${state.goodreadsImported ? 'disabled' : ''}>
+                    ${state.goodreadsImported ? 'Imported ✓' : '+ Import 8'}
+                  </button>
+                </div>
+                <div style="height:1px;background:var(--border-hairline);"></div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <div style="font-size:11.5px;">
+                    <strong>Cover Library Cache</strong>
+                    <div style="color:var(--ink-secondary);">${cachedCount} cached • ${missingCount} missing</div>
+                  </div>
+                  <button type="button" data-act="fetch-missing-covers" class="pill-btn" style="${missingCount ? 'background:var(--accent-soft);border-color:var(--accent-primary);color:var(--accent-primary);' : ''}" ${missingCount === 0 ? 'disabled' : ''}>
+                    ${missingCount ? `Sync ${missingCount} ›` : 'All Caught Up ✓'}
+                  </button>
+                </div>
+              </section>
+            </div>
+          </div>
+        `;
+      }
+
+      // ---------- Main Render ----------
+      function renderApp() {
+        const app = document.getElementById('phone-app');
+        if (!app) return;
+
+        let tabHtml = '';
+        if (state.activeTab === 'pipeline') tabHtml = renderPipelineTab();
+        else if (state.activeTab === 'shelf') tabHtml = renderShelfTab();
+        else tabHtml = renderWorkshopTab();
+
+        const queuedCount = state.books.filter((b) => b.status === 'queued').length;
+        const printedCount = state.books.filter((b) => b.status === 'printed').length;
+
+        app.innerHTML = `
+          ${tabHtml}
+          <div style="flex-shrink:0;">${renderDockedBanners()}</div>
+          <nav class="bottom-nav" aria-label="Main navigation">
+            <button type="button" data-nav="pipeline" class="nav-btn ${state.activeTab === 'pipeline' ? 'is-active' : ''}">
+              <span style="font-size:14px;line-height:1;">⚡</span>
+              <span>Pipeline (${queuedCount + printedCount})</span>
+            </button>
+            <button type="button" data-nav="shelf" class="nav-btn ${state.activeTab === 'shelf' ? 'is-active' : ''}">
+              <span style="font-size:14px;line-height:1;">📚</span>
+              <span>Shelf (${state.books.length})</span>
+            </button>
+            <button type="button" data-nav="workshop" class="nav-btn ${state.activeTab === 'workshop' ? 'is-active' : ''}">
+              <span style="font-size:14px;line-height:1;">🛠️</span>
+              <span>Workshop</span>
+            </button>
+          </nav>
+        `;
+
+        syncWorkbenchBar();
+        wirePhoneEvents(app);
+      }
+
+      function syncWorkbenchBar() {
+        const paper = getPaper();
+        document.getElementById('wb-paper-btn').textContent = paper.wbText;
+
+        const nfcBtn = document.getElementById('wb-nfc-btn');
+        nfcBtn.textContent = `NFC: ${state.nfcEnabled ? 'On' : 'Off'}`;
+        nfcBtn.setAttribute('aria-pressed', String(state.nfcEnabled));
+        nfcBtn.className = `wb-btn ${state.nfcEnabled ? 'is-sage' : 'is-active'}`;
+
+        const sizeBtn = document.getElementById('wb-sizes-btn');
+        const isUniform = state.bookSizeMode === 'standard-only';
+        sizeBtn.textContent = `Sizes: ${isUniform ? 'Uniform' : 'Assorted'}`;
+        sizeBtn.setAttribute('aria-pressed', String(isUniform));
+        sizeBtn.className = `wb-btn ${isUniform ? 'is-active' : ''}`;
+
+        const grBtn = document.getElementById('wb-goodreads-btn');
+        grBtn.textContent = state.goodreadsImported ? '✓ 8 Goodreads Books Imported' : '+ Import 8 Goodreads Books';
+        grBtn.disabled = state.goodreadsImported;
+
+        const errBtn = document.getElementById('wb-error-btn');
+        errBtn.textContent = `Printer Error Sim: ${state.simulateError ? 'On' : 'Off'}`;
+        errBtn.setAttribute('aria-pressed', String(state.simulateError));
+        errBtn.className = `wb-btn ${state.simulateError ? 'is-active' : ''}`;
+
+        document.getElementById('wb-book-count').textContent = `${state.books.length} Books`;
+        document.getElementById('wb-taps').textContent = `Taps: ${state.taps}`;
+      }
+
+      // ---------- Wire Phone Events ----------
+      function wirePhoneEvents(app) {
+        app.querySelectorAll('[data-nav]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            state.activeTab = btn.getAttribute('data-nav');
+            state.shelfArrangeMode = false;
+            state.peelModeSheetIdx = null;
+            renderApp();
+          });
+        });
+
+        app.querySelectorAll('[data-stage]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            state.pipelineStage = btn.getAttribute('data-stage');
+            state.peelModeSheetIdx = null;
+            renderApp();
+          });
+        });
+
+        app.querySelectorAll('[data-s1-filter]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            state.stage1Filter = btn.getAttribute('data-s1-filter');
+            renderApp();
+          });
+        });
+
+        app.querySelectorAll('[data-toggle-stage]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            const id = btn.getAttribute('data-toggle-stage');
+            if (state.selectedPrintIds.includes(id)) {
+              state.selectedPrintIds = state.selectedPrintIds.filter((x) => x !== id);
+            } else {
+              state.selectedPrintIds.push(id);
+            }
+            renderApp();
+          });
+        });
+
+        app.querySelectorAll('[data-open-book]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            const id = btn.getAttribute('data-open-book');
+            if (state.activeTab === 'shelf' && state.shelfArrangeMode) {
+              state.shelfArrangeSelectedId = id;
+              renderApp();
+              return;
+            }
+            openBookCardDialog(id);
+          });
+        });
+
+        app.querySelectorAll('[data-bulk-back]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            const style = btn.getAttribute('data-bulk-back');
+            const targets = state.books.filter((b) => b.status === 'queued' && (state.selectedPrintIds.includes(b.id) || state.selectedPrintIds.length === 0));
+            targets.forEach((b) => { b.backCoverStyle = style; });
+            state.stage1BackPickerOpen = false;
+            renderApp();
+            showToast(`Set ${BACK_STYLE_LABELS[style]} on ${targets.length} books`, 'sage');
+          });
+        });
+
+        app.querySelectorAll('[data-toggle-peel]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            const idx = Number(btn.getAttribute('data-toggle-peel'));
+            state.peelModeSheetIdx = state.peelModeSheetIdx === idx ? null : idx;
+            renderApp();
+          });
+        });
+
+        app.querySelectorAll('[data-peel-slot]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            const [shStr, slotStr] = btn.getAttribute('data-peel-slot').split(':');
+            const shIdx = Number(shStr);
+            const slotIdx = Number(slotStr);
+            const arr = state.sheetUsedSlots[shIdx] ? [...state.sheetUsedSlots[shIdx]] : [];
+            if (arr.includes(slotIdx)) {
+              state.sheetUsedSlots[shIdx] = arr.filter((x) => x !== slotIdx);
+            } else {
+              arr.push(slotIdx);
+              state.sheetUsedSlots[shIdx] = arr;
+            }
+            renderApp();
+          });
+        });
+
+        app.querySelectorAll('[data-proof-book]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            const id = btn.getAttribute('data-proof-book');
+            const sheets = computeSheets();
+            const allStaged = sheets.flatMap((s) => s.books.map((b) => b.id));
+            openCustomizerDialog(id, allStaged);
+          });
+        });
+
+        app.querySelectorAll('[data-print-sheet]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            const shIdx = Number(btn.getAttribute('data-print-sheet'));
+            const sheets = computeSheets();
+            const sheet = sheets.find((s) => s.sheetIdx === shIdx);
+            if (sheet && sheet.books.length) {
+              openSheetSafetyDialog(sheet);
+            }
+          });
+        });
+
+        app.querySelectorAll('[data-pair-single]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            openConveyorDialog(btn.getAttribute('data-pair-single'));
+          });
+        });
+
+        app.querySelectorAll('[data-shelve-single]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            const id = btn.getAttribute('data-shelve-single');
+            const bk = state.books.find((b) => b.id === id);
+            if (bk) {
+              bk.status = 'shelved';
+              if (!state.sessionShelvedIds.includes(bk.id)) state.sessionShelvedIds.push(bk.id);
+              renderApp();
+              showToast(`Wrapped & shelved "${bk.title}" ✓`, 'sage');
+            }
+          });
+        });
+
+        // Shelf controls
+        app.querySelectorAll('[data-shelf-view]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            state.shelfView = btn.getAttribute('data-shelf-view');
+            state.shelfArrangeMode = false;
+            renderApp();
+          });
+        });
+
+        app.querySelectorAll('[data-shelf-year]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            state.shelfYear = btn.getAttribute('data-shelf-year');
+            renderApp();
+          });
+        });
+
+        const shelfSearchInput = app.querySelector('#shelf-search-input');
+        if (shelfSearchInput) {
+          shelfSearchInput.addEventListener('input', (e) => {
+            state.shelfSearch = e.target.value;
+            renderApp();
+            const refocused = document.getElementById('shelf-search-input');
+            if (refocused) {
+              refocused.focus();
+              refocused.setSelectionRange(refocused.value.length, refocused.value.length);
+            }
+          });
+        }
+
+        app.querySelectorAll('[data-arrange-nudge]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            const delta = Number(btn.getAttribute('data-arrange-nudge'));
+            const idx = state.books.findIndex((b) => b.id === state.shelfArrangeSelectedId);
+            const target = idx + delta;
+            if (idx >= 0 && target >= 0 && target < state.books.length) {
+              [state.books[idx], state.books[target]] = [state.books[target], state.books[idx]];
+              renderApp();
+            }
+          });
+        });
+
+        // Workshop controls
+        app.querySelectorAll('[data-select-printer]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            state.selectedPrinterId = btn.getAttribute('data-select-printer');
+            renderApp();
+          });
+        });
+
+        app.querySelectorAll('[data-jar-adj]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            const [tier, dStr] = btn.getAttribute('data-jar-adj').split(':');
+            state.jarStock[tier] = Math.max(0, state.jarStock[tier] + Number(dStr));
+            renderApp();
+          });
+        });
+
+        app.querySelectorAll('[data-open-bambu-plate]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            const plateId = btn.getAttribute('data-open-bambu-plate');
+            const printer = BAMBU_PRINTERS.find((p) => p.id === state.selectedPrinterId) || BAMBU_PRINTERS[0];
+            const plate = printer.plates.find((pl) => pl.id === plateId) || printer.plates[0];
+            openBambuSafetyDialog(printer, plate);
+          });
+        });
+
+        app.querySelectorAll('[data-set-size-mode]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            state.bookSizeMode = btn.getAttribute('data-set-size-mode');
+            renderApp();
+            showToast(`Book sizes set to ${state.bookSizeMode === 'standard-only' ? 'Uniform Regular' : 'Assorted'}`, 'sage');
+          });
+        });
+
+        app.querySelectorAll('[data-set-nfc]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            state.nfcEnabled = btn.getAttribute('data-set-nfc') === 'true';
+            renderApp();
+            showToast(`NFC pairing ${state.nfcEnabled ? 'enabled' : 'turned off (Wrap & Shelve mode)'}`, 'sage');
+          });
+        });
+
+        app.querySelectorAll('[data-set-default-back]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            state.defaultBackStyle = btn.getAttribute('data-set-default-back');
+            renderApp();
+          });
+        });
+
+        // Generic actions
+        app.querySelectorAll('[data-act]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const act = btn.getAttribute('data-act');
+            countTap();
+            if (act === 'cycle-paper') {
+              cyclePaperPreset();
+            } else if (act === 'print-matching-plate') {
+              const printer = BAMBU_PRINTERS.find((p) => p.id === state.selectedPrinterId) || BAMBU_PRINTERS[0];
+              const sync = computeJarSync();
+              const dynamicPlate = {
+                id: 'match-shortage',
+                title: 'Matched Shortage Plate',
+                counts: {
+                  thin: Math.max(sync.short.thin, 2),
+                  standard: Math.max(sync.short.standard, 2),
+                  brick: Math.max(sync.short.brick, 2),
+                },
+                estMinutes: 64,
+              };
+              openBambuSafetyDialog(printer, dynamicPlate);
+            } else if (act === 'toggle-select-all') {
+              const queuedIds = state.books.filter((b) => b.status === 'queued').map((b) => b.id);
+              const allSel = queuedIds.every((id) => state.selectedPrintIds.includes(id));
+              state.selectedPrintIds = allSel ? [] : queuedIds;
+              renderApp();
+            } else if (act === 'auto-pack-sheets') {
+              const queuedIds = state.books.filter((b) => b.status === 'queued').map((b) => b.id);
+              state.selectedPrintIds = queuedIds;
+              state.pipelineStage = 'sheets';
+              renderApp();
+              const shCount = computeSheets().length;
+              showToast(`Packed ${queuedIds.length} books across ${shCount} sheet${shCount === 1 ? '' : 's'}`, 'sage');
+            } else if (act === 'fetch-missing-covers') {
+              let fixed = 0;
+              state.books.forEach((b) => {
+                if (b.missingCover) {
+                  b.missingCover = false;
+                  fixed += 1;
+                }
+              });
+              renderApp();
+              showToast(`Fetched ${fixed} missing cover${fixed === 1 ? '' : 's'} ✓`, 'sage');
+            } else if (act === 'toggle-back-style-picker') {
+              state.stage1BackPickerOpen = !state.stage1BackPickerOpen;
+              renderApp();
+            } else if (act === 'start-conveyor') {
+              const firstPrinted = state.books.find((b) => b.status === 'printed');
+              if (firstPrinted) openConveyorDialog(firstPrinted.id);
+            } else if (act === 'shelve-all-printed') {
+              const printed = state.books.filter((b) => b.status === 'printed');
+              printed.forEach((b) => {
+                b.status = 'shelved';
+                if (!state.sessionShelvedIds.includes(b.id)) state.sessionShelvedIds.push(b.id);
+              });
+              state.pipelineStage = 'done';
+              renderApp();
+              showToast(`Wrapped & shelved ${printed.length} books ✓`, 'sage');
+            } else if (act === 'confirm-sheet-printed') {
+              confirmPendingSheetPrint();
+            } else if (act === 'dismiss-pending-print') {
+              state.pendingPrintBatch = null;
+              renderApp();
+              showToast('Sheet kept intact for another try');
+            } else if (act === 'dismiss-print-error') {
+              state.printErrorMsg = null;
+              renderApp();
+            } else if (act === 'save-pdf-fallback') {
+              state.printErrorMsg = null;
+              renderApp();
+              showToast(`Saved ${getPaper().short} PDF print file to Downloads`, 'sage');
+            } else if (act === 'finish-3d-demo') {
+              finish3dPrintDemo();
+            } else if (act === 'toggle-shelf-search') {
+              state.shelfSearchOpen = !state.shelfSearchOpen;
+              if (!state.shelfSearchOpen) state.shelfSearch = '';
+              renderApp();
+            } else if (act === 'toggle-arrange') {
+              state.shelfArrangeMode = !state.shelfArrangeMode;
+              state.shelfArrangeSelectedId = null;
+              renderApp();
+            } else if (act === 'open-quick-add') {
+              openQuickAddDialog();
+            } else if (act === 'import-goodreads') {
+              importGoodreadsBatch();
+            } else if (act === 'dismiss-distraction') {
+              state.distractionBanner = false;
+              state.recoveryHighlight = false;
+              renderApp();
+            }
+          });
+        });
+      }
+
+      // ---------- Modal <dialog> Controllers ----------
+      const bookcardDialog = document.getElementById('bookcard-dialog');
+      const safetyDialog = document.getElementById('safety-dialog');
+      const bambuSafetyDialog = document.getElementById('bambu-safety-dialog');
+      const customizerDialog = document.getElementById('customizer-dialog');
+      const conveyorDialog = document.getElementById('conveyor-dialog');
+      const quickaddDialog = document.getElementById('quickadd-dialog');
+
+      [bookcardDialog, safetyDialog, bambuSafetyDialog, customizerDialog, conveyorDialog, quickaddDialog].forEach((dlg) => {
+        dlg.setAttribute('closedby', 'closerequest');
+        dlg.addEventListener('close', () => { dlg.returnValue = ''; });
+      });
+
+      function openBookCardDialog(bookId) {
+        function paint() {
+          const book = state.books.find((b) => b.id === bookId);
+          if (!book) {
+            bookcardDialog.close();
+            return;
+          }
+          const body = document.getElementById('bookcard-dialog-body');
+          const onSheet = state.selectedPrintIds.includes(book.id);
+          const starVals = [1, 2, 3, 4, 5];
+
+          body.innerHTML = `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border-hairline);flex-shrink:0;background:var(--bg-surface);">
+              <div style="min-width:0;">
+                <h1 id="bookcard-dialog-title" class="bs-serif truncate" style="font-size:16px;font-weight:700;">${esc(book.title)}</h1>
+                <p class="truncate" style="font-size:11px;color:var(--ink-secondary);">${esc(book.author)} • ${book.pageCount} pp • ${esc(getTierLabel(book.thicknessTier))} blank</p>
+              </div>
+              <button type="button" id="bc-close-x" aria-label="Close book card" style="min-width:44px;min-height:44px;border-radius:9999px;font-size:15px;font-weight:700;color:var(--ink-secondary);">✕</button>
+            </div>
+
+            <div class="studio-scroller" style="flex:1;overflow-y:auto;">
+              ${render3DBookHero(book)}
+              <div style="padding:12px 14px 16px;display:flex;flex-direction:column;gap:12px;">
+                <!-- Status & Missing Cover Fix -->
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                    <span class="badge ${book.status === 'shelved' ? 'badge-sage' : book.status === 'printed' ? 'badge-sage' : 'badge-terracotta'}">
+                      ${book.status === 'shelved' ? 'Shelved ✓' : book.status === 'printed' ? (state.nfcEnabled ? 'Printed • Pair NFC' : 'Printed • Wrap & Shelve') : 'Waiting to Print'}
+                    </span>
+                    <span class="badge badge-muted">${esc(book.genre || 'Fiction')}</span>
+                    ${book.isKU ? `<span class="badge badge-muted">KU</span>` : ''}
+                  </div>
+                  ${book.missingCover ? `<button type="button" id="bc-fix-cover" class="pill-btn-compact" style="background:var(--accent-soft);border-color:var(--accent-primary);color:var(--accent-primary);">Fetch Cover Now</button>` : ''}
+                </div>
+
+                <!-- Half-Star Rating Selector -->
+                <div class="card" style="padding:9px 10px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                  <span style="font-size:11.5px;font-weight:600;">Rating (${book.rating.toFixed(1)}★)</span>
+                  <div style="display:flex;align-items:center;gap:3px;">
+                    ${starVals.map((s) => `
+                      <button type="button" data-bc-star="${s}" aria-label="Rate ${s} stars" style="min-width:34px;min-height:44px;border-radius:8px;font-size:15px;background:${book.rating >= s ? 'var(--accent-soft)' : 'var(--bg-canvas)'};color:${book.rating >= s ? 'var(--accent-primary)' : 'var(--ink-secondary)'};">
+                        ${book.rating >= s ? '★' : book.rating >= s - 0.5 ? '⯪' : '☆'}
+                      </button>
+                    `).join('')}
+                    <button type="button" id="bc-half-toggle" class="pill-btn-compact" style="min-height:44px;padding:0 7px;font-size:10px;">±½</button>
+                  </div>
+                </div>
+
+                <!-- Wrap Editor -->
+                ${renderFlatWrapPreview(book)}
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <span style="font-size:11.5px;font-weight:600;">Spine Color</span>
+                  <div style="display:flex;gap:6px;">
+                    ${book.paletteSwatches.map((sw) => `
+                      <button type="button" data-bc-swatch="${esc(sw)}" aria-label="Choose color ${esc(sw)}" style="width:44px;height:44px;border-radius:9999px;border:2px solid ${book.spineColor === sw ? 'var(--accent-primary)' : 'var(--border-hairline)'};background:${esc(sw)};"></button>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;">
+                  ${['quote', 'bookplate', 'minimal'].map((k) => `
+                    <button type="button" data-bc-back="${k}" class="btn-secondary" style="min-height:44px;font-size:10.5px;${book.backCoverStyle === k ? 'background:var(--accent-soft);border-color:var(--accent-primary);color:var(--accent-primary);' : ''}">${esc(BACK_STYLE_LABELS[k].split(' ')[0])}</button>
+                  `).join('')}
+                </div>
+
+                <button type="button" id="bc-open-customizer" class="btn-secondary" style="width:100%;">Open Full Wrap Proofing (Prev / Next) ›</button>
+
+                <!-- Quotes & Notes -->
+                <div class="card" style="display:flex;flex-direction:column;gap:7px;">
+                  <span style="font-size:11.5px;font-weight:700;">Notes &amp; Quotes</span>
+                  <p style="font-size:11.5px;color:var(--ink-secondary);line-height:1.4;">${esc(book.goodreadsReview || 'No review added yet.')}</p>
+                  ${(book.quotes || []).map((q) => `
+                    <blockquote class="bs-serif" style="margin:0;border-left:2px solid var(--accent-primary);background:var(--bg-canvas);padding:6px 9px;border-radius:8px;font-size:11.5px;font-style:italic;">“${esc(q)}”</blockquote>
+                  `).join('')}
+                  <form id="bc-quote-form" style="display:flex;gap:6px;">
+                    <input id="bc-quote-input" type="text" placeholder="Add a favorite quote..." class="input-field" style="flex:1;min-height:44px;" />
+                    <button type="submit" class="pill-btn" style="background:var(--accent-primary);border-color:var(--accent-primary);color:#FFFDF9;min-height:44px;">Add</button>
+                  </form>
+                </div>
+
+                <!-- NFC Pairing (Hidden when NFC Off) -->
+                ${state.nfcEnabled ? `
+                  <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                    <div style="font-size:11.5px;">
+                      <strong>NFC Sticker Tag</strong>
+                      <div style="color:var(--ink-secondary);">${book.nfcTagId ? `Paired to Tag #${esc(book.nfcTagId)} ✓` : 'Not paired yet'}</div>
+                    </div>
+                    <button type="button" id="bc-nfc-pair" class="pill-btn" style="background:var(--accent-sage-soft);border-color:var(--accent-sage);color:var(--accent-sage);">
+                      ${book.nfcTagId ? 'Re-Pair NFC' : 'Tap to Pair'}
+                    </button>
+                  </div>
+                ` : ''}
+
+                <!-- Manual Status & Remove Book inside <details> accordion (Forgetting-proof guardrail) -->
+                <div class="studio-accordion">
+                  <details>
+                    <summary>Manual Status &amp; Remove Book</summary>
+                    <div style="padding:0 12px 12px;display:flex;flex-direction:column;gap:8px;">
+                      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;">
+                        ${[['queued', 'Waiting'], ['printed', 'Printed'], ['shelved', 'Shelved']].map(([stVal, lbl]) => `
+                          <button type="button" data-bc-status="${stVal}" class="btn-secondary" style="min-height:44px;font-size:11px;${book.status === stVal ? 'background:var(--ink-primary);border-color:var(--ink-primary);color:#FFFDF9;' : ''}">${lbl}</button>
+                        `).join('')}
+                      </div>
+                      <button type="button" id="bc-remove-book" class="btn-secondary" style="width:100%;border-color:#DC2626;color:#B91C1C;background:#FEF2F2;">Remove Book from Library</button>
+                    </div>
+                  </details>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--border-hairline);background:var(--bg-surface);flex-shrink:0;">
+              ${book.status === 'queued' ? `
+                <button type="button" id="bc-toggle-stage" class="btn-secondary" style="flex:1;${onSheet ? 'background:var(--accent-sage-soft);border-color:var(--accent-sage);color:var(--accent-sage);' : ''}">
+                  ${onSheet ? 'On Sheet ✓ (Remove)' : '+ Stage on Sheet'}
+                </button>
+              ` : `
+                <button type="button" id="bc-requeue" class="btn-secondary" style="flex:1;">Reprint Cover</button>
+              `}
+              <button type="button" id="bc-done-btn" class="btn-primary" style="flex:1;">Done</button>
+            </div>
+          `;
+
+          document.getElementById('bc-close-x').addEventListener('click', () => bookcardDialog.close());
+          document.getElementById('bc-done-btn').addEventListener('click', () => bookcardDialog.close());
+
+          const fixBtn = document.getElementById('bc-fix-cover');
+          if (fixBtn) {
+            fixBtn.addEventListener('click', () => {
+              countTap();
+              book.missingCover = false;
+              paint();
+              renderApp();
+            });
+          }
+
+          body.querySelectorAll('[data-bc-star]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              countTap();
+              book.rating = Number(btn.getAttribute('data-bc-star'));
+              paint();
+              renderApp();
+            });
+          });
+
+          document.getElementById('bc-half-toggle').addEventListener('click', () => {
+            countTap();
+            book.rating = book.rating % 1 >= 0.5 ? Math.floor(book.rating) : Math.min(5, Math.floor(book.rating) + 0.5);
+            paint();
+            renderApp();
+          });
+
+          body.querySelectorAll('[data-bc-swatch]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              countTap();
+              book.spineColor = btn.getAttribute('data-bc-swatch');
+              paint();
+              renderApp();
+            });
+          });
+
+          body.querySelectorAll('[data-bc-back]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              countTap();
+              book.backCoverStyle = btn.getAttribute('data-bc-back');
+              paint();
+              renderApp();
+            });
+          });
+
+          document.getElementById('bc-open-customizer').addEventListener('click', () => {
+            countTap();
+            const staged = state.selectedPrintIds.filter((id) => state.books.some((x) => x.id === id && x.status === 'queued'));
+            bookcardDialog.close();
+            openCustomizerDialog(book.id, staged.includes(book.id) ? staged : [book.id]);
+          });
+
+          document.getElementById('bc-quote-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const input = document.getElementById('bc-quote-input');
+            const val = input.value.trim();
+            if (!val) return;
+            countTap();
+            book.quotes.push(val);
+            paint();
+            renderApp();
+          });
+
+          const nfcPairBtn = document.getElementById('bc-nfc-pair');
+          if (nfcPairBtn) {
+            nfcPairBtn.addEventListener('click', () => {
+              countTap();
+              book.nfcTagId = formatNfcTagNum(state.nextTagNum++);
+              book.status = 'shelved';
+              if (!state.sessionShelvedIds.includes(book.id)) state.sessionShelvedIds.push(book.id);
+              paint();
+              renderApp();
+            });
+          }
+
+          body.querySelectorAll('[data-bc-status]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              countTap();
+              book.status = btn.getAttribute('data-bc-status');
+              if (book.status === 'queued' && !state.selectedPrintIds.includes(book.id)) {
+                state.selectedPrintIds.push(book.id);
+              }
+              paint();
+              renderApp();
+            });
+          });
+
+          document.getElementById('bc-remove-book').addEventListener('click', () => {
+            countTap();
+            const removed = { ...book };
+            const idx = state.books.findIndex((b) => b.id === book.id);
+            state.books = state.books.filter((b) => b.id !== book.id);
+            state.selectedPrintIds = state.selectedPrintIds.filter((id) => id !== book.id);
+            bookcardDialog.close();
+            renderApp();
+            showToast(`Removed "${removed.title}"`, 'warm', () => {
+              state.books.splice(idx, 0, removed);
+              renderApp();
+            });
+          });
+
+          const toggleStageBtn = document.getElementById('bc-toggle-stage');
+          if (toggleStageBtn) {
+            toggleStageBtn.addEventListener('click', () => {
+              countTap();
+              if (state.selectedPrintIds.includes(book.id)) {
+                state.selectedPrintIds = state.selectedPrintIds.filter((id) => id !== book.id);
+              } else {
+                state.selectedPrintIds.push(book.id);
+              }
+              paint();
+              renderApp();
+            });
+          }
+
+          const requeueBtn = document.getElementById('bc-requeue');
+          if (requeueBtn) {
+            requeueBtn.addEventListener('click', () => {
+              countTap();
+              book.status = 'queued';
+              if (!state.selectedPrintIds.includes(book.id)) state.selectedPrintIds.push(book.id);
+              paint();
+              renderApp();
+            });
+          }
+        }
+
+        paint();
+        hideToast();
+        bookcardDialog.showModal();
+      }
+
+      // ---------- Customizer Dialog with Prev / Next Proofing ----------
+      function openCustomizerDialog(initialBookId, bookIdList = []) {
+        const list = bookIdList.length ? bookIdList : [initialBookId];
+        let currentIdx = Math.max(0, list.indexOf(initialBookId));
+
+        function paint() {
+          const book = state.books.find((b) => b.id === list[currentIdx]);
+          if (!book) {
+            customizerDialog.close();
+            return;
+          }
+          const body = document.getElementById('customizer-dialog-body');
+          body.innerHTML = `
+            <div style="padding:14px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;border-bottom:1px solid var(--border-hairline);padding-bottom:8px;">
+                <div style="min-width:0;">
+                  <div class="bs-mono" style="font-size:10px;color:var(--ink-secondary);">Proofing ${currentIdx + 1} of ${list.length}</div>
+                  <h1 id="customizer-dialog-title" class="bs-serif truncate" style="font-size:16.5px;font-weight:700;">${esc(book.title)}</h1>
+                  <p style="font-size:11px;color:var(--ink-secondary);">${esc(book.author)} • ${esc(getTierLabel(book.thicknessTier))} blank</p>
+                </div>
+                <button type="button" id="cust-close-x" aria-label="Close proofing" style="min-width:44px;min-height:44px;font-weight:700;color:var(--ink-secondary);">✕</button>
+              </div>
+
+              ${renderFlatWrapPreview(book)}
+
+              <div>
+                <div style="font-size:11.5px;font-weight:700;margin-bottom:6px;">Spine Color Swatches</div>
+                <div style="display:flex;gap:8px;">
+                  ${book.paletteSwatches.map((sw) => {
+                    const active = book.spineColor.toLowerCase() === sw.toLowerCase();
+                    return `<button type="button" data-cust-swatch="${esc(sw)}" aria-label="Color ${esc(sw)}" style="width:44px;height:44px;border-radius:9999px;border:2px solid ${active ? 'var(--accent-primary)' : 'var(--border-hairline)'};background:${esc(sw)};display:flex;align-items:center;justify-content:center;color:#FFFDF9;font-weight:800;">${active ? '✓' : ''}</button>`;
+                  }).join('')}
+                </div>
+              </div>
+
+              <div>
+                <div style="font-size:11.5px;font-weight:700;margin-bottom:6px;">Back Cover Style</div>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+                  ${['quote', 'bookplate', 'minimal'].map((k) => `
+                    <button type="button" data-cust-back="${k}" class="btn-secondary" style="min-height:44px;font-size:11px;${book.backCoverStyle === k ? 'background:var(--accent-soft);border-color:var(--accent-primary);color:var(--accent-primary);' : ''}">${esc(BACK_STYLE_LABELS[k].split(' ')[0])}</button>
+                  `).join('')}
+                </div>
+              </div>
+
+              ${list.length > 1 ? `
+                <div style="display:flex;gap:8px;">
+                  <button type="button" id="cust-prev" class="btn-secondary" style="flex:1;" ${currentIdx === 0 ? 'disabled' : ''}>← Prev Cover</button>
+                  <button type="button" id="cust-next" class="btn-secondary" style="flex:1;" ${currentIdx === list.length - 1 ? 'disabled' : ''}>Next Cover →</button>
+                </div>
+              ` : ''}
+
+              <div style="display:flex;gap:8px;border-top:1px solid var(--border-hairline);padding-top:10px;">
+                <button type="button" id="cust-cancel" autofocus class="btn-secondary" style="min-width:90px;">Close</button>
+                <button type="button" id="cust-save" class="btn-primary" style="flex:1;">Mark Checked ✓</button>
+              </div>
+            </div>
+          `;
+
+          document.getElementById('cust-close-x').addEventListener('click', () => customizerDialog.close());
+          document.getElementById('cust-cancel').addEventListener('click', () => customizerDialog.close());
+
+          body.querySelectorAll('[data-cust-swatch]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              countTap();
+              book.spineColor = btn.getAttribute('data-cust-swatch');
+              paint();
+              renderApp();
+            });
+          });
+
+          body.querySelectorAll('[data-cust-back]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              countTap();
+              book.backCoverStyle = btn.getAttribute('data-cust-back');
+              paint();
+              renderApp();
+            });
+          });
+
+          const prevBtn = document.getElementById('cust-prev');
+          if (prevBtn) prevBtn.addEventListener('click', () => { countTap(); currentIdx = Math.max(0, currentIdx - 1); paint(); });
+          const nextBtn = document.getElementById('cust-next');
+          if (nextBtn) nextBtn.addEventListener('click', () => { countTap(); currentIdx = Math.min(list.length - 1, currentIdx + 1); paint(); });
+
+          document.getElementById('cust-save').addEventListener('click', () => {
+            countTap();
+            if (!state.checkedIds.includes(book.id)) state.checkedIds.push(book.id);
+            if (currentIdx < list.length - 1) {
+              currentIdx += 1;
+              paint();
+            } else {
+              customizerDialog.close();
+              renderApp();
+              showToast(`Checked wrap for "${book.title}" ✓`, 'sage');
+            }
+          });
+        }
+
+        paint();
+        hideToast();
+        customizerDialog.showModal();
+      }
+
+      // ---------- Sheet Pre-Flight Safety <dialog> ----------
+      function openSheetSafetyDialog(sheet) {
+        const paper = getPaper();
+        const body = document.getElementById('safety-dialog-body');
+        body.innerHTML = `
+          <div style="padding:16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+              <div>
+                <h1 id="safety-dialog-title" class="bs-serif" style="font-size:18px;font-weight:700;">Ready to Print Sheet #${sheet.sheetNumber}?</h1>
+                <p style="font-size:11.5px;color:var(--ink-secondary);margin-top:2px;">${sheet.books.length} cover${sheet.books.length === 1 ? '' : 's'} on ${esc(paper.label)}</p>
+              </div>
+              <button type="button" id="sf-close-x" aria-label="Close safety check" style="min-width:44px;min-height:44px;font-weight:700;color:var(--ink-secondary);">✕</button>
+            </div>
+
+            <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;">
+              ${sheet.books.map((b) => `
+                <div style="flex-shrink:0;display:flex;align-items:center;gap:6px;border-radius:11px;border:1px solid var(--border-hairline);background:var(--bg-canvas);padding:5px 8px;max-width:155px;">
+                  ${renderMiniWrapPair(b)}
+                  <div class="bs-serif truncate" style="font-size:11px;font-weight:700;">${esc(b.title)}</div>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="card" style="background:var(--bg-canvas);padding:10px;display:flex;flex-direction:column;gap:5px;font-size:11.5px;">
+              <div style="display:flex;justify-content:space-between;gap:8px;">
+                <span style="color:var(--ink-secondary);">Grab from your jar:</span>
+                <strong>${esc(formatJarTally(sheet.books))}</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;gap:8px;">
+                <span style="color:var(--ink-secondary);">Paper loaded:</span>
+                <strong>${esc(paper.short)} • Sticky side up</strong>
+              </div>
+              <div style="font-size:11px;color:var(--accent-primary);font-weight:600;">↑ Feed top edge into printer first</div>
+            </div>
+
+            <button type="button" id="sf-check-btn" aria-pressed="false" style="min-height:48px;width:100%;border-radius:12px;border:1px solid var(--border-hairline);background:var(--bg-surface);padding:8px 12px;display:flex;align-items:center;gap:10px;text-align:left;font-size:12px;font-weight:600;">
+              <span id="sf-check-box" style="width:20px;height:20px;border-radius:6px;border:1.5px solid var(--ink-secondary);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#FFFDF9;font-weight:800;"></span>
+              <span>Yes, my ${esc(paper.short)} paper is loaded sticky side up</span>
+            </button>
+
+            <div style="display:flex;gap:8px;">
+              <button type="button" id="sf-cancel-btn" autofocus class="btn-secondary" style="flex:1;">Not Yet</button>
+              <button type="button" id="sf-send-btn" disabled class="btn-primary" style="flex:1;">Send to Printer</button>
+            </div>
+          </div>
+        `;
+
+        let checked = false;
+        const checkBtn = document.getElementById('sf-check-btn');
+        const checkBox = document.getElementById('sf-check-box');
+        const sendBtn = document.getElementById('sf-send-btn');
+
+        checkBtn.addEventListener('click', () => {
+          checked = !checked;
+          checkBtn.setAttribute('aria-pressed', String(checked));
+          checkBtn.style.background = checked ? 'var(--accent-sage-soft)' : 'var(--bg-surface)';
+          checkBtn.style.borderColor = checked ? 'var(--accent-sage)' : 'var(--border-hairline)';
+          checkBox.style.background = checked ? 'var(--accent-sage)' : 'transparent';
+          checkBox.style.borderColor = checked ? 'var(--accent-sage)' : 'var(--ink-secondary)';
+          checkBox.textContent = checked ? '✓' : '';
+          sendBtn.disabled = !checked;
+        });
+
+        document.getElementById('sf-close-x').addEventListener('click', () => safetyDialog.close());
+        document.getElementById('sf-cancel-btn').addEventListener('click', () => safetyDialog.close());
+        sendBtn.addEventListener('click', () => {
+          countTap();
+          safetyDialog.close();
+          dispatchSheetPrint(sheet);
+        });
+
+        hideToast();
+        safetyDialog.showModal();
+      }
+
+      function dispatchSheetPrint(sheet) {
+        if (state.simulateError) {
+          state.printErrorSheetNum = sheet.sheetNumber;
+          state.printErrorMsg = 'Inkjet printer was asleep or out of paper. Your staged sheet & spots were preserved.';
+          state.pendingPrintBatch = null;
+          renderApp();
+          return;
+        }
+        state.printErrorMsg = null;
+        state.pendingPrintBatch = {
+          sheetNumber: sheet.sheetNumber,
+          sheetIdx: sheet.sheetIdx,
+          bookIds: sheet.books.map((b) => b.id),
+        };
+        state.peelModeSheetIdx = null;
+        renderApp();
+        showToast(`Sent Sheet #${sheet.sheetNumber} (${sheet.books.length} covers) to printer`, 'sage');
+      }
+
+      function confirmPendingSheetPrint() {
+        const batch = state.pendingPrintBatch;
+        if (!batch) return;
+        const prevStatuses = {};
+        batch.bookIds.forEach((id) => {
+          const bk = state.books.find((b) => b.id === id);
+          if (bk) {
+            prevStatuses[id] = bk.status;
+            bk.status = 'printed';
+            if (!state.sessionPrintedIds.includes(id)) state.sessionPrintedIds.push(id);
+          }
+        });
+
+        const prevSelected = [...state.selectedPrintIds];
+        const prevCompleted = state.completedSheetsCount;
+        const prevUsedMap = JSON.parse(JSON.stringify(state.sheetUsedSlots));
+
+        state.selectedPrintIds = state.selectedPrintIds.filter((id) => !batch.bookIds.includes(id));
+        state.completedSheetsCount += 1;
+        // Shift sheetUsedSlots so next physical sheet moves into index 0
+        const nextUsed = {};
+        Object.keys(state.sheetUsedSlots).forEach((k) => {
+          const idx = Number(k);
+          if (idx > 0) nextUsed[idx - 1] = state.sheetUsedSlots[k];
+        });
+        state.sheetUsedSlots = nextUsed;
+        state.pendingPrintBatch = null;
+
+        const remainingStaged = state.selectedPrintIds.filter((id) => state.books.some((b) => b.id === id && b.status === 'queued'));
+        if (remainingStaged.length === 0) {
+          state.pipelineStage = 'conveyor';
+        }
+
+        renderApp();
+        const nextNum = state.completedSheetsCount + 1;
+        showToast(
+          remainingStaged.length > 0
+            ? `Sheet #${batch.sheetNumber} printed! Advancing to Sheet #${nextNum}.`
+            : `Sheet #${batch.sheetNumber} printed! Ready for ${state.nfcEnabled ? 'NFC Conveyor' : 'Wrapping'}.`,
+          'sage',
+          () => {
+            batch.bookIds.forEach((id) => {
+              const bk = state.books.find((b) => b.id === id);
+              if (bk && prevStatuses[id]) bk.status = prevStatuses[id];
+            });
+            state.selectedPrintIds = prevSelected;
+            state.completedSheetsCount = prevCompleted;
+            state.sheetUsedSlots = prevUsedMap;
+            state.pipelineStage = 'sheets';
+            renderApp();
+          }
+        );
+      }
+
+      // ---------- Bambu BuildPlateSafetyModal <dialog> ----------
+      function openBambuSafetyDialog(printer, plate) {
+        const total = plate.counts.thin + plate.counts.standard + plate.counts.brick;
+        let selectedTrayIdx = 0;
+
+        function paint() {
+          const body = document.getElementById('bambu-safety-body');
+          body.innerHTML = `
+            <div style="padding:16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span style="width:42px;height:42px;border-radius:14px;background:var(--accent-soft);color:var(--accent-primary);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">🛡️</span>
+                <div style="min-width:0;">
+                  <h1 id="bambu-safety-title" class="bs-serif" style="font-size:18px;font-weight:700;">Ready to 3D Print?</h1>
+                  <p class="truncate" style="font-size:11.5px;color:var(--ink-secondary);">${esc(plate.title)} (${total} blanks) on ${esc(printer.name)}</p>
+                </div>
+              </div>
+
+              <div style="border-radius:14px;border:1px solid var(--border-hairline);background:var(--bg-canvas);padding:10px;display:flex;flex-direction:column;gap:7px;">
+                <div style="display:flex;justify-content:space-between;font-size:11.5px;">
+                  <strong>Pick a Plastic Color</strong>
+                  <span class="bs-mono" style="font-size:10.5px;color:var(--accent-sage);">Plate adds: ${plate.counts.thin}T / ${plate.counts.standard}R / ${plate.counts.brick}K</span>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                  ${printer.trays.map((tray) => {
+                    const active = tray.index === selectedTrayIdx;
+                    return `
+                      <button type="button" data-bm-tray="${tray.index}" aria-pressed="${active}" style="min-height:44px;display:inline-flex;align-items:center;gap:7px;border-radius:11px;border:1px solid ${active ? 'var(--accent-sage)' : 'var(--border-hairline)'};background:${active ? 'var(--bg-surface)' : 'transparent'};padding:5px 10px;font-size:11.5px;font-weight:600;">
+                        <span style="width:13px;height:13px;border-radius:9999px;border:1px solid rgba(0,0,0,0.18);background:${esc(tray.colorHex)};"></span>
+                        <span>${esc(tray.subBrand)}</span>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+
+              <button type="button" id="bm-check-btn" aria-pressed="false" style="min-height:48px;width:100%;border-radius:12px;border:1px solid var(--border-hairline);background:var(--bg-surface);padding:8px 12px;display:flex;align-items:center;gap:10px;text-align:left;font-size:12px;font-weight:600;">
+                <span id="bm-check-box" style="width:20px;height:20px;border-radius:6px;border:1.5px solid var(--ink-secondary);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#FFFDF9;font-weight:800;"></span>
+                <span>Yes, the print plate is empty and clean</span>
+              </button>
+
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="bm-cancel-btn" autofocus class="btn-secondary" style="flex:1;">Cancel</button>
+                <button type="button" id="bm-start-btn" disabled class="btn-primary" style="flex:1;">Start Printing Now</button>
+              </div>
+            </div>
+          `;
+
+          let checked = false;
+          const checkBtn = document.getElementById('bm-check-btn');
+          const checkBox = document.getElementById('bm-check-box');
+          const startBtn = document.getElementById('bm-start-btn');
+
+          body.querySelectorAll('[data-bm-tray]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              countTap();
+              selectedTrayIdx = Number(btn.getAttribute('data-bm-tray'));
+              paint();
+            });
+          });
+
+          checkBtn.addEventListener('click', () => {
+            checked = !checked;
+            checkBtn.setAttribute('aria-pressed', String(checked));
+            checkBtn.style.background = checked ? 'var(--accent-sage-soft)' : 'var(--bg-surface)';
+            checkBtn.style.borderColor = checked ? 'var(--accent-sage)' : 'var(--border-hairline)';
+            checkBox.style.background = checked ? 'var(--accent-sage)' : 'transparent';
+            checkBox.style.borderColor = checked ? 'var(--accent-sage)' : 'var(--ink-secondary)';
+            checkBox.textContent = checked ? '✓' : '';
+            startBtn.disabled = !checked;
+          });
+
+          document.getElementById('bm-cancel-btn').addEventListener('click', () => bambuSafetyDialog.close());
+          startBtn.addEventListener('click', () => {
+            countTap();
+            state.active3dPrint = {
+              printerId: printer.id,
+              printerName: printer.name,
+              plateTitle: plate.title,
+              counts: { ...plate.counts },
+              progress: 18,
+              etaMinutes: plate.estMinutes,
+            };
+            bambuSafetyDialog.close();
+            renderApp();
+            showToast(`Started ${plate.title} on ${printer.name}`, 'sage');
+          });
+        }
+
+        paint();
+        hideToast();
+        bambuSafetyDialog.showModal();
+      }
+
+      function finish3dPrintDemo() {
+        const p = state.active3dPrint;
+        if (!p) return;
+        state.jarStock.thin += p.counts.thin;
+        state.jarStock.standard += p.counts.standard;
+        state.jarStock.brick += p.counts.brick;
+        const addedTotal = p.counts.thin + p.counts.standard + p.counts.brick;
+        state.active3dPrint = null;
+        renderApp();
+        showToast(`Added ${addedTotal} fresh blanks to your Jar ✓`, 'sage');
+      }
+
+      // ---------- Rapid-Fire NFC Pairing Conveyor <dialog> ----------
+      function openConveyorDialog(startBookId = null) {
+        let queue = state.books.filter((b) => b.status === 'printed').map((b) => b.id);
+        if (startBookId && queue.includes(startBookId)) {
+          queue = [startBookId, ...queue.filter((id) => id !== startBookId)];
+        }
+        let cursor = 0;
+        const history = []; // { bookId, prevTag, prevCursor }
+
+        function paint() {
+          const body = document.getElementById('conveyor-dialog-body');
+          while (cursor < queue.length) {
+            const bk = state.books.find((b) => b.id === queue[cursor]);
+            if (bk && bk.status === 'printed') break;
+            cursor += 1;
+          }
+
+          if (cursor >= queue.length) {
+            body.innerHTML = `
+              <div style="padding:22px 16px;text-align:center;display:flex;flex-direction:column;gap:12px;">
+                <div style="font-size:28px;">🎉📚</div>
+                <h1 id="conveyor-dialog-title" class="bs-serif" style="font-size:19px;font-weight:700;">All Printed Books Shelved!</h1>
+                <p style="font-size:12px;color:var(--ink-secondary);line-height:1.4;">
+                  Every printed cover in this batch is wrapped, paired, and standing on your shelf.
+                </p>
+                <div style="display:flex;gap:8px;">
+                  ${history.length ? `<button type="button" id="cv-undo-done" class="btn-secondary" style="flex:1;">Undo Last</button>` : ''}
+                  <button type="button" id="cv-finish-btn" class="btn-sage" style="flex:1;">View Done Summary →</button>
+                </div>
+              </div>
+            `;
+            const undoDone = document.getElementById('cv-undo-done');
+            if (undoDone) {
+              undoDone.addEventListener('click', () => {
+                countTap();
+                const last = history.pop();
+                if (last) {
+                  const bk = state.books.find((b) => b.id === last.bookId);
+                  if (bk) {
+                    bk.status = 'printed';
+                    bk.nfcTagId = last.prevTag;
+                  }
+                  state.sessionShelvedIds = state.sessionShelvedIds.filter((id) => id !== last.bookId);
+                  cursor = last.prevCursor;
+                  paint();
+                  renderApp();
+                }
+              });
+            }
+            document.getElementById('cv-finish-btn').addEventListener('click', () => {
+              countTap();
+              conveyorDialog.close();
+              state.pipelineStage = 'done';
+              renderApp();
+            });
+            return;
+          }
+
+          const book = state.books.find((b) => b.id === queue[cursor]);
+          const suggestedTag = formatNfcTagNum(state.nextTagNum);
+          const remainingCount = queue.slice(cursor).filter((id) => state.books.some((b) => b.id === id && b.status === 'printed')).length;
+
+          body.innerHTML = `
+            <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <div>
+                  <span class="badge badge-sage">Rapid-Fire Conveyor • ${remainingCount} left</span>
+                  <h1 id="conveyor-dialog-title" class="bs-serif" style="font-size:17px;font-weight:700;margin-top:4px;">${esc(book.title)}</h1>
+                  <p style="font-size:11px;color:var(--ink-secondary);">${esc(book.author)} • Grab <strong>${esc(getTierLabel(book.thicknessTier))} blank</strong></p>
+                </div>
+                <button type="button" id="cv-close-x" aria-label="Close conveyor" style="min-width:44px;min-height:44px;font-weight:700;color:var(--ink-secondary);">✕</button>
+              </div>
+
+              <div style="border-radius:14px;overflow:hidden;border:1px solid var(--border-hairline);">
+                ${render3DBookHero(book)}
+              </div>
+
+              <div style="display:flex;align-items:center;gap:6px;">
+                <label for="cv-tag-input" style="font-size:11.5px;font-weight:600;white-space:nowrap;">Tag #:</label>
+                <input id="cv-tag-input" type="text" value="${esc(suggestedTag)}" class="input-field bs-mono" style="min-height:44px;" />
+              </div>
+
+              <button type="button" id="cv-tap-nfc" class="btn-sage" style="min-height:48px;font-size:13px;">
+                Simulate NFC Tap (Auto-Assign Tag #${esc(suggestedTag)}) ✓
+              </button>
+
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="cv-undo" class="btn-secondary" style="flex:1;" ${history.length === 0 ? 'disabled' : ''}>↩ Undo</button>
+                <button type="button" id="cv-skip" class="btn-secondary" style="flex:1;">Skip for Now →</button>
+              </div>
+            </div>
+          `;
+
+          document.getElementById('cv-close-x').addEventListener('click', () => conveyorDialog.close());
+
+          document.getElementById('cv-tap-nfc').addEventListener('click', () => {
+            countTap();
+            const tagInput = document.getElementById('cv-tag-input').value.trim() || suggestedTag;
+            history.push({ bookId: book.id, prevTag: book.nfcTagId, prevCursor: cursor });
+            book.nfcTagId = tagInput;
+            book.status = 'shelved';
+            if (!state.sessionShelvedIds.includes(book.id)) state.sessionShelvedIds.push(book.id);
+            if (tagInput === suggestedTag) state.nextTagNum += 1;
+            cursor += 1;
+            renderApp();
+            paint();
+          });
+
+          document.getElementById('cv-skip').addEventListener('click', () => {
+            countTap();
+            cursor += 1;
+            paint();
+          });
+
+          document.getElementById('cv-undo').addEventListener('click', () => {
+            countTap();
+            const last = history.pop();
+            if (last) {
+              const bk = state.books.find((b) => b.id === last.bookId);
+              if (bk) {
+                bk.status = 'printed';
+                bk.nfcTagId = last.prevTag;
+              }
+              state.sessionShelvedIds = state.sessionShelvedIds.filter((id) => id !== last.bookId);
+              cursor = last.prevCursor;
+              renderApp();
+              paint();
+            }
+          });
+        }
+
+        paint();
+        hideToast();
+        conveyorDialog.showModal();
+      }
+
+      // ---------- Quick Add Book <dialog> ----------
+      function openQuickAddDialog() {
+        const body = document.getElementById('quickadd-dialog-body');
+        const samples = [
+          { title: 'The Women', author: 'Kristin Hannah', pages: 480, tier: 'brick', color: '#4A5F52', accent: '#F4EDE0', genre: 'Historical' },
+          { title: 'Funny Story', author: 'Emily Henry', pages: 400, tier: 'standard', color: '#C97B5A', accent: '#FAF0E2', genre: 'Romance' },
+          { title: 'A Short Stay in Hell', author: 'Steven L. Peck', pages: 110, tier: 'thin', color: '#5A3A31', accent: '#F3E5D8', genre: 'Literary' },
+        ];
+        body.innerHTML = `
+          <div style="padding:16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;border-bottom:1px solid var(--border-hairline);padding-bottom:8px;">
+              <div>
+                <h1 id="quickadd-dialog-title" class="bs-serif" style="font-size:17px;font-weight:700;">Add Finished Book</h1>
+                <p style="font-size:11.5px;color:var(--ink-secondary);">Add manually or pick a sample read to queue immediately</p>
+              </div>
+              <button type="button" id="qa-close-x" aria-label="Close add book" style="min-width:44px;min-height:44px;font-weight:700;color:var(--ink-secondary);">✕</button>
+            </div>
+
+            <form id="qa-manual-form" style="display:flex;flex-direction:column;gap:7px;">
+              <input id="qa-title" type="text" required placeholder="Book title..." class="input-field" />
+              <div style="display:grid;grid-template-columns:1fr 90px;gap:6px;">
+                <input id="qa-author" type="text" required placeholder="Author..." class="input-field" />
+                <input id="qa-pages" type="number" min="40" max="1400" value="320" aria-label="Page count" class="input-field" />
+              </div>
+              <button type="submit" class="btn-primary">Add to Print Queue</button>
+            </form>
+
+            <div style="font-size:11px;font-weight:700;color:var(--ink-secondary);padding-top:4px;border-top:1px solid var(--border-hairline);">1-Tap Sample Reads</div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              ${samples.map((s, idx) => `
+                <button type="button" data-qa-sample="${idx}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:12px;border:1px solid var(--border-hairline);background:var(--bg-canvas);padding:8px 10px;text-align:left;min-height:48px;">
+                  <div style="min-width:0;">
+                    <div class="bs-serif truncate" style="font-size:12px;font-weight:700;">${esc(s.title)}</div>
+                    <div style="font-size:10.5px;color:var(--ink-secondary);">${esc(s.author)} • ${s.pages} pp (${esc(getTierLabel(s.tier))})</div>
+                  </div>
+                  <span class="badge badge-terracotta" style="padding:4px 9px;">+ Add</span>
+                </button>
+              `).join('')}
+            </div>
+
+            <button type="button" id="qa-cancel" autofocus class="btn-secondary">Cancel</button>
+          </div>
+        `;
+
+        document.getElementById('qa-close-x').addEventListener('click', () => quickaddDialog.close());
+        document.getElementById('qa-cancel').addEventListener('click', () => quickaddDialog.close());
+
+        function addBookObj(title, author, pages, tier, color, accent, genre) {
+          const newId = 'bk-new-' + Date.now().toString().slice(-4);
+          state.books.unshift({
+            id: newId, title, author, pageCount: pages, thicknessTier: tier,
+            spineColor: color, paletteSwatches: [color, '#5E7261', '#B85D3B', '#3E3631'],
+            coverAccent: accent, status: 'queued', rating: 4.5, finishDate: '2026-11-28',
+            finishYear: 2026, genre, isKU: false, missingCover: false,
+            backCoverStyle: state.defaultBackStyle, goodreadsReview: 'Added to print queue.', quotes: [],
+          });
+          state.selectedPrintIds.unshift(newId);
+          quickaddDialog.close();
+          renderApp();
+          showToast(`Added "${title}" to queue & sheets`, 'sage');
+        }
+
+        document.getElementById('qa-manual-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          countTap();
+          const title = document.getElementById('qa-title').value.trim();
+          const author = document.getElementById('qa-author').value.trim();
+          const pages = Number(document.getElementById('qa-pages').value) || 320;
+          const tier = pages < 250 ? 'thin' : pages <= 450 ? 'standard' : 'brick';
+          addBookObj(title, author, pages, tier, '#4A607A', '#FAF0E2', 'Fiction');
+        });
+
+        body.querySelectorAll('[data-qa-sample]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            const s = samples[Number(btn.getAttribute('data-qa-sample'))];
+            addBookObj(s.title, s.author, s.pages, s.tier, s.color, s.accent, s.genre);
+          });
+        });
+
+        hideToast();
+        quickaddDialog.showModal();
+      }
+
+      // ---------- Workbench & Shared State Actions ----------
+      function cyclePaperPreset() {
+        state.paperIdx = (state.paperIdx + 1) % PAPER_PRESETS.length;
+        const paper = getPaper();
+        state.sheetUsedSlots = { 0: [...paper.initialUsed] };
+        state.peelModeSheetIdx = null;
+        renderApp();
+        showToast(`Switched to ${paper.label}`, 'sage');
+      }
+
+      function importGoodreadsBatch() {
+        if (state.goodreadsImported) return;
+        const additions = GOODREADS_BATCH_8.map((b) => ({
+          ...b,
+          paletteSwatches: [...b.paletteSwatches],
+          quotes: [...b.quotes],
+        }));
+        state.books = [...additions, ...state.books];
+        additions.forEach((b) => {
+          if (!state.selectedPrintIds.includes(b.id)) state.selectedPrintIds.push(b.id);
+        });
+        state.goodreadsImported = true;
+        renderApp();
+        showToast(`Imported 8 Goodreads books (${state.books.length} total)!`, 'sage');
+      }
+
+      document.getElementById('wb-paper-btn').addEventListener('click', () => {
+        countTap();
+        cyclePaperPreset();
+      });
+
+      document.getElementById('wb-nfc-btn').addEventListener('click', () => {
+        countTap();
+        state.nfcEnabled = !state.nfcEnabled;
+        renderApp();
+        showToast(`NFC ${state.nfcEnabled ? 'On' : 'Off — collapsed to Wrap & Shelve'}`, 'sage');
+      });
+
+      document.getElementById('wb-sizes-btn').addEventListener('click', () => {
+        countTap();
+        state.bookSizeMode = state.bookSizeMode === 'dimensional' ? 'standard-only' : 'dimensional';
+        renderApp();
+        showToast(`Book Sizes: ${state.bookSizeMode === 'standard-only' ? 'Uniform Regular' : 'Assorted'}`, 'sage');
+      });
+
+      document.getElementById('wb-goodreads-btn').addEventListener('click', () => {
+        countTap();
+        importGoodreadsBatch();
+      });
+
+      document.getElementById('wb-error-btn').addEventListener('click', () => {
+        countTap();
+        state.simulateError = !state.simulateError;
+        syncWorkbenchBar();
+        showToast(`Printer Error Simulation: ${state.simulateError ? 'On' : 'Off'}`);
+      });
+
+      document.getElementById('wb-distraction-btn').addEventListener('click', () => {
+        countTap();
+        state.peelModeSheetIdx = null;
+        state.shelfArrangeMode = false;
+        state.shelfArrangeSelectedId = null;
+        state.distractionBanner = true;
+        state.recoveryHighlight = true;
+        renderApp();
+        showToast('Simulated 2-min distraction — progress & jar state preserved', 'sage');
+        setTimeout(() => {
+          state.recoveryHighlight = false;
+        }, 2400);
+      });
+
+      document.getElementById('wb-reset-btn').addEventListener('click', () => {
+        state = createInitialState();
+        renderApp();
+        showToast('Reset Batch Pipeline Hub to 20 seed books', 'sage');
+      });
+
+      // Close toast if any modal <dialog> opens
+      const observer = new MutationObserver(() => {
+        if (document.querySelector('dialog[open]')) hideToast();
+      });
+      observer.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['open'] });
+
+      renderApp();
+    })();
+  </script>
+</body>
+</html>

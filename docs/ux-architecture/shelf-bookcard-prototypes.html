@@ -1,0 +1,2259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bookshelf Studio — 3 Interactive Shelf &amp; Book Card Prototypes</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Bookshelf Studio palette scoped strictly to phone surfaces & studio dialogs (never on :root) */
+    .studio-phone,
+    dialog.studio-dialog {
+      --bs-canvas: #F6F2E9;
+      --bs-surface: #FFFDF9;
+      --bs-ledge: #E5DCCB;
+      --bs-ink: #241F1C;
+      --bs-ink-muted: #6B6259;
+      --bs-terracotta: #B85D3B;
+      --bs-terracotta-soft: #F2E2DA;
+      --bs-sage: #5E7261;
+      --bs-sage-soft: #EDF3EE;
+      --bs-border: #E6DFD3;
+
+      --bs-font-serif: Georgia, Cambria, "Times New Roman", serif;
+      --bs-font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --bs-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+      color: var(--bs-ink);
+      font-family: var(--bs-font-sans);
+    }
+
+    .studio-phone {
+      background-color: var(--bs-canvas);
+      width: 375px;
+      max-width: 100%;
+      height: 704px;
+      border-radius: 34px;
+      border: 8px solid #2B2522;
+      box-shadow: 0 18px 42px rgba(24, 20, 18, 0.24);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .bs-serif { font-family: var(--bs-font-serif); }
+    .bs-mono { font-family: var(--bs-font-mono); }
+
+    /* Wooden shelf ledge */
+    .bs-shelf-ledge {
+      height: 11px;
+      border-radius: 4px;
+      background: linear-gradient(180deg, #EDE4D3 0%, #DFD3BE 55%, #C9B99F 100%);
+      box-shadow: 0 3px 6px rgba(36, 31, 28, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    }
+
+    /* 3D convex spine & ghost spine */
+    .bs-spine-convex {
+      border-radius: 3px 3px 2px 2px;
+      box-shadow: inset 3px 0 6px rgba(255, 255, 255, 0.18), inset -3px 0 6px rgba(0, 0, 0, 0.22), 1px 2px 4px rgba(36, 31, 28, 0.18);
+    }
+    .bs-spine-ghost {
+      border-radius: 3px 3px 2px 2px;
+      border: 1.5px dashed rgba(107, 98, 89, 0.55);
+      box-shadow: inset 0 0 0 1px rgba(255, 253, 249, 0.4);
+    }
+    .bs-spine-title {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      line-height: 1.05;
+      letter-spacing: 0.01em;
+    }
+
+    /* 3D tilted hero book */
+    .bs-3d-book {
+      display: flex;
+      align-items: stretch;
+      transform: perspective(700px) rotateY(-12deg) rotateX(2deg);
+      filter: drop-shadow(0 12px 18px rgba(36, 31, 28, 0.2));
+    }
+    .bs-3d-pages {
+      position: absolute;
+      inset: 3px 0 3px auto;
+      width: 5px;
+      background: repeating-linear-gradient(180deg, #FBF8F1 0px, #FBF8F1 2px, #E4DAC8 2px, #E4DAC8 3px);
+      border-left: 1px solid rgba(36, 31, 28, 0.12);
+    }
+
+    /* Scrollbar styling inside phone viewport */
+    .bs-scroller {
+      scrollbar-width: thin;
+      scrollbar-color: #8C8074 #EDE6D8;
+    }
+
+    /* Distraction pulse ring */
+    @keyframes bsRecoveryPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(184, 93, 59, 0.55); }
+      50% { box-shadow: 0 0 0 6px rgba(184, 93, 59, 0); }
+    }
+    .bs-recovery-highlight {
+      animation: bsRecoveryPulse 1.1s ease-in-out 2;
+    }
+
+    /* Native <details> accordion (modern-web-guidance: accordion) */
+    .bs-accordion details {
+      border-radius: 14px;
+      border: 1px solid var(--bs-border);
+      background: var(--bs-surface);
+    }
+    .bs-accordion summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.7rem 0.85rem;
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--bs-ink);
+    }
+    .bs-accordion summary::-webkit-details-marker {
+      display: none;
+    }
+    .bs-accordion summary::before {
+      content: "";
+      inline-size: 1em;
+      block-size: 1em;
+      flex-shrink: 0;
+      background-color: var(--bs-ink-muted);
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat center / contain;
+      rotate: -90deg;
+    }
+    .bs-accordion details[open] > summary::before {
+      rotate: 0deg;
+    }
+    .bs-accordion details::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      contain: layout;
+    }
+    .bs-accordion details:not([open])::details-content {
+      block-size: 0;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .bs-accordion summary::before {
+        transition: rotate 0.2s ease;
+      }
+      .bs-accordion details::details-content {
+        transition: block-size, content-visibility, display;
+        transition-duration: 0.26s;
+        transition-timing-function: ease-in-out;
+        transition-behavior: allow-discrete;
+      }
+    }
+
+    /* Native <dialog> modal scroll containment & backdrop (modern-web-guidance: dialog) */
+    dialog.studio-dialog:modal {
+      overscroll-behavior: contain;
+      background: transparent;
+      border: none;
+      padding: 0;
+      max-width: 100vw;
+      max-height: 100dvh;
+    }
+    dialog.studio-dialog::backdrop {
+      overflow: hidden;
+      overscroll-behavior: contain;
+      background: rgba(36, 31, 28, 0.48);
+      backdrop-filter: blur(2.5px);
+    }
+    dialog[open].studio-dialog {
+      display: flex;
+      flex-direction: column;
+      margin: auto;
+      width: min(calc(100vw - 24px), 372px);
+      max-height: min(86dvh, 660px);
+      background: var(--bs-surface);
+      border-radius: 22px;
+      border: 1px solid var(--bs-border);
+      box-shadow: 0 24px 52px rgba(24, 20, 18, 0.28);
+      overflow: hidden;
+    }
+
+    /* Manual popover toast notifications (modern-web-guidance: persistent-toast-notifications) */
+    [popover].studio-toast {
+      position: fixed;
+      inset: 16px 0 auto 0;
+      margin-inline: auto;
+      width: min(calc(100vw - 32px), 390px);
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 253, 249, 0.16);
+      background: #241F1C;
+      color: #FFFDF9;
+      box-shadow: 0 12px 28px rgba(24, 20, 18, 0.28);
+      opacity: 0;
+      transform: translateY(-8px) scale(0.98);
+    }
+    [popover].studio-toast:is(:popover-open, .\:popover-open) {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    @supports not selector(:popover-open) {
+      [popover].studio-toast:not(.\:popover-open) {
+        display: none;
+      }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      [popover].studio-toast {
+        transition: opacity 0.2s ease, transform 0.2s ease, display 0.2s, overlay 0.2s;
+        transition-behavior: allow-discrete;
+      }
+      @starting-style {
+        [popover].studio-toast:is(:popover-open, .\:popover-open) {
+          opacity: 0;
+          transform: translateY(-8px) scale(0.98);
+        }
+      }
+    }
+
+    .inclusively-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Standalone browser defaults when opened outside the IDE */
+    body {
+      --background: #F3EFE6;
+      --foreground: #241F1C;
+      --card: #FFFDF9;
+      --border: #E0D8CA;
+      --muted-foreground: #6B6259;
+      --primary: #B85D3B;
+      --primary-foreground: #FFFDF9;
+      --secondary: #EAE3D5;
+      --secondary-foreground: #241F1C;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <!-- Persistent Toast Container (modern-web-guidance: persistent-toast-notifications) -->
+  <div role="region" aria-label="Notifications">
+    <div id="studio-toast" popover="manual" class="studio-toast text-xs">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="toast-dot" class="h-2 w-2 rounded-full shrink-0" style="background:#B85D3B"></span>
+        <span id="toast-message" class="leading-snug truncate"></span>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="toast-action-btn" type="button" class="hidden rounded-lg px-2 py-1 text-[11px] font-semibold" style="background:#B85D3B;color:#FFFDF9;"></button>
+        <button type="button" popovertarget="studio-toast" popovertargetaction="hide" aria-label="Close notification" class="rounded-lg px-2 py-1 text-[11px] font-medium hover:bg-white/10" style="color:#E6DFD3;">Close</button>
+      </div>
+    </div>
+    <p class="inclusively-hidden">Screen reader notifications</p>
+    <div id="toast-live-fallback" class="inclusively-hidden" aria-live="polite"></div>
+  </div>
+
+  <!-- Top Comparison Workbench Bar -->
+  <header class="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--card)]/95 backdrop-blur-sm">
+    <div class="max-w-[1440px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="text-base font-semibold tracking-tight text-[var(--foreground)]">Bookshelf Studio — Interactive Shelf &amp; Book Card Prototypes</h1>
+          <span class="hidden sm:inline-flex rounded-full border border-[var(--border)] bg-[var(--secondary)] px-2.5 py-0.5 text-xs font-medium text-[var(--secondary-foreground)]">Android 375px</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+          Tap through each phone independently to compare flow, tap count, interruption recovery, and guardrails.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- View Mode Switcher -->
+        <div role="group" aria-label="Layout comparison view" class="inline-flex rounded-xl border border-[var(--border)] bg-[var(--background)] p-0.5 text-xs">
+          <button type="button" data-view="all" class="view-btn rounded-lg px-2.5 py-1.5 font-semibold transition-colors">Compare All 3</button>
+          <button type="button" data-view="v1" class="view-btn rounded-lg px-2.5 py-1.5 font-semibold transition-colors">V1 Guided</button>
+          <button type="button" data-view="v2" class="view-btn rounded-lg px-2.5 py-1.5 font-semibold transition-colors">V2 Split Dock</button>
+          <button type="button" data-view="v3" class="view-btn rounded-lg px-2.5 py-1.5 font-semibold transition-colors">V3 Express</button>
+        </div>
+
+        <!-- Scenario Controls -->
+        <button id="btn-cycle-paper" type="button" class="rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors">
+          Paper: 8-Sticker (2 Peeled)
+        </button>
+        <button id="btn-toggle-error" type="button" aria-pressed="false" class="rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors">
+          Printer Error Sim: Off
+        </button>
+        <button id="btn-distraction" type="button" class="rounded-xl bg-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-[var(--primary-foreground)] hover:opacity-90 transition-opacity">
+          Simulate 2-Min Distraction
+        </button>
+        <button id="btn-reset-all" type="button" class="rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">
+          Reset All 3
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Comparison Stage -->
+  <main class="max-w-[1440px] mx-auto px-4 py-5">
+    <div id="phones-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start justify-items-center">
+      <!-- Phone Column 1 -->
+      <section id="col-v1" aria-label="Version 1 Guided Step-Reveal Card" class="w-full max-w-[392px] flex flex-col items-center gap-3">
+        <div class="w-full rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3 flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="rounded-md bg-[var(--secondary)] px-2 py-0.5 text-xs font-semibold text-[var(--secondary-foreground)]">V1</span>
+              <h2 class="text-sm font-semibold text-[var(--foreground)] truncate">Guided Step-Reveal Card</h2>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">Calm bookcase Shelf + 3-step craft checklist inside Book Card.</p>
+          </div>
+          <div class="text-right shrink-0">
+            <span id="v1-tap-badge" class="inline-block rounded-full border border-[var(--border)] bg-[var(--background)] px-2.5 py-0.5 text-xs font-mono font-semibold">Taps: 0</span>
+            <p id="v1-screen-badge" class="text-xs text-[var(--muted-foreground)] mt-1">Shelf</p>
+          </div>
+        </div>
+        <div id="phone-v1" class="studio-phone"></div>
+      </section>
+
+      <!-- Phone Column 2 -->
+      <section id="col-v2" aria-label="Version 2 Split-Context Quick-Prep" class="w-full max-w-[392px] flex flex-col items-center gap-3">
+        <div class="w-full rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3 flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="rounded-md bg-[var(--secondary)] px-2 py-0.5 text-xs font-semibold text-[var(--secondary-foreground)]">V2</span>
+              <h2 class="text-sm font-semibold text-[var(--foreground)] truncate">Split-Context Quick-Prep</h2>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">Filterable Shelf + persistent Print Studio dock + slide-up Book Card.</p>
+          </div>
+          <div class="text-right shrink-0">
+            <span id="v2-tap-badge" class="inline-block rounded-full border border-[var(--border)] bg-[var(--background)] px-2.5 py-0.5 text-xs font-mono font-semibold">Taps: 0</span>
+            <p id="v2-screen-badge" class="text-xs text-[var(--muted-foreground)] mt-1">Shelf + Dock</p>
+          </div>
+        </div>
+        <div id="phone-v2" class="studio-phone"></div>
+      </section>
+
+      <!-- Phone Column 3 -->
+      <section id="col-v3" aria-label="Version 3 Smart-Default Express Flow" class="w-full max-w-[392px] flex flex-col items-center gap-3">
+        <div class="w-full rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3 flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="rounded-md bg-[var(--secondary)] px-2 py-0.5 text-xs font-semibold text-[var(--secondary-foreground)]">V3</span>
+              <h2 class="text-sm font-semibold text-[var(--foreground)] truncate">Smart-Default Express Flow</h2>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">Auto-styled hero batch + 2-tap Pre-Flight Guardrail for fast printing.</p>
+          </div>
+          <div class="text-right shrink-0">
+            <span id="v3-tap-badge" class="inline-block rounded-full border border-[var(--border)] bg-[var(--background)] px-2.5 py-0.5 text-xs font-mono font-semibold">Taps: 0</span>
+            <p id="v3-screen-badge" class="text-xs text-[var(--muted-foreground)] mt-1">Express Shelf</p>
+          </div>
+        </div>
+        <div id="phone-v3" class="studio-phone"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Native Modal <dialog> 1: Pre-Flight Safety Check (shared across versions, styled in studio tokens) -->
+  <dialog id="safety-dialog" class="studio-dialog" aria-labelledby="safety-dialog-title">
+    <div id="safety-dialog-body"></div>
+  </dialog>
+
+  <!-- Native Modal <dialog> 2: Spine Customizer Sheet -->
+  <dialog id="customizer-dialog" class="studio-dialog" aria-labelledby="customizer-dialog-title">
+    <div id="customizer-dialog-body"></div>
+  </dialog>
+
+  <!-- Native Modal <dialog> 3: Quick Add Book Sheet -->
+  <dialog id="quickadd-dialog" class="studio-dialog" aria-labelledby="quickadd-dialog-title">
+    <div id="quickadd-dialog-body"></div>
+  </dialog>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ---------- Seed Data (aligned with src/adapters/mock/seedBooks.ts & bookGeometry.ts) ----------
+      const TIER_PLAIN = { thin: 'Thin', standard: 'Regular', brick: 'Thick' };
+      const TIER_PX = { thin: 28, standard: 40, brick: 50 };
+      const TIER_HEIGHT = { thin: 130, standard: 136, brick: 142 };
+      const BACK_STYLE_LABELS = {
+        quote: 'Favorite Quote',
+        bookplate: 'Library Bookplate',
+        minimal: 'Minimal Back',
+      };
+      const PAPER_PRESETS = [
+        { key: 'avery-2peeled', mode: 'avery-94237', label: '8-Sticker Sheet', short: '8-Sticker', capacity: 8, usedSlots: [0, 1], btnText: 'Paper: 8-Sticker (2 Peeled)' },
+        { key: 'avery-fresh', mode: 'avery-94237', label: '8-Sticker Sheet', short: '8-Sticker', capacity: 8, usedSlots: [], btnText: 'Paper: Fresh 8-Sticker' },
+        { key: '4x6', mode: '4x6', label: '4×6 Card', short: '4×6 Card', capacity: 2, usedSlots: [], btnText: 'Paper: 4×6 Card' },
+      ];
+
+      const SEED_BOOKS = [
+        {
+          id: 'bk-11', title: 'Yours Truly', author: 'Abby Jimenez', pageCount: 416,
+          thicknessTier: 'standard', spineStyle: 'minimalist-clean', spineColor: '#C57D6D',
+          paletteSwatches: ['#C57D6D', '#5F7768', '#E0B59A', '#8A4E43'],
+          coverAccent: '#FAF0E2', status: 'queued', rating: 4.5, finishYear: 2026, genre: 'Romance',
+          goodreadsReview: 'Jacob Maddox writing letters is peak soft romance.',
+          quotes: ['Please feel free to reach out if you ever need someone to listen.'],
+          backCoverStyle: 'quote', shelfOrder: 1,
+        },
+        {
+          id: 'bk-12', title: 'Things We Never Got Over', author: 'Lucy Score', pageCount: 572,
+          thicknessTier: 'brick', spineStyle: 'modern-bold', spineColor: '#4A607A',
+          paletteSwatches: ['#4A607A', '#D6895E', '#788EA8', '#2E3C4E'],
+          coverAccent: '#F8EFE0', status: 'queued', rating: 4.0, finishYear: 2026, genre: 'Romance',
+          goodreadsReview: 'Chunky small-town comfort read on KU. Knox grew on me fast!',
+          quotes: [], backCoverStyle: 'quote', shelfOrder: 2,
+        },
+        {
+          id: 'bk-14', title: 'Before the Coffee Gets Cold', author: 'Toshikazu Kawaguchi', pageCount: 213,
+          thicknessTier: 'thin', spineStyle: 'classic-serif', spineColor: '#8C5E3C',
+          paletteSwatches: ['#8C5E3C', '#DFD2BD', '#3A322C', '#B85D3B'],
+          coverAccent: '#FAF2E3', status: 'queued', rating: 4.5, finishYear: 2026, genre: 'Magical Realism',
+          goodreadsReview: 'Quietly devastating in the best way. Keep tissues nearby.',
+          quotes: ['Water flows from high places to low places. That is the nature of gravity.'],
+          backCoverStyle: 'quote', shelfOrder: 3,
+        },
+        {
+          id: 'bk-16', title: 'Irregular Witches', author: 'Sangu Mandanna', pageCount: 336,
+          thicknessTier: 'thin', spineStyle: 'classic-serif', spineColor: '#764B5E',
+          paletteSwatches: ['#764B5E', '#D38A5C', '#9E6E83', '#445C50'],
+          coverAccent: '#F6EBD8', status: 'queued', rating: 5.0, finishYear: 2026, genre: 'Cozy Fantasy',
+          goodreadsReview: 'Found family perfection at Nowhere House. Pure warm quilt vibes.',
+          quotes: [], backCoverStyle: 'bookplate', shelfOrder: 4,
+        },
+        {
+          id: 'bk-09', title: 'The Spellshop', author: 'Sarah Beth Durst', pageCount: 384,
+          thicknessTier: 'standard', spineStyle: 'classic-serif', spineColor: '#48686B',
+          paletteSwatches: ['#48686B', '#C9895B', '#2F4649', '#6B8B8E'],
+          coverAccent: '#F5E7CE', status: 'printed', rating: 5.0, finishYear: 2026, genre: 'Cozy Fantasy',
+          goodreadsReview: 'Talking spider plants, blackberry jam, and island magic.',
+          quotes: ['Every shelf holds a small mercy if you know where to reach.'],
+          backCoverStyle: 'quote', shelfOrder: 5,
+        },
+        {
+          id: 'bk-10', title: 'Never Lie', author: 'Freida McFadden', pageCount: 288,
+          thicknessTier: 'standard', spineStyle: 'modern-bold', spineColor: '#36323B',
+          paletteSwatches: ['#36323B', '#A3483A', '#675D6E', '#574E61'],
+          coverAccent: '#F2E5D7', status: 'printed', rating: 4.0, finishYear: 2026, genre: 'Thriller',
+          goodreadsReview: 'Snowed-in manor cassette tapes — eerie and compulsive.',
+          quotes: [], backCoverStyle: 'quote', shelfOrder: 6,
+        },
+        {
+          id: 'bk-01', title: 'Piranesi', author: 'Susanna Clarke', pageCount: 245,
+          thicknessTier: 'thin', spineStyle: 'classic-serif', spineColor: '#2B4240',
+          paletteSwatches: ['#2B4240', '#5E7C76', '#8B5A3C', '#3E5E5B'],
+          coverAccent: '#EADBC0', status: 'shelved', rating: 5.0, finishYear: 2026, genre: 'Fantasy',
+          goodreadsReview: 'Pure quiet magic inside endless marble halls.',
+          quotes: ['The Beauty of the House is immeasurable; its Kindness infinite.'],
+          backCoverStyle: 'quote', nfcTagId: '007', shelfOrder: 7,
+        },
+        {
+          id: 'bk-02', title: 'The Midnight Library', author: 'Matt Haig', pageCount: 304,
+          thicknessTier: 'standard', spineStyle: 'modern-bold', spineColor: '#1E2D40',
+          paletteSwatches: ['#1E2D40', '#385A7C', '#B85D3B', '#547396'],
+          coverAccent: '#F0D794', status: 'shelved', rating: 4.5, finishYear: 2026, genre: 'Fiction',
+          goodreadsReview: 'Made me hug my own quiet life a little tighter afterward.',
+          quotes: ['Never underestimate the big importance of small things.'],
+          backCoverStyle: 'quote', nfcTagId: '002', shelfOrder: 8,
+        },
+        {
+          id: 'bk-03', title: 'The Housemaid', author: 'Freida McFadden', pageCount: 336,
+          thicknessTier: 'standard', spineStyle: 'modern-bold', spineColor: '#8B3A2B',
+          paletteSwatches: ['#8B3A2B', '#C96F4B', '#2A1D1B', '#A85746'],
+          coverAccent: '#F5E6D3', status: 'shelved', rating: 4.5, finishYear: 2026, genre: 'Thriller',
+          goodreadsReview: 'Finished in two sittings on Kindle Unlimited!',
+          quotes: [], backCoverStyle: 'minimal', nfcTagId: '003', shelfOrder: 9,
+        },
+        {
+          id: 'bk-04', title: 'Fourth Wing', author: 'Rebecca Yarros', pageCount: 528,
+          thicknessTier: 'brick', spineStyle: 'classic-serif', spineColor: '#26211F',
+          paletteSwatches: ['#26211F', '#8E5A2B', '#5A3A28', '#73573E'],
+          coverAccent: '#E7C87D', status: 'shelved', rating: 5.0, finishYear: 2026, genre: 'Fantasy',
+          goodreadsReview: 'Total adrenaline rush. Tairn and Andarna stole every scene.',
+          quotes: ['A dragon without its rider is a tragedy.'],
+          backCoverStyle: 'quote', nfcTagId: '004', shelfOrder: 10,
+        },
+      ];
+
+      function cloneBooks() {
+        return SEED_BOOKS.map((b) => ({
+          ...b,
+          paletteSwatches: [...b.paletteSwatches],
+          quotes: [...b.quotes],
+        }));
+      }
+
+      // ---------- Global Workbench State ----------
+      const globalState = {
+        viewMode: 'all', // 'all' | 'v1' | 'v2' | 'v3'
+        paperIdx: 0,
+        simulateError: false,
+      };
+
+      function createInitialPhoneState(version) {
+        const paper = PAPER_PRESETS[globalState.paperIdx];
+        const books = cloneBooks();
+        const queuedIds = books.filter((b) => b.status === 'queued').map((b) => b.id);
+        return {
+          version,
+          taps: 0,
+          books,
+          checkedIds: [],
+          sheetMode: paper.mode,
+          usedSlots: [...paper.usedSlots],
+          selectedPrintIds: version === 'v2' ? queuedIds.slice(0, 2) : [],
+          pendingPrintIds: null, // awaiting "Did your sheet print cleanly?"
+          printErrorMsg: null,
+          distractionBanner: false,
+          recoveryHighlight: false,
+          // V1 state
+          v1Screen: 'shelf', // 'shelf' | 'card' | 'print'
+          v1ShelfView: 'spines', // 'spines' | 'grid'
+          v1ArrangeMode: false,
+          v1ArrangeSelectedId: null,
+          v1SearchOpen: false,
+          v1Search: '',
+          v1ActiveBookId: 'bk-11',
+          // V2 state
+          v2Screen: 'shelf', // 'shelf' | 'print'
+          v2Tab: 'queued', // 'queued' | 'printed' | 'shelved'
+          v2ShelfView: 'grid', // 'grid' | 'spines'
+          v2SearchOpen: false,
+          v2Search: '',
+          v2DockOpen: false,
+          v2PeelMode: false,
+          v2ModalBookId: null,
+          v2ModalTab: 'wrap', // 'wrap' | 'notes'
+          // V3 state
+          v3Screen: 'shelf', // 'shelf' | 'card' | 'print'
+          v3ShelfView: 'spines', // 'spines' | 'grid'
+          v3Filter: 'all', // 'all' | 'queued' | 'printed' | 'shelved'
+          v3SearchOpen: false,
+          v3Search: '',
+          v3ActiveBookId: 'bk-11',
+          v3QueuedSingleId: null,
+        };
+      }
+
+      const phones = {
+        v1: createInitialPhoneState('v1'),
+        v2: createInitialPhoneState('v2'),
+        v3: createInitialPhoneState('v3'),
+      };
+
+      // ---------- Helpers ----------
+      function esc(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function getPaperConfig(st) {
+        if (st.sheetMode === '4x6') {
+          return { mode: '4x6', label: '4×6 Card', short: '4×6 Card', capacity: 2 };
+        }
+        return { mode: 'avery-94237', label: '8-Sticker Sheet', short: '8-Sticker', capacity: 8 };
+      }
+
+      function getOpenSlots(st) {
+        const cfg = getPaperConfig(st);
+        if (cfg.mode === '4x6') return 2;
+        return Math.max(0, cfg.capacity - st.usedSlots.length);
+      }
+
+      function getFirstOpenSlotNumber(st) {
+        const cfg = getPaperConfig(st);
+        const taken = st.selectedPrintIds.length;
+        let openSeen = 0;
+        for (let i = 0; i < cfg.capacity; i++) {
+          if (cfg.mode !== '4x6' && st.usedSlots.includes(i)) continue;
+          if (openSeen === taken) return i + 1;
+          openSeen++;
+        }
+        return null;
+      }
+
+      function formatJarTally(bookList) {
+        if (!bookList.length) return 'None needed yet';
+        const c = { standard: 0, thin: 0, brick: 0 };
+        bookList.forEach((b) => { c[b.thicknessTier] = (c[b.thicknessTier] || 0) + 1; });
+        const parts = [];
+        if (c.standard) parts.push(`${c.standard} Regular`);
+        if (c.thin) parts.push(`${c.thin} Thin`);
+        if (c.brick) parts.push(`${c.brick} Thick`);
+        return parts.join(' • ');
+      }
+
+      function contrastInk(hex) {
+        const clean = (hex || '#241F1C').replace('#', '');
+        const r = parseInt(clean.slice(0, 2), 16) || 36;
+        const g = parseInt(clean.slice(2, 4), 16) || 31;
+        const b = parseInt(clean.slice(4, 6), 16) || 28;
+        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        return lum > 0.62 ? '#241F1C' : '#FFFDF9';
+      }
+
+      function renderCoverThumb(book, compact) {
+        const bg = book.spineColor || '#4A607A';
+        const accent = book.coverAccent || '#FFFDF9';
+        const ink = contrastInk(bg);
+        const fontSize = compact ? '7.5px' : '10px';
+        return `
+          <div class="relative w-full h-full flex flex-col justify-between p-1.5 overflow-hidden select-none"
+               style="background:linear-gradient(155deg, ${esc(bg)} 0%, ${esc(book.paletteSwatches[2] || bg)} 100%); color:${ink};">
+            <div class="w-full h-1 rounded-full opacity-45" style="background:${esc(accent)}"></div>
+            <div class="my-auto text-center px-0.5">
+              <div class="bs-serif font-semibold leading-tight line-clamp-3" style="font-size:${fontSize};">${esc(book.title)}</div>
+              ${compact ? '' : `<div class="opacity-80 truncate mt-0.5" style="font-size:7.5px;">${esc(book.author)}</div>`}
+            </div>
+            <div class="w-3/5 mx-auto h-0.5 rounded-full opacity-55" style="background:${esc(accent)}"></div>
+          </div>
+        `;
+      }
+
+      function renderMiniWrapPair(book) {
+        return `
+          <div class="flex h-[46px] w-[40px] shrink-0 overflow-hidden rounded border" style="border-color:rgba(36,31,28,0.16)">
+            <div class="w-[10px] h-full shrink-0" style="background:${esc(book.spineColor)}"></div>
+            <div class="w-px h-full bg-white/40 shrink-0"></div>
+            <div class="flex-1 h-full">${renderCoverThumb(book, true)}</div>
+          </div>
+        `;
+      }
+
+      function renderFlatWrapPreview(book) {
+        const spineInk = contrastInk(book.spineColor);
+        const backLabel = BACK_STYLE_LABELS[book.backCoverStyle || 'quote'];
+        const quoteText = book.quotes[0] || book.goodreadsReview || 'Saved reading memory';
+        return `
+          <div class="rounded-xl border p-2.5" style="background:#FCF9F2;border-color:var(--bs-border);">
+            <div class="flex items-center justify-between text-[10.5px] mb-1.5" style="color:var(--bs-ink-muted);">
+              <span class="font-semibold">Flat Sticker Wrap Preview</span>
+              <span class="bs-mono">${esc(TIER_PLAIN[book.thicknessTier])} blank</span>
+            </div>
+            <div class="mx-auto flex h-[86px] w-full max-w-[250px] overflow-hidden rounded-lg border shadow-sm" style="border-color:rgba(36,31,28,0.18);">
+              <!-- Back Cover -->
+              <div class="flex-1 p-1.5 flex flex-col justify-between text-[7.5px] leading-tight overflow-hidden" style="background:${esc(book.coverAccent)};color:#241F1C;">
+                <span class="bs-mono uppercase tracking-wider opacity-70">${esc(backLabel)}</span>
+                <p class="bs-serif italic line-clamp-3">${esc(quoteText)}</p>
+                <span class="opacity-65 truncate">${esc(book.author)}</span>
+              </div>
+              <!-- Spine -->
+              <div class="w-[24px] shrink-0 flex items-center justify-center border-x border-black/10 overflow-hidden px-0.5" style="background:${esc(book.spineColor)};color:${spineInk};">
+                <span class="bs-spine-title bs-serif text-[7px] font-semibold truncate max-h-[76px]">${esc(book.title)}</span>
+              </div>
+              <!-- Front Cover -->
+              <div class="flex-1 overflow-hidden">${renderCoverThumb(book, false)}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      function render3DBookHero(book) {
+        const spineInk = contrastInk(book.spineColor);
+        const w = Math.round(TIER_PX[book.thicknessTier] * 0.65);
+        return `
+          <div class="flex justify-center py-4 px-3" style="background:radial-gradient(circle at 50% 45%, #FFFDF9 0%, #F6F2E9 100%);">
+            <div class="bs-3d-book">
+              <div class="bs-spine-convex flex flex-col items-center justify-between py-2" style="width:${w}px;height:132px;background:${esc(book.spineColor)};color:${spineInk};">
+                <span class="w-2/3 h-px opacity-40" style="background:${spineInk}"></span>
+                <div class="flex-1 flex items-center justify-center overflow-hidden my-1">
+                  <span class="bs-spine-title bs-serif text-[8.5px] font-semibold max-h-[96px] truncate">${esc(book.title)}</span>
+                </div>
+                <span class="bs-mono text-[6.5px] opacity-80">26</span>
+              </div>
+              <div class="relative h-[132px] w-[90px] overflow-hidden rounded-r-md shadow-md">
+                ${renderCoverThumb(book, false)}
+                <div class="bs-3d-pages" aria-hidden="true"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function countTap(st) {
+        st.taps += 1;
+      }
+
+      // ---------- Toast Notifications (modern-web-guidance: persistent-toast-notifications) ----------
+      let toastTimer = null;
+      let toastUndoFn = null;
+      function showToast(text, tone = 'warm', undoFn = null) {
+        // Don't surface toast while a modal dialog is open (modern-web-guidance)
+        if (document.querySelector('dialog[open]')) return;
+        const toast = document.getElementById('studio-toast');
+        const msg = document.getElementById('toast-message');
+        const dot = document.getElementById('toast-dot');
+        const actBtn = document.getElementById('toast-action-btn');
+        const live = document.getElementById('toast-live-fallback');
+        if (!toast || !msg) return;
+
+        msg.textContent = text;
+        dot.style.background = tone === 'sage' ? '#5E7261' : '#B85D3B';
+        toastUndoFn = undoFn;
+        if (undoFn) {
+          actBtn.textContent = 'Undo';
+          actBtn.classList.remove('hidden');
+        } else {
+          actBtn.classList.add('hidden');
+        }
+
+        if (typeof toast.showPopover === 'function') {
+          try { toast.showPopover(); } catch (_) { toast.classList.add(':popover-open'); }
+        } else {
+          toast.classList.add(':popover-open');
+        }
+
+        if (typeof document.ariaNotify === 'function') {
+          document.ariaNotify(undoFn ? `${text}. Actions available` : text);
+        } else if (live) {
+          live.textContent = text;
+        }
+
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          if (toast.contains(document.activeElement)) return;
+          try { toast.hidePopover?.(); } catch (_) { toast.classList.remove(':popover-open'); }
+          toast.classList.remove(':popover-open');
+        }, 5000);
+      }
+
+      document.getElementById('toast-action-btn').addEventListener('click', () => {
+        if (toastUndoFn) {
+          const fn = toastUndoFn;
+          toastUndoFn = null;
+          fn();
+        }
+        const toast = document.getElementById('studio-toast');
+        try { toast.hidePopover?.(); } catch (_) {}
+        toast.classList.remove(':popover-open');
+      });
+
+      // ---------- Native <dialog> Controllers (modern-web-guidance: dialog) ----------
+      const safetyDialog = document.getElementById('safety-dialog');
+      const customizerDialog = document.getElementById('customizer-dialog');
+      const quickaddDialog = document.getElementById('quickadd-dialog');
+
+      [safetyDialog, customizerDialog, quickaddDialog].forEach((dlg) => {
+        dlg.addEventListener('close', () => {
+          dlg.returnValue = '';
+        });
+      });
+
+      let activeDialogContext = null;
+
+      function openSafetyDialog(versionKey, bookIds, titleText, subtitleText) {
+        const st = phones[versionKey];
+        const cfg = getPaperConfig(st);
+        const books = bookIds.map((id) => st.books.find((b) => b.id === id)).filter(Boolean);
+        if (!books.length) return;
+        activeDialogContext = { versionKey, bookIds: books.map((b) => b.id) };
+
+        const body = document.getElementById('safety-dialog-body');
+        body.innerHTML = `
+          <div class="p-4 space-y-3.5" style="background:var(--bs-surface);color:var(--bs-ink);">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h1 id="safety-dialog-title" class="bs-serif text-[18px] font-semibold leading-snug">${esc(titleText)}</h1>
+                <p class="text-xs mt-0.5" style="color:var(--bs-ink-muted);">${esc(subtitleText)}</p>
+              </div>
+              <button type="button" id="safety-close-x" aria-label="Close check" class="h-8 w-8 rounded-full flex items-center justify-center text-sm font-bold" style="color:var(--bs-ink-muted);">✕</button>
+            </div>
+
+            <!-- Glance strip of books about to print -->
+            <div class="flex gap-2 overflow-x-auto pb-1">
+              ${books.map((b) => `
+                <button type="button" data-tweak-id="${esc(b.id)}" class="shrink-0 flex items-center gap-1.5 rounded-xl border p-1.5 text-left" style="background:var(--bs-canvas);border-color:var(--bs-border);max-width:160px;">
+                  ${renderMiniWrapPair(b)}
+                  <div class="min-w-0">
+                    <div class="bs-serif text-[11px] font-semibold truncate">${esc(b.title)}</div>
+                    <div class="text-[10px]" style="color:var(--bs-terracotta);">Tap to tweak</div>
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+
+            <!-- Physical Prep Box -->
+            <div class="rounded-xl border p-3 space-y-1.5 text-xs" style="background:var(--bs-canvas);border-color:var(--bs-border);">
+              <div class="flex items-center justify-between gap-2">
+                <span style="color:var(--bs-ink-muted);">Grab from your jar:</span>
+                <strong class="text-right">${esc(formatJarTally(books))}</strong>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span style="color:var(--bs-ink-muted);">Paper loaded:</span>
+                <span class="font-semibold">${esc(cfg.label)} • Sticky side up</span>
+              </div>
+              <p class="text-[11px]" style="color:var(--bs-terracotta);">↑ Feed top edge into printer first</p>
+            </div>
+
+            <!-- Tactile Safety Checkbox (mirrors BuildPlateSafetyModal) -->
+            <button type="button" id="safety-check-btn" aria-pressed="false" class="w-full min-h-[48px] flex items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-xs font-medium transition-colors" style="background:var(--bs-surface);border-color:var(--bs-border);">
+              <span id="safety-check-box" class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[11px] font-bold" style="border-color:var(--bs-ink-muted);color:#FFFDF9;"></span>
+              <span>Yes, my ${esc(cfg.short)} paper is loaded sticky side up</span>
+            </button>
+
+            <div class="flex items-center gap-2 pt-1">
+              <button type="button" id="safety-cancel-btn" autofocus class="min-h-[44px] flex-1 rounded-xl border text-xs font-semibold" style="border-color:var(--bs-border);color:var(--bs-ink);">Not Yet</button>
+              <button type="button" id="safety-send-btn" disabled class="min-h-[44px] flex-1 rounded-xl text-xs font-semibold text-white transition-opacity disabled:opacity-40" style="background:var(--bs-terracotta);">Send to Printer</button>
+            </div>
+          </div>
+        `;
+
+        let checked = false;
+        const checkBtn = document.getElementById('safety-check-btn');
+        const checkBox = document.getElementById('safety-check-box');
+        const sendBtn = document.getElementById('safety-send-btn');
+
+        checkBtn.addEventListener('click', () => {
+          checked = !checked;
+          checkBtn.setAttribute('aria-pressed', String(checked));
+          checkBtn.style.background = checked ? 'rgba(94, 114, 97, 0.14)' : 'var(--bs-surface)';
+          checkBtn.style.borderColor = checked ? 'var(--bs-sage)' : 'var(--bs-border)';
+          checkBox.style.background = checked ? 'var(--bs-sage)' : 'transparent';
+          checkBox.style.borderColor = checked ? 'var(--bs-sage)' : 'var(--bs-ink-muted)';
+          checkBox.textContent = checked ? '✓' : '';
+          sendBtn.disabled = !checked;
+        });
+
+        document.getElementById('safety-cancel-btn').addEventListener('click', () => safetyDialog.close('cancel'));
+        document.getElementById('safety-close-x').addEventListener('click', () => safetyDialog.close('cancel'));
+
+        body.querySelectorAll('[data-tweak-id]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const bid = btn.getAttribute('data-tweak-id');
+            safetyDialog.close('tweak');
+            openCustomizerDialog(versionKey, bid, () => {
+              openSafetyDialog(versionKey, bookIds, titleText, subtitleText);
+            });
+          });
+        });
+
+        sendBtn.addEventListener('click', () => {
+          countTap(st);
+          safetyDialog.close('send');
+          dispatchPrint(versionKey, books.map((b) => b.id));
+        });
+
+        safetyDialog.showModal();
+      }
+
+      function openCustomizerDialog(versionKey, bookId, onDoneCallback = null) {
+        const st = phones[versionKey];
+        const book = st.books.find((b) => b.id === bookId);
+        if (!book) return;
+
+        function paintCustomizer() {
+          const body = document.getElementById('customizer-dialog-body');
+          body.innerHTML = `
+            <div class="p-4 space-y-3.5" style="background:var(--bs-surface);color:var(--bs-ink);">
+              <div class="flex items-start justify-between gap-2 border-b pb-2.5" style="border-color:var(--bs-border);">
+                <div class="min-w-0">
+                  <h1 id="customizer-dialog-title" class="bs-serif text-[17px] font-semibold truncate">${esc(book.title)}</h1>
+                  <p class="text-xs" style="color:var(--bs-ink-muted);">${esc(book.author)} • ${esc(TIER_PLAIN[book.thicknessTier])} blank</p>
+                </div>
+                <button type="button" id="cust-close-x" aria-label="Close wrap editor" class="h-8 w-8 rounded-full flex items-center justify-center text-sm font-bold" style="color:var(--bs-ink-muted);">✕</button>
+              </div>
+
+              ${renderFlatWrapPreview(book)}
+
+              <div class="space-y-1.5">
+                <span class="text-xs font-semibold">Spine Color Swatches</span>
+                <div class="flex items-center gap-2">
+                  ${book.paletteSwatches.map((sw) => {
+                    const active = book.spineColor.toLowerCase() === sw.toLowerCase();
+                    return `
+                      <button type="button" data-swatch="${esc(sw)}" aria-label="Choose color ${esc(sw)}" class="h-9 w-9 rounded-full border-2 flex items-center justify-center text-xs font-bold" style="background:${esc(sw)};border-color:${active ? 'var(--bs-terracotta)' : 'var(--bs-border)'};color:#FFFDF9;">
+                        ${active ? '<span class="h-4 w-4 rounded-full bg-white text-[#241F1C] flex items-center justify-center text-[10px]">✓</span>' : ''}
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+
+              <div class="space-y-1.5">
+                <span class="text-xs font-semibold">Back Cover Style</span>
+                <div class="grid grid-cols-3 gap-1.5">
+                  ${['quote', 'bookplate', 'minimal'].map((styleKey) => {
+                    const active = (book.backCoverStyle || 'quote') === styleKey;
+                    return `
+                      <button type="button" data-back="${styleKey}" class="min-h-[36px] rounded-xl border px-2 text-[11px] font-semibold" style="background:${active ? 'var(--bs-terracotta-soft)' : 'var(--bs-canvas)'};border-color:${active ? 'var(--bs-terracotta)' : 'var(--bs-border)'};color:${active ? 'var(--bs-terracotta)' : 'var(--bs-ink)'};">
+                        ${esc(BACK_STYLE_LABELS[styleKey].split(' ')[0])}
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between gap-2 pt-1 border-t" style="border-color:var(--bs-border);">
+                <button type="button" id="cust-cancel-btn" autofocus class="min-h-[42px] rounded-xl border px-4 text-xs font-semibold" style="border-color:var(--bs-border);">Cancel</button>
+                <button type="button" id="cust-done-btn" class="min-h-[42px] flex-1 rounded-xl text-xs font-semibold text-white" style="background:var(--bs-terracotta);">Save &amp; Mark Checked ✓</button>
+              </div>
+            </div>
+          `;
+
+          body.querySelectorAll('[data-swatch]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              countTap(st);
+              book.spineColor = btn.getAttribute('data-swatch');
+              paintCustomizer();
+            });
+          });
+          body.querySelectorAll('[data-back]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              countTap(st);
+              book.backCoverStyle = btn.getAttribute('data-back');
+              paintCustomizer();
+            });
+          });
+          document.getElementById('cust-close-x').addEventListener('click', () => customizerDialog.close('cancel'));
+          document.getElementById('cust-cancel-btn').addEventListener('click', () => customizerDialog.close('cancel'));
+          document.getElementById('cust-done-btn').addEventListener('click', () => {
+            countTap(st);
+            if (!st.checkedIds.includes(book.id)) st.checkedIds.push(book.id);
+            customizerDialog.close('save');
+            renderPhone(versionKey);
+            if (onDoneCallback) {
+              onDoneCallback();
+            } else {
+              showToast(`Saved wrap for "${book.title}"`, 'sage');
+            }
+          });
+        }
+
+        paintCustomizer();
+        customizerDialog.showModal();
+      }
+
+      function openQuickAddDialog(versionKey) {
+        const st = phones[versionKey];
+        const body = document.getElementById('quickadd-dialog-body');
+        const samples = [
+          { title: 'The Wedding People', author: 'Alison Espach', pages: 384, tier: 'standard', color: '#D27D56', accent: '#FFF6E8', genre: 'Fiction' },
+          { title: 'Quicksilver', author: 'Callie Hart', pages: 624, tier: 'brick', color: '#2F3B4C', accent: '#E8EDF2', genre: 'Fantasy' },
+          { title: 'Small Things Like These', author: 'Claire Keegan', pages: 128, tier: 'thin', color: '#4B6358', accent: '#F4EFE2', genre: 'Literary' },
+        ];
+        body.innerHTML = `
+          <div class="p-4 space-y-3" style="background:var(--bs-surface);color:var(--bs-ink);">
+            <div class="flex items-start justify-between gap-2 border-b pb-2.5" style="border-color:var(--bs-border);">
+              <div>
+                <h1 id="quickadd-dialog-title" class="bs-serif text-[17px] font-semibold">Add a Finished Read</h1>
+                <p class="text-xs" style="color:var(--bs-ink-muted);">Tap a sample recent read to test instant queuing</p>
+              </div>
+              <button type="button" id="qa-close-x" aria-label="Close add book" class="h-8 w-8 rounded-full flex items-center justify-center text-sm font-bold" style="color:var(--bs-ink-muted);">✕</button>
+            </div>
+            <div class="space-y-2">
+              ${samples.map((s, idx) => `
+                <button type="button" data-sample-idx="${idx}" class="w-full flex items-center justify-between gap-3 rounded-xl border p-2.5 text-left transition-colors hover:bg-[#F6F2E9]" style="background:var(--bs-canvas);border-color:var(--bs-border);">
+                  <div class="min-w-0">
+                    <div class="bs-serif text-xs font-semibold truncate">${esc(s.title)}</div>
+                    <div class="text-[11px]" style="color:var(--bs-ink-muted);">${esc(s.author)} • ${s.pages} pp (${TIER_PLAIN[s.tier]})</div>
+                  </div>
+                  <span class="rounded-full px-3 py-1 text-[11px] font-semibold text-white shrink-0" style="background:var(--bs-terracotta);">+ Add</span>
+                </button>
+              `).join('')}
+            </div>
+            <div class="flex justify-end pt-1">
+              <button type="button" id="qa-cancel" autofocus class="min-h-[40px] rounded-xl border px-4 text-xs font-semibold" style="border-color:var(--bs-border);">Cancel</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('qa-close-x').addEventListener('click', () => quickaddDialog.close());
+        document.getElementById('qa-cancel').addEventListener('click', () => quickaddDialog.close());
+        body.querySelectorAll('[data-sample-idx]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const s = samples[Number(btn.getAttribute('data-sample-idx'))];
+            const newId = 'bk-new-' + Date.now().toString().slice(-4);
+            const newBook = {
+              id: newId, title: s.title, author: s.author, pageCount: s.pages,
+              thicknessTier: s.tier, spineStyle: 'classic-serif', spineColor: s.color,
+              paletteSwatches: [s.color, '#5E7261', '#B85D3B', '#3E3631'],
+              coverAccent: s.accent, status: 'queued', rating: 5.0, finishYear: 2026,
+              genre: s.genre, goodreadsReview: 'Just finished tonight!', quotes: [],
+              backCoverStyle: 'quote', shelfOrder: 0,
+            };
+            st.books.unshift(newBook);
+            countTap(st);
+            if (versionKey === 'v1') {
+              st.v1ActiveBookId = newId;
+              st.v1Screen = 'card';
+            } else if (versionKey === 'v2') {
+              st.v2Tab = 'queued';
+              if (st.selectedPrintIds.length < getOpenSlots(st)) st.selectedPrintIds.push(newId);
+            } else if (versionKey === 'v3') {
+              st.v3ActiveBookId = newId;
+            }
+            quickaddDialog.close();
+            renderPhone(versionKey);
+            showToast(`Added "${s.title}" — auto-styled & ready to print!`, 'sage');
+          });
+        });
+        quickaddDialog.showModal();
+      }
+
+      // ---------- Print Dispatch & Confirmation Logic ----------
+      function dispatchPrint(versionKey, bookIds) {
+        const st = phones[versionKey];
+        if (globalState.simulateError) {
+          st.printErrorMsg = 'Inkjet printer was asleep or offline. Your sheet spots & books were kept intact.';
+          st.pendingPrintIds = null;
+          renderPhone(versionKey);
+          return;
+        }
+        st.printErrorMsg = null;
+        st.pendingPrintIds = [...bookIds];
+        renderPhone(versionKey);
+        showToast(`Sent ${bookIds.length} cover${bookIds.length === 1 ? '' : 's'} to inkjet — check output tray`, 'sage');
+      }
+
+      function confirmPendingPrint(versionKey) {
+        const st = phones[versionKey];
+        if (!st.pendingPrintIds) return;
+        const printedIds = [...st.pendingPrintIds];
+        const prevStatuses = {};
+        printedIds.forEach((id) => {
+          const b = st.books.find((x) => x.id === id);
+          if (b) {
+            prevStatuses[id] = b.status;
+            b.status = 'printed';
+          }
+        });
+        // Mark corresponding open slots as peeled for letter sheets
+        const cfg = getPaperConfig(st);
+        const prevUsed = [...st.usedSlots];
+        if (cfg.mode !== '4x6') {
+          let toPeel = printedIds.length;
+          for (let i = 0; i < cfg.capacity && toPeel > 0; i++) {
+            if (!st.usedSlots.includes(i)) {
+              st.usedSlots.push(i);
+              toPeel--;
+            }
+          }
+        }
+        st.selectedPrintIds = st.selectedPrintIds.filter((id) => !printedIds.includes(id));
+        st.pendingPrintIds = null;
+        if (versionKey === 'v2') {
+          st.v2DockOpen = false;
+        }
+        renderPhone(versionKey);
+        showToast(`Marked ${printedIds.length} cover${printedIds.length === 1 ? '' : 's'} printed! Ready to wrap.`, 'sage', () => {
+          printedIds.forEach((id) => {
+            const b = st.books.find((x) => x.id === id);
+            if (b && prevStatuses[id]) b.status = prevStatuses[id];
+          });
+          st.usedSlots = prevUsed;
+          renderPhone(versionKey);
+        });
+      }
+
+      function renderPrintStatusBanner(versionKey, st) {
+        if (st.printErrorMsg) {
+          return `
+            <div role="alert" class="mx-2.5 mb-2 rounded-2xl border p-3 space-y-2 shadow-md" style="background:#FAF0EC;border-color:var(--bs-terracotta);">
+              <div class="flex items-start justify-between gap-2">
+                <div class="text-[11px] leading-snug">
+                  <p class="font-semibold" style="color:var(--bs-ink);">Printer didn't complete this sheet</p>
+                  <p class="mt-0.5" style="color:var(--bs-ink-muted);">${esc(st.printErrorMsg)}</p>
+                </div>
+                <button type="button" data-act="dismiss-error" aria-label="Dismiss error" class="px-1 text-xs font-bold" style="color:var(--bs-ink-muted);">✕</button>
+              </div>
+              <div class="flex gap-1.5">
+                <button type="button" data-act="save-pdf-fallback" class="min-h-[34px] rounded-xl px-2.5 text-[11px] font-semibold text-white" style="background:var(--bs-terracotta);">Save Print File Instead</button>
+                <button type="button" data-act="dismiss-error" class="min-h-[34px] rounded-xl border px-2.5 text-[11px] font-semibold" style="background:var(--bs-surface);border-color:var(--bs-border);">Keep Sheet</button>
+              </div>
+            </div>
+          `;
+        }
+        if (st.pendingPrintIds && st.pendingPrintIds.length) {
+          return `
+            <div role="status" class="mx-2.5 mb-2 rounded-2xl border p-3 space-y-2 shadow-md" style="background:var(--bs-sage-soft);border-color:var(--bs-sage);">
+              <div class="text-[11px] leading-snug">
+                <p class="font-semibold" style="color:var(--bs-ink);">Did your sheet print cleanly?</p>
+                <p class="mt-0.5" style="color:var(--bs-ink-muted);">Confirming moves ${st.pendingPrintIds.length} cover${st.pendingPrintIds.length === 1 ? '' : 's'} to Wrap &amp; NFC and marks used sticker spots peeled.</p>
+              </div>
+              <div class="flex gap-1.5">
+                <button type="button" data-act="confirm-printed" class="min-h-[38px] flex-1 rounded-xl px-2.5 text-[11.5px] font-semibold text-white" style="background:var(--bs-sage);">Yes, Mark Printed</button>
+                <button type="button" data-act="dismiss-pending" class="min-h-[38px] rounded-xl border px-2.5 text-[11px] font-medium" style="background:var(--bs-surface);border-color:var(--bs-border);color:var(--bs-ink-muted);">Didn't Print</button>
+              </div>
+            </div>
+          `;
+        }
+        return '';
+      }
+
+      // ---------- Shared Spine Shelf Renderer ----------
+      function renderSpineLedges(books, opts = {}) {
+        const { activeReorderId = null, badgeMode = 'v1' } = opts;
+        if (!books.length) {
+          return `<div class="rounded-2xl border border-dashed p-5 text-center text-xs" style="background:var(--bs-surface);border-color:var(--bs-border);color:var(--bs-ink-muted);">No matching books on this shelf.</div>`;
+        }
+        const rows = [];
+        let row = [];
+        let width = 0;
+        for (const b of books) {
+          const w = TIER_PX[b.thicknessTier] + 5;
+          if (row.length && width + w > 296) {
+            rows.push(row);
+            row = [b];
+            width = w;
+          } else {
+            row.push(b);
+            width += w;
+          }
+        }
+        if (row.length) rows.push(row);
+
+        return rows.map((r) => `
+          <div>
+            <div class="flex items-end gap-[5px] px-2">
+              ${r.map((b) => {
+                const isGhost = b.status !== 'shelved';
+                const ink = isGhost ? '#4D453E' : contrastInk(b.spineColor);
+                const selectedRing = activeReorderId === b.id ? 'ring-2 ring-[#B85D3B] ring-offset-2 ring-offset-[#F6F2E9]' : '';
+                const dotColor = b.status === 'printed' ? 'var(--bs-sage)' : 'var(--bs-terracotta)';
+                return `
+                  <button type="button" data-book-id="${esc(b.id)}"
+                    class="relative shrink-0 flex flex-col items-center justify-between py-1.5 px-0.5 transition-transform hover:-translate-y-0.5 ${isGhost ? 'bs-spine-ghost' : 'bs-spine-convex'} ${selectedRing}"
+                    style="width:${TIER_PX[b.thicknessTier]}px;height:${TIER_HEIGHT[b.thicknessTier]}px;background:${isGhost ? esc(b.spineColor) + '26' : esc(b.spineColor)};color:${ink};">
+                    <span class="w-3/5 h-[1.5px] rounded-full opacity-35" style="background:${ink}"></span>
+                    <span class="bs-spine-title bs-serif text-[9.5px] font-semibold max-h-[84px] overflow-hidden">${esc(b.title)}</span>
+                    <span class="bs-mono text-[7px] opacity-80">${b.rating >= 4.5 ? '★' : '•'}</span>
+                    ${isGhost && badgeMode !== 'none' ? `<span class="absolute -top-1 right-0 h-2.5 w-2.5 rounded-full border border-white" style="background:${dotColor};"></span>` : ''}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            <div class="bs-shelf-ledge"></div>
+          </div>
+        `).join('<div class="h-3"></div>');
+      }
+
+      // ---------- Shared Letter / 4x6 Sheet Grid Renderer ----------
+      function renderSheetGrid(st, opts = {}) {
+        const { peelMode = false, interactivePeel = false } = opts;
+        const cfg = getPaperConfig(st);
+        const selectedBooks = st.selectedPrintIds.map((id) => st.books.find((b) => b.id === id)).filter(Boolean);
+        const slots = Array.from({ length: cfg.capacity }, (_, i) => i);
+        const assigned = new Map();
+        let bIdx = 0;
+        for (const s of slots) {
+          if ((cfg.mode === '4x6' || !st.usedSlots.includes(s)) && bIdx < selectedBooks.length) {
+            assigned.set(s, selectedBooks[bIdx++]);
+          }
+        }
+        return `
+          <div class="rounded-xl border p-2.5 space-y-2" style="background:#FCF9F2;border-color:var(--bs-border);">
+            <div class="flex items-center justify-between gap-1 text-[10px]">
+              <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-semibold" style="background:var(--bs-surface);border-color:var(--bs-border);">
+                <span style="color:var(--bs-terracotta);">↑</span> Feed top edge first
+              </span>
+              <span style="color:var(--bs-ink-muted);">Sticky side up</span>
+            </div>
+            <div class="grid ${cfg.mode === '4x6' ? 'grid-cols-1' : 'grid-cols-2'} gap-1.5">
+              ${slots.map((s) => {
+                const isUsed = cfg.mode !== '4x6' && st.usedSlots.includes(s);
+                const book = assigned.get(s);
+                if (isUsed) {
+                  return `
+                    <button type="button" ${interactivePeel && peelMode ? `data-peel-slot="${s}"` : 'disabled'}
+                      class="h-[52px] rounded-lg border px-1.5 flex flex-col items-center justify-center text-center"
+                      style="background:repeating-linear-gradient(-45deg, #E5DCCB, #E5DCCB 5px, #DDD2BF 5px, #DDD2BF 10px);border-color:${peelMode ? 'var(--bs-terracotta)' : '#CFC3AE'};color:#4B433C;">
+                      <span class="text-[10.5px] font-semibold">Peeled · No Ink</span>
+                      <span class="bs-mono text-[9px] opacity-80">${peelMode ? 'Tap to restore' : `Spot ${s + 1}`}</span>
+                    </button>
+                  `;
+                }
+                if (book) {
+                  const isChecked = st.checkedIds.includes(book.id);
+                  return `
+                    <button type="button" ${peelMode ? `data-peel-slot="${s}"` : `data-sheet-book="${esc(book.id)}"`}
+                      class="relative h-[52px] rounded-lg border p-1.5 flex items-center gap-1.5 text-left"
+                      style="background:var(--bs-surface);border-color:${peelMode ? 'var(--bs-ink-muted)' : 'var(--bs-terracotta)'};">
+                      ${renderMiniWrapPair(book)}
+                      <div class="min-w-0 flex-1">
+                        <div class="bs-serif text-[10.5px] font-semibold leading-tight truncate">${esc(book.title)}</div>
+                        <div class="text-[9.5px] truncate" style="color:var(--bs-ink-muted);">${peelMode ? 'Tap to peel' : TIER_PLAIN[book.thicknessTier]}</div>
+                      </div>
+                      ${isChecked && !peelMode ? `<span class="h-3.5 w-3.5 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0" style="background:var(--bs-sage-soft);color:var(--bs-sage);">✓</span>` : ''}
+                    </button>
+                  `;
+                }
+                return `
+                  <button type="button" ${peelMode ? `data-peel-slot="${s}"` : 'data-empty-slot="1"'}
+                    class="h-[52px] rounded-lg border border-dashed px-1.5 flex flex-col items-center justify-center text-center"
+                    style="border-color:#CFC4B0;background:rgba(255,253,249,0.75);color:var(--bs-ink-muted);">
+                    <span class="text-[10.5px] font-medium">${peelMode ? 'Mark Peeled' : `Open #${s + 1}`}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      // ---------- Render Version 1: Guided Step-Reveal Card ----------
+      function renderV1(container) {
+        const st = phones.v1;
+        const cfg = getPaperConfig(st);
+        const openSlots = getOpenSlots(st);
+        const queuedBooks = st.books.filter((b) => b.status === 'queued');
+        const printedBooks = st.books.filter((b) => b.status === 'printed');
+        const shelvedBooks = st.books.filter((b) => b.status === 'shelved');
+        const pulseCls = st.recoveryHighlight ? 'bs-recovery-highlight' : '';
+
+        let bodyHtml = '';
+
+        if (st.v1Screen === 'shelf') {
+          const filtered = st.books.filter((b) => {
+            const q = st.v1Search.trim().toLowerCase();
+            return !q || b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q);
+          });
+
+          bodyHtml = `
+            <header class="shrink-0 px-3.5 pt-3 pb-2.5 border-b" style="background:rgba(246,242,233,0.96);border-color:var(--bs-border);">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="bs-serif text-[19px] font-semibold leading-none">My Shelf</h2>
+                  <p class="text-[11px] mt-0.5" style="color:var(--bs-ink-muted);">Serene Bookcase • 2026</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <div class="inline-flex rounded-xl border p-0.5 text-[11px]" style="background:var(--bs-surface);border-color:var(--bs-border);">
+                    <button type="button" data-v1-view="spines" class="rounded-lg px-2 py-1 font-semibold" style="background:${st.v1ShelfView === 'spines' ? 'var(--bs-terracotta-soft)' : 'transparent'};color:${st.v1ShelfView === 'spines' ? 'var(--bs-terracotta)' : 'var(--bs-ink-muted)'};">Spines</button>
+                    <button type="button" data-v1-view="grid" class="rounded-lg px-2 py-1 font-semibold" style="background:${st.v1ShelfView === 'grid' ? 'var(--bs-terracotta-soft)' : 'transparent'};color:${st.v1ShelfView === 'grid' ? 'var(--bs-terracotta)' : 'var(--bs-ink-muted)'};">Covers</button>
+                  </div>
+                  <button type="button" data-v1-toggle-search="1" aria-label="Search books" class="h-8 w-8 rounded-full border flex items-center justify-center text-xs" style="background:${st.v1SearchOpen ? 'var(--bs-terracotta-soft)' : 'var(--bs-surface)'};border-color:var(--bs-border);">🔍</button>
+                </div>
+              </div>
+              ${st.v1SearchOpen ? `<input type="search" id="v1-search-input" value="${esc(st.v1Search)}" placeholder="Search title or author..." class="mt-2 w-full min-h-[36px] rounded-xl border px-3 text-xs" style="background:var(--bs-surface);border-color:var(--bs-border);" />` : ''}
+            </header>
+
+            <div class="bs-scroller flex-1 overflow-y-auto px-3.5 py-3 space-y-3.5">
+              ${st.distractionBanner ? `<div class="rounded-xl border px-3 py-2 text-[11px]" style="background:var(--bs-sage-soft);border-color:var(--bs-sage);">Welcome back! Your progress &amp; shelf stayed saved (Arrange mode auto-closed safely).</div>` : ''}
+
+              <!-- Workshop-Inspired Top Readiness Strip -->
+              <div class="rounded-2xl border p-3 flex items-center justify-between gap-2 ${pulseCls}" style="background:var(--bs-surface);border-color:${queuedBooks.length ? 'var(--bs-terracotta)' : 'var(--bs-sage)'};">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="h-2.5 w-2.5 rounded-full shrink-0" style="background:${queuedBooks.length ? 'var(--bs-terracotta)' : 'var(--bs-sage)'};"></span>
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold truncate">${queuedBooks.length ? `${queuedBooks.length} waiting for covers` : 'All books shelved ✓'}</p>
+                    <p class="text-[11px] truncate" style="color:var(--bs-ink-muted);">${openSlots} spots open on ${esc(cfg.short)} • Tap any book for its guide</p>
+                  </div>
+                </div>
+                <button type="button" data-v1-arrange="1" class="shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold" style="background:${st.v1ArrangeMode ? 'var(--bs-terracotta-soft)' : 'var(--bs-canvas)'};border-color:${st.v1ArrangeMode ? 'var(--bs-terracotta)' : 'var(--bs-border)'};color:${st.v1ArrangeMode ? 'var(--bs-terracotta)' : 'var(--bs-ink-muted)'};">
+                  ${st.v1ArrangeMode ? 'Done ✓' : 'Arrange'}
+                </button>
+              </div>
+
+              ${st.v1ArrangeMode ? `
+                <div class="rounded-xl border px-3 py-2 flex items-center justify-between text-[11px]" style="background:var(--bs-surface);border-color:var(--bs-border);">
+                  <span>${st.v1ArrangeSelectedId ? `Selected: ${esc(st.books.find(b => b.id === st.v1ArrangeSelectedId)?.title)}` : 'Tap a spine to nudge left/right'}</span>
+                  ${st.v1ArrangeSelectedId ? `
+                    <div class="flex gap-1">
+                      <button type="button" data-v1-nudge="-1" class="h-7 w-7 rounded-full border font-bold" style="border-color:var(--bs-border);">←</button>
+                      <button type="button" data-v1-nudge="1" class="h-7 w-7 rounded-full border font-bold" style="border-color:var(--bs-border);">→</button>
+                    </div>
+                  ` : ''}
+                </div>
+              ` : ''}
+
+              ${st.v1ShelfView === 'spines'
+                ? renderSpineLedges(filtered, { activeReorderId: st.v1ArrangeSelectedId })
+                : `<div class="grid grid-cols-2 gap-2.5">
+                    ${filtered.map((b) => {
+                      const pill = b.status === 'shelved'
+                        ? { text: 'Shelved ✓', bg: 'var(--bs-sage-soft)', fg: 'var(--bs-sage)' }
+                        : b.status === 'printed'
+                          ? { text: 'Ready to Pair', bg: '#E3ECE5', fg: '#39523E' }
+                          : { text: 'Needs Wrap', bg: 'var(--bs-terracotta-soft)', fg: 'var(--bs-terracotta)' };
+                      return `
+                        <button type="button" data-book-id="${esc(b.id)}" class="rounded-2xl border p-2 text-left flex flex-col gap-1.5 transition-transform active:scale-[0.98]" style="background:var(--bs-surface);border-color:var(--bs-border);">
+                          <div class="relative aspect-[2/3] w-full overflow-hidden rounded-xl">${renderCoverThumb(b, false)}
+                            <span class="absolute bottom-1.5 right-1.5 rounded-full px-2 py-0.5 text-[9.5px] font-semibold" style="background:${pill.bg};color:${pill.fg};">${pill.text}</span>
+                          </div>
+                          <div class="bs-serif text-[12px] font-semibold leading-tight line-clamp-2">${esc(b.title)}</div>
+                          <div class="flex items-center justify-between text-[10.5px]" style="color:var(--bs-ink-muted);">
+                            <span class="truncate">${esc(b.author)}</span>
+                            <span class="shrink-0 font-semibold">${TIER_PLAIN[b.thicknessTier]}</span>
+                          </div>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>`
+              }
+            </div>
+
+            <button type="button" data-quick-add="v1" aria-label="Add finished book" class="absolute right-4 bottom-[70px] h-11 rounded-full px-3.5 text-xs font-semibold text-white shadow-lg" style="background:var(--bs-terracotta);">+ Add Book</button>
+          `;
+        } else if (st.v1Screen === 'card') {
+          const book = st.books.find((b) => b.id === st.v1ActiveBookId) || st.books[0];
+          const isChecked = st.checkedIds.includes(book.id);
+          const onSheet = st.selectedPrintIds.includes(book.id);
+          const stepNum = book.status === 'shelved' ? 4 : book.status === 'printed' ? 3 : isChecked ? 2 : 1;
+          const stepLabel = stepNum === 4 ? 'Made & Shelved ✓' : `Step ${stepNum} of 3 • ${stepNum === 1 ? 'Check Wrap' : stepNum === 2 ? 'Print Cover' : 'Wrap & Shelve'}`;
+          const nextSpot = getFirstOpenSlotNumber(st);
+
+          bodyHtml = `
+            <header class="shrink-0 px-3.5 py-2.5 border-b flex items-center justify-between gap-2" style="background:var(--bs-surface);border-color:var(--bs-border);">
+              <button type="button" data-v1-back="1" class="min-h-[34px] rounded-full px-2 text-xs font-semibold" style="color:var(--bs-ink-muted);">← Back to Shelf</button>
+              <span class="rounded-full px-2.5 py-1 text-[11px] font-semibold ${pulseCls}" style="background:${stepNum === 4 ? 'var(--bs-sage-soft)' : 'var(--bs-terracotta-soft)'};color:${stepNum === 4 ? 'var(--bs-sage)' : 'var(--bs-terracotta)'};">${stepLabel}</span>
+            </header>
+
+            <div class="bs-scroller flex-1 overflow-y-auto px-3.5 py-3 space-y-3">
+              ${st.distractionBanner ? `<div class="rounded-xl border px-3 py-2 text-[11px]" style="background:var(--bs-sage-soft);border-color:var(--bs-sage);">Picked right back up on <strong>${esc(book.title)}</strong> (${stepLabel}).</div>` : ''}
+
+              <article class="rounded-2xl border overflow-hidden" style="background:var(--bs-surface);border-color:var(--bs-border);">
+                ${render3DBookHero(book)}
+                <div class="px-3.5 pb-3.5 text-center space-y-1">
+                  <h2 class="bs-serif text-[18px] font-semibold leading-tight">${esc(book.title)}</h2>
+                  <p class="text-xs" style="color:var(--bs-ink-muted);">${esc(book.author)} • ${TIER_PLAIN[book.thicknessTier]} blank</p>
+                </div>
+              </article>
+
+              ${stepNum === 4 ? `
+                <div class="rounded-2xl border p-3.5 flex items-center justify-between gap-2" style="background:var(--bs-sage-soft);border-color:var(--bs-sage);">
+                  <div>
+                    <p class="text-xs font-semibold">Made &amp; Shelved ✓</p>
+                    <p class="text-[11px]" style="color:var(--bs-ink-muted);">Paired to your mini shelf${book.nfcTagId ? ` (Tag #${esc(book.nfcTagId)})` : ''}.</p>
+                  </div>
+                  <button type="button" data-v1-reprint="${esc(book.id)}" class="rounded-xl border px-3 py-1.5 text-[11px] font-semibold" style="background:var(--bs-surface);border-color:var(--bs-border);">Reprint</button>
+                </div>
+              ` : `
+                <!-- Progressive 3-Step Craft Checklist -->
+                <div class="space-y-2.5 bs-accordion">
+                  <!-- STEP 1 -->
+                  ${stepNum === 1 ? `
+                    <section class="rounded-2xl border p-3.5 space-y-2.5" style="background:var(--bs-surface);border-color:var(--bs-sage);">
+                      <div class="flex items-center justify-between">
+                        <span class="rounded-full px-2 py-0.5 text-[10.5px] font-semibold" style="background:var(--bs-sage-soft);color:var(--bs-sage);">Step 1 • Active</span>
+                        <span class="text-[11px]" style="color:var(--bs-ink-muted);">Auto-matched style</span>
+                      </div>
+                      <p class="text-xs font-semibold">Check your sticker wrap</p>
+                      ${renderFlatWrapPreview(book)}
+                      <button type="button" data-v1-edit-wrap="${esc(book.id)}" class="min-h-[44px] w-full rounded-xl text-xs font-semibold text-white" style="background:var(--bs-terracotta);">Check or Edit Wrap</button>
+                      <button type="button" data-v1-skip-wrap="${esc(book.id)}" class="w-full py-1 text-center text-[11.5px] font-semibold underline" style="color:var(--bs-ink-muted);">Looks good as-is → Continue to Print</button>
+                    </section>
+                  ` : `
+                    <details>
+                      <summary>✓ Step 1: Wrap checked (${esc(TIER_PLAIN[book.thicknessTier])} • ${esc(BACK_STYLE_LABELS[book.backCoverStyle || 'quote'])})</summary>
+                      <div class="px-3.5 pb-3 pt-1 flex items-center justify-between gap-2 text-xs">
+                        <span style="color:var(--bs-ink-muted);">Want to tweak colors or quote?</span>
+                        <button type="button" data-v1-edit-wrap="${esc(book.id)}" class="font-semibold underline" style="color:var(--bs-terracotta);">Edit Wrap</button>
+                      </div>
+                    </details>
+                  `}
+
+                  <!-- STEP 2 -->
+                  ${stepNum === 2 ? `
+                    <section class="rounded-2xl border p-3.5 space-y-2.5" style="background:var(--bs-surface);border-color:var(--bs-sage);">
+                      <div class="flex items-center justify-between">
+                        <span class="rounded-full px-2 py-0.5 text-[10.5px] font-semibold" style="background:var(--bs-sage-soft);color:var(--bs-sage);">Step 2 • Active</span>
+                        <span class="text-[11px]" style="color:var(--bs-ink-muted);">${esc(cfg.short)}</span>
+                      </div>
+                      <p class="text-xs font-semibold">Print sticker cover</p>
+                      <div class="rounded-xl border p-2.5 text-[11.5px] space-y-1" style="background:var(--bs-canvas);border-color:var(--bs-border);">
+                        <div class="flex justify-between"><span style="color:var(--bs-ink-muted);">Grab from your jar:</span><strong>1 ${esc(TIER_PLAIN[book.thicknessTier])} blank</strong></div>
+                        <div class="flex justify-between"><span style="color:var(--bs-ink-muted);">Next paper spot:</span><span>${onSheet ? 'On your sheet ✓' : nextSpot ? `Spot #${nextSpot} of ${cfg.capacity}` : 'Sheet full'}</span></div>
+                      </div>
+                      <div class="flex gap-2">
+                        <button type="button" data-v1-toggle-sheet="${esc(book.id)}" class="min-h-[42px] flex-1 rounded-xl border px-2 text-xs font-semibold" style="background:${onSheet ? 'var(--bs-sage-soft)' : 'var(--bs-canvas)'};border-color:${onSheet ? 'var(--bs-sage)' : 'var(--bs-border)'};color:${onSheet ? 'var(--bs-sage)' : 'var(--bs-ink)'};">
+                          ${onSheet ? `On Sheet (${st.selectedPrintIds.length}/${openSlots}) ✓` : `Add to Sheet (${st.selectedPrintIds.length}/${openSlots})`}
+                        </button>
+                        <button type="button" data-v1-print-now="${esc(book.id)}" class="min-h-[42px] flex-1 rounded-xl px-2 text-xs font-semibold text-white" style="background:var(--bs-terracotta);">Print Now</button>
+                      </div>
+                      ${onSheet ? `<button type="button" data-v1-goto-print="1" class="w-full py-1 text-center text-[11.5px] font-semibold underline" style="color:var(--bs-terracotta);">Open Print Sheet (${st.selectedPrintIds.length}) →</button>` : ''}
+                    </section>
+                  ` : stepNum < 2 ? `
+                    <details>
+                      <summary>Step 2: Print sticker cover (unlocks next)</summary>
+                      <div class="px-3.5 pb-3 text-xs" style="color:var(--bs-ink-muted);">Complete Step 1 first so you know your spine color and quote are ready.</div>
+                    </details>
+                  ` : `
+                    <details>
+                      <summary>✓ Step 2: Sticker cover printed</summary>
+                      <div class="px-3.5 pb-3 flex items-center justify-between text-xs">
+                        <span style="color:var(--bs-ink-muted);">Sticker damaged or peeled wrong?</span>
+                        <button type="button" data-v1-requeue="${esc(book.id)}" class="font-semibold underline" style="color:var(--bs-terracotta);">Move back to Step 2</button>
+                      </div>
+                    </details>
+                  `}
+
+                  <!-- STEP 3 -->
+                  ${stepNum === 3 ? `
+                    <section class="rounded-2xl border p-3.5 space-y-2.5" style="background:var(--bs-surface);border-color:var(--bs-sage);">
+                      <span class="inline-block rounded-full px-2 py-0.5 text-[10.5px] font-semibold" style="background:var(--bs-sage-soft);color:var(--bs-sage);">Step 3 • Final Craft Step</span>
+                      <p class="text-xs font-semibold">Wrap blank &amp; put on shelf</p>
+                      <p class="text-[11.5px] leading-snug" style="color:var(--bs-ink-muted);">Peel sticker, line up the spine crease, and wrap your <strong>${esc(TIER_PLAIN[book.thicknessTier])}</strong> blank.</p>
+                      <button type="button" data-v1-shelve="${esc(book.id)}" class="min-h-[44px] w-full rounded-xl text-xs font-semibold text-white" style="background:var(--bs-sage);">Tap NFC / Put on Shelf ✓</button>
+                    </section>
+                  ` : `
+                    <details>
+                      <summary>Step 3: Wrap blank &amp; shelve</summary>
+                      <div class="px-3.5 pb-3 text-xs" style="color:var(--bs-ink-muted);">After printing, peel and wrap your ${esc(TIER_PLAIN[book.thicknessTier])} plastic blank, then tap NFC to pair.</div>
+                    </details>
+                  `}
+                </div>
+              `}
+
+              <!-- Secondary Reading Journal inside native <details> accordion -->
+              <div class="bs-accordion">
+                <details ${stepNum === 4 ? 'open' : ''}>
+                  <summary>Reading Notes &amp; Quotes (${book.quotes.length})</summary>
+                  <div class="px-3.5 pb-3 space-y-2 text-xs">
+                    <p style="color:var(--bs-ink-muted);">${esc(book.goodreadsReview)}</p>
+                    ${book.quotes.map((q) => `<blockquote class="rounded-xl border-l-2 px-2.5 py-1.5 bs-serif italic" style="background:var(--bs-canvas);border-left-color:var(--bs-terracotta);">“${esc(q)}”</blockquote>`).join('')}
+                    <form data-quote-form="${esc(book.id)}" class="flex gap-1.5 pt-1">
+                      <input type="text" placeholder="Add a quote or memory..." class="flex-1 min-h-[36px] rounded-xl border px-2.5 text-xs" style="background:var(--bs-canvas);border-color:var(--bs-border);" />
+                      <button type="submit" class="h-9 px-3 rounded-xl text-xs font-semibold text-white" style="background:var(--bs-terracotta);">Add</button>
+                    </form>
+                  </div>
+                </details>
+              </div>
+            </div>
+          `;
+        } else {
+          // V1 Print Studio view
+          const selected = st.selectedPrintIds.map((id) => st.books.find((b) => b.id === id)).filter(Boolean);
+          bodyHtml = `
+            <header class="shrink-0 px-3.5 pt-3 pb-2.5 border-b flex items-center justify-between" style="background:var(--bs-surface);border-color:var(--bs-border);">
+              <div>
+                <h2 class="bs-serif text-[18px] font-semibold leading-none">Print Studio</h2>
+                <p class="text-[11px] mt-0.5" style="color:var(--bs-ink-muted);">${selected.length} of ${openSlots} open spots filled</p>
+              </div>
+              <span class="rounded-full border px-2.5 py-1 text-[11px] font-semibold" style="background:var(--bs-canvas);border-color:var(--bs-border);">${esc(cfg.short)}</span>
+            </header>
+            <div class="bs-scroller flex-1 overflow-y-auto px-3.5 py-3 space-y-3">
+              ${renderSheetGrid(st)}
+              <div class="rounded-xl border px-3 py-2 flex items-center justify-between text-xs" style="background:var(--bs-surface);border-color:var(--bs-border);">
+                <span style="color:var(--bs-ink-muted);">Grab from your jar:</span>
+                <strong>${esc(formatJarTally(selected))}</strong>
+              </div>
+              <button type="button" data-v1-print-sheet="1" ${selected.length ? '' : 'disabled'} class="min-h-[46px] w-full rounded-2xl text-xs font-semibold text-white disabled:opacity-40" style="background:var(--bs-terracotta);">
+                ${selected.length ? `Print Sheet (${selected.length} cover${selected.length === 1 ? '' : 's'})` : 'Add books from Shelf first'}
+              </button>
+            </div>
+          `;
+        }
+
+        const banner = renderPrintStatusBanner('v1', st);
+        container.innerHTML = `
+          ${bodyHtml}
+          <div class="shrink-0 mt-auto">${banner}</div>
+          <nav aria-label="V1 navigation" class="shrink-0 border-t px-2 py-1.5 grid grid-cols-3 gap-1 text-[11px]" style="background:var(--bs-surface);border-color:var(--bs-border);">
+            <button type="button" data-v1-nav="shelf" class="min-h-[44px] rounded-xl font-semibold" style="background:${st.v1Screen === 'shelf' ? 'var(--bs-terracotta-soft)' : 'transparent'};color:${st.v1Screen === 'shelf' ? 'var(--bs-terracotta)' : 'var(--bs-ink-muted)'};">Shelf</button>
+            <button type="button" data-v1-nav="print" class="min-h-[44px] rounded-xl font-semibold" style="background:${st.v1Screen === 'print' ? 'var(--bs-terracotta-soft)' : 'transparent'};color:${st.v1Screen === 'print' ? 'var(--bs-terracotta)' : 'var(--bs-ink-muted)'};">Print (${st.selectedPrintIds.length})</button>
+            <button type="button" data-v1-nav="card" class="min-h-[44px] rounded-xl font-semibold" style="background:${st.v1Screen === 'card' ? 'var(--bs-terracotta-soft)' : 'transparent'};color:${st.v1Screen === 'card' ? 'var(--bs-terracotta)' : 'var(--bs-ink-muted)'};">Book Card</button>
+          </nav>
+        `;
+
+        document.getElementById('v1-tap-badge').textContent = `Taps: ${st.taps}`;
+        document.getElementById('v1-screen-badge').textContent = st.v1Screen === 'shelf' ? 'Shelf' : st.v1Screen === 'card' ? 'Book Card Checklist' : 'Print Sheet';
+
+        // Wire V1 events
+        container.querySelectorAll('[data-v1-nav]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.v1Screen = b.getAttribute('data-v1-nav'); renderPhone('v1');
+        }));
+        container.querySelectorAll('[data-v1-view]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.v1ShelfView = b.getAttribute('data-v1-view'); renderPhone('v1');
+        }));
+        container.querySelectorAll('[data-v1-toggle-search]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.v1SearchOpen = !st.v1SearchOpen; if (!st.v1SearchOpen) st.v1Search = ''; renderPhone('v1');
+        }));
+        const sIn = container.querySelector('#v1-search-input');
+        if (sIn) sIn.addEventListener('input', (e) => { st.v1Search = e.target.value; renderPhone('v1'); document.getElementById('v1-search-input')?.focus(); });
+        container.querySelectorAll('[data-v1-arrange]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.v1ArrangeMode = !st.v1ArrangeMode; st.v1ArrangeSelectedId = null; renderPhone('v1');
+        }));
+        container.querySelectorAll('[data-v1-nudge]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          const delta = Number(b.getAttribute('data-v1-nudge'));
+          const idx = st.books.findIndex((x) => x.id === st.v1ArrangeSelectedId);
+          const target = idx + delta;
+          if (idx >= 0 && target >= 0 && target < st.books.length) {
+            [st.books[idx], st.books[target]] = [st.books[target], st.books[idx]];
+          }
+          renderPhone('v1');
+        }));
+        container.querySelectorAll('[data-book-id]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          const id = b.getAttribute('data-book-id');
+          if (st.v1ArrangeMode) { st.v1ArrangeSelectedId = id; renderPhone('v1'); return; }
+          st.v1ActiveBookId = id; st.v1Screen = 'card'; renderPhone('v1');
+        }));
+        container.querySelectorAll('[data-quick-add]').forEach((b) => b.addEventListener('click', () => { countTap(st); openQuickAddDialog('v1'); }));
+        container.querySelectorAll('[data-v1-back]').forEach((b) => b.addEventListener('click', () => { countTap(st); st.v1Screen = 'shelf'; renderPhone('v1'); }));
+        container.querySelectorAll('[data-v1-edit-wrap]').forEach((b) => b.addEventListener('click', () => { countTap(st); openCustomizerDialog('v1', b.getAttribute('data-v1-edit-wrap')); }));
+        container.querySelectorAll('[data-v1-skip-wrap]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          const id = b.getAttribute('data-v1-skip-wrap');
+          if (!st.checkedIds.includes(id)) st.checkedIds.push(id);
+          renderPhone('v1');
+        }));
+        container.querySelectorAll('[data-v1-toggle-sheet]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          const id = b.getAttribute('data-v1-toggle-sheet');
+          if (st.selectedPrintIds.includes(id)) st.selectedPrintIds = st.selectedPrintIds.filter((x) => x !== id);
+          else if (st.selectedPrintIds.length < openSlots) st.selectedPrintIds.push(id);
+          else showToast('Sheet is full — switch paper or print now');
+          renderPhone('v1');
+        }));
+        container.querySelectorAll('[data-v1-goto-print]').forEach((b) => b.addEventListener('click', () => { countTap(st); st.v1Screen = 'print'; renderPhone('v1'); }));
+        container.querySelectorAll('[data-v1-print-now]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          openSafetyDialog('v1', [b.getAttribute('data-v1-print-now')], 'Ready to Print?', 'Single cover pre-flight check');
+        }));
+        container.querySelectorAll('[data-v1-print-sheet]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          openSafetyDialog('v1', st.selectedPrintIds, 'Ready to Print Sheet?', `${st.selectedPrintIds.length} cover(s) on ${cfg.label}`);
+        }));
+        container.querySelectorAll('[data-v1-shelve]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          const bk = st.books.find((x) => x.id === b.getAttribute('data-v1-shelve'));
+          if (bk) bk.status = 'shelved';
+          renderPhone('v1');
+          showToast(`Put "${bk?.title}" on your Shelf ✓`, 'sage');
+        }));
+        container.querySelectorAll('[data-v1-reprint]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          const bk = st.books.find((x) => x.id === b.getAttribute('data-v1-reprint'));
+          if (bk) bk.status = 'queued';
+          renderPhone('v1');
+        }));
+        container.querySelectorAll('[data-v1-requeue]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          const bk = st.books.find((x) => x.id === b.getAttribute('data-v1-requeue'));
+          if (bk) bk.status = 'queued';
+          renderPhone('v1');
+        }));
+        wireCommonHandlers('v1', container);
+      }
+
+      // ---------- Render Version 2: Split-Context Quick-Prep ----------
+      function renderV2(container) {
+        const st = phones.v2;
+        const cfg = getPaperConfig(st);
+        const openSlots = getOpenSlots(st);
+        const counts = {
+          queued: st.books.filter((b) => b.status === 'queued').length,
+          printed: st.books.filter((b) => b.status === 'printed').length,
+          shelved: st.books.filter((b) => b.status === 'shelved').length,
+        };
+        const visible = st.books.filter((b) => {
+          if (b.status !== st.v2Tab) return false;
+          const q = st.v2Search.trim().toLowerCase();
+          return !q || b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q);
+        });
+        const selectedBooks = st.selectedPrintIds.map((id) => st.books.find((b) => b.id === id)).filter(Boolean);
+        const pulseCls = st.recoveryHighlight ? 'bs-recovery-highlight' : '';
+
+        const mainView = `
+          <header class="shrink-0 px-3.5 pt-3 pb-2.5 border-b space-y-2" style="background:rgba(246,242,233,0.96);border-color:var(--bs-border);">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="bs-serif text-[19px] font-semibold leading-none">My Shelf</h2>
+                <p class="text-[11px] mt-0.5" style="color:var(--bs-ink-muted);">Split-Context Prep</p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-v2-cycle-paper="1" class="rounded-full border px-2.5 py-1 text-[11px] font-semibold" style="background:var(--bs-surface);border-color:var(--bs-border);">${esc(cfg.short)} ▾</button>
+                <button type="button" data-v2-toggle-search="1" aria-label="Search books" class="h-8 w-8 rounded-full border flex items-center justify-center text-xs" style="background:${st.v2SearchOpen ? 'var(--bs-terracotta-soft)' : 'var(--bs-surface)'};border-color:var(--bs-border);">🔍</button>
+              </div>
+            </div>
+            ${st.v2SearchOpen ? `<input type="search" id="v2-search-input" value="${esc(st.v2Search)}" placeholder="Filter title or author..." class="w-full min-h-[34px] rounded-xl border px-3 text-xs" style="background:var(--bs-surface);border-color:var(--bs-border);" />` : ''}
+
+            <!-- Print Studio 3-Segment Tabs -->
+            <div role="tablist" class="grid grid-cols-3 gap-1 rounded-xl border p-0.5 text-[10.5px] font-semibold" style="background:var(--bs-surface);border-color:var(--bs-border);">
+              ${[
+                ['queued', `Waiting (${counts.queued})`],
+                ['printed', `Printed (${counts.printed})`],
+                ['shelved', `Shelved (${counts.shelved})`],
+              ].map(([id, lbl]) => {
+                const act = st.v2Tab === id;
+                return `<button type="button" data-v2-tab="${id}" class="min-h-[32px] rounded-lg px-1" style="background:${act ? 'var(--bs-terracotta-soft)' : 'transparent'};color:${act ? 'var(--bs-terracotta)' : 'var(--bs-ink-muted)'};">${lbl}</button>`;
+              }).join('')}
+            </div>
+          </header>
+
+          <div class="bs-scroller flex-1 overflow-y-auto px-3.5 py-3 space-y-3">
+            ${st.distractionBanner ? `<div class="rounded-xl border px-3 py-2 text-[11px]" style="background:var(--bs-sage-soft);border-color:var(--bs-sage);">Staged sheet kept intact (${selectedBooks.length}/${openSlots}). Mark Peeled auto-exited safely.</div>` : ''}
+
+            ${st.v2Tab === 'queued' ? `
+              <div class="flex items-center justify-between gap-1.5 text-[11px]">
+                <span style="color:var(--bs-ink-muted);"><strong style="color:var(--bs-ink);">${selectedBooks.length}</strong> of ${openSlots} spots filled</span>
+                <div class="flex items-center gap-1">
+                  <button type="button" data-v2-fill="1" class="rounded-full border px-2.5 py-1 font-semibold" style="background:var(--bs-surface);border-color:var(--bs-terracotta);color:var(--bs-terracotta);">✨ Fill Open Spots</button>
+                  ${selectedBooks.length ? `<button type="button" data-v2-clear="1" class="rounded-full border px-2 py-1" style="background:var(--bs-surface);border-color:var(--bs-border);color:var(--bs-ink-muted);">Clear</button>` : ''}
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                ${visible.map((b) => {
+                  const sel = st.selectedPrintIds.includes(b.id);
+                  const chk = st.checkedIds.includes(b.id);
+                  return `
+                    <div class="rounded-2xl border p-2 flex flex-col justify-between gap-1.5" style="background:${sel ? 'var(--bs-surface)' : 'rgba(255,253,249,0.75)'};border-color:${sel ? 'var(--bs-terracotta)' : 'var(--bs-border)'};">
+                      <button type="button" data-v2-select="${esc(b.id)}" aria-pressed="${sel}" class="w-full text-left">
+                        <div class="relative aspect-[2/3] w-full overflow-hidden rounded-xl">
+                          ${renderCoverThumb(b, false)}
+                          <span class="absolute top-1.5 right-1.5 h-6 w-6 rounded-full border flex items-center justify-center text-[11px] font-bold shadow-sm" style="background:${sel ? 'var(--bs-terracotta)' : 'rgba(255,253,249,0.92)'};border-color:${sel ? 'var(--bs-terracotta)' : 'var(--bs-border)'};color:#FFFDF9;">${sel ? '✓' : ''}</span>
+                        </div>
+                        <div class="mt-1.5 bs-serif text-[11.5px] font-semibold leading-tight line-clamp-2">${esc(b.title)}</div>
+                        <div class="mt-0.5 flex items-center gap-1 text-[10px]">
+                          <span class="rounded-full border px-1.5 py-0.5" style="background:var(--bs-canvas);border-color:var(--bs-border);color:var(--bs-ink-muted);">${TIER_PLAIN[b.thicknessTier]}</span>
+                          ${chk ? `<span class="rounded-full px-1.5 py-0.5 font-semibold" style="background:var(--bs-sage-soft);color:var(--bs-sage);">Checked ✓</span>` : ''}
+                        </div>
+                      </button>
+                      <button type="button" data-v2-open-card="${esc(b.id)}" class="min-h-[32px] w-full rounded-xl border text-[11px] font-semibold" style="background:var(--bs-canvas);border-color:var(--bs-border);">Book Card ›</button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : st.v2Tab === 'printed' ? `
+              <div class="rounded-xl border px-3 py-2 flex items-center justify-between gap-2 text-[11px]" style="background:var(--bs-sage-soft);border-color:rgba(94,114,97,0.35);">
+                <span>Printed covers waiting for NFC:</span>
+                ${visible.length ? `<button type="button" data-v2-bulk-shelve="1" class="font-semibold underline" style="color:var(--bs-sage);">Mark All Shelved</button>` : ''}
+              </div>
+              <div class="space-y-2">
+                ${visible.map((b) => `
+                  <button type="button" data-v2-open-card="${esc(b.id)}" class="w-full flex items-center gap-2.5 rounded-2xl border p-2.5 text-left" style="background:var(--bs-surface);border-color:var(--bs-border);">
+                    ${renderMiniWrapPair(b)}
+                    <div class="min-w-0 flex-1">
+                      <div class="bs-serif text-xs font-semibold truncate">${esc(b.title)}</div>
+                      <div class="text-[11px]" style="color:var(--bs-ink-muted);">Tap to pair NFC or mark shelved</div>
+                    </div>
+                    <span class="rounded-full px-2.5 py-1 text-[10.5px] font-semibold" style="background:var(--bs-sage-soft);color:var(--bs-sage);">Pair ›</span>
+                  </button>
+                `).join('') || `<div class="rounded-xl border border-dashed p-4 text-center text-xs" style="color:var(--bs-ink-muted);">No printed covers waiting right now.</div>`}
+              </div>
+            ` : `
+              <div class="flex justify-end">
+                <button type="button" data-v2-shelved-view="1" class="text-[11px] font-semibold underline" style="color:var(--bs-ink-muted);">View: ${st.v2ShelfView === 'spines' ? 'Switch to Cover Grid' : 'Switch to Spine Ledges'}</button>
+              </div>
+              ${st.v2ShelfView === 'spines'
+                ? renderSpineLedges(visible, { badgeMode: 'none' })
+                : `<div class="grid grid-cols-2 gap-2.5">${visible.map((b) => `
+                    <button type="button" data-v2-open-card="${esc(b.id)}" class="rounded-2xl border p-2 text-left" style="background:var(--bs-surface);border-color:var(--bs-border);">
+                      <div class="aspect-[2/3] w-full overflow-hidden rounded-xl">${renderCoverThumb(b, false)}</div>
+                      <div class="mt-1.5 bs-serif text-[11.5px] font-semibold truncate">${esc(b.title)}</div>
+                    </button>`).join('')}</div>`
+              }
+            `}
+          </div>
+          <button type="button" data-quick-add="v2" aria-label="Add finished book" class="absolute right-4 bottom-[128px] h-10 rounded-full px-3 text-xs font-semibold text-white shadow-md" style="background:var(--bs-terracotta);">+ Add</button>
+        `;
+
+        // Persistent Contextual Print Dock (pinned above BottomNav)
+        const showDock = selectedBooks.length > 0 || counts.queued > 0 || Boolean(st.pendingPrintIds) || Boolean(st.printErrorMsg);
+        const dockHtml = showDock ? `
+          <div class="shrink-0 border-t ${pulseCls}" style="background:var(--bs-surface);border-color:var(--bs-terracotta);box-shadow:0 -8px 24px rgba(36,31,28,0.12);">
+            ${renderPrintStatusBanner('v2', st)}
+            ${st.v2DockOpen ? `
+              <div class="p-3 space-y-2.5 max-h-[410px] overflow-y-auto bs-scroller">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <p class="bs-serif text-sm font-semibold">${esc(cfg.label)} • ${selectedBooks.length}/${openSlots} filled</p>
+                    <p class="text-[11px]" style="color:var(--bs-ink-muted);">Grab from jar: <strong>${esc(formatJarTally(selectedBooks))}</strong></p>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    ${cfg.mode !== '4x6' ? `<button type="button" data-v2-peel-toggle="1" class="rounded-full border px-2.5 py-1 text-[11px] font-semibold" style="background:${st.v2PeelMode ? 'var(--bs-terracotta-soft)' : 'var(--bs-canvas)'};border-color:${st.v2PeelMode ? 'var(--bs-terracotta)' : 'var(--bs-border)'};color:${st.v2PeelMode ? 'var(--bs-terracotta)' : 'var(--bs-ink)'};">${st.v2PeelMode ? 'Done Peeling ✓' : 'Mark Peeled'}</button>` : ''}
+                    <button type="button" data-v2-dock-toggle="1" class="rounded-full border px-2.5 py-1 text-[11px] font-semibold" style="border-color:var(--bs-border);">▼</button>
+                  </div>
+                </div>
+                ${st.v2PeelMode ? `<p class="rounded-xl px-2.5 py-1.5 text-[11px]" style="background:var(--bs-terracotta-soft);">Tap spots below to mark peeled (no ink) or restore them.</p>` : ''}
+                ${renderSheetGrid(st, { peelMode: st.v2PeelMode, interactivePeel: true })}
+                <div class="flex gap-2">
+                  <button type="button" data-v2-print-sheet="1" ${selectedBooks.length ? '' : 'disabled'} class="min-h-[42px] flex-1 rounded-xl text-xs font-semibold text-white disabled:opacity-40" style="background:var(--bs-terracotta);">Print Sheet (${selectedBooks.length})</button>
+                  <button type="button" data-act="save-pdf-fallback" class="min-h-[42px] rounded-xl border px-3 text-xs font-semibold" style="background:var(--bs-canvas);border-color:var(--bs-border);">Save File</button>
+                </div>
+              </div>
+            ` : `
+              <div class="px-3 py-2 flex items-center justify-between gap-2">
+                <button type="button" data-v2-dock-toggle="1" class="flex items-center gap-2 min-w-0 flex-1 text-left">
+                  <div class="flex -space-x-2 shrink-0">
+                    ${selectedBooks.slice(0, 3).map((b) => `<span class="inline-block h-7 w-5 rounded border border-white overflow-hidden shadow-xs" style="background:${esc(b.spineColor)}"></span>`).join('') || `<span class="inline-block h-7 w-5 rounded border border-dashed" style="border-color:var(--bs-ink-muted);"></span>`}
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-[11.5px] font-semibold truncate">${selectedBooks.length} of ${openSlots} spots • ${esc(cfg.short)}</p>
+                    <p class="text-[10.5px] truncate" style="color:var(--bs-ink-muted);">Jar: ${esc(formatJarTally(selectedBooks))}</p>
+                  </div>
+                </button>
+                <button type="button" data-v2-dock-toggle="1" class="shrink-0 min-h-[38px] rounded-full px-3 text-[11.5px] font-semibold text-white" style="background:var(--bs-terracotta);">Review &amp; Print (${selectedBooks.length}) ▲</button>
+              </div>
+            `}
+          </div>
+        ` : '';
+
+        // Contextual Slide-Up Book Card Sheet inside phone frame
+        let sheetOverlay = '';
+        if (st.v2ModalBookId) {
+          const bk = st.books.find((b) => b.id === st.v2ModalBookId);
+          if (bk) {
+            const onSheet = st.selectedPrintIds.includes(bk.id);
+            sheetOverlay = `
+              <div class="absolute inset-0 z-20 flex flex-col justify-end" style="background:rgba(36,31,28,0.42);">
+                <div class="rounded-t-[24px] border-t flex flex-col max-h-[86%] overflow-hidden" style="background:var(--bs-surface);border-color:var(--bs-border);box-shadow:0 -12px 32px rgba(24,20,18,0.25);">
+                  <div class="px-4 py-2.5 border-b flex items-center justify-between gap-2 shrink-0" style="border-color:var(--bs-border);">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      ${renderMiniWrapPair(bk)}
+                      <div class="min-w-0">
+                        <h3 class="bs-serif text-sm font-semibold truncate">${esc(bk.title)}</h3>
+                        <p class="text-[11px]" style="color:var(--bs-ink-muted);">${esc(bk.author)} • ${TIER_PLAIN[bk.thicknessTier]}</p>
+                      </div>
+                    </div>
+                    <button type="button" data-v2-close-card="1" aria-label="Close book card" class="h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold" style="color:var(--bs-ink-muted);">✕</button>
+                  </div>
+                  <div class="px-4 pt-2 shrink-0">
+                    <div class="grid grid-cols-2 gap-1 rounded-xl border p-0.5 text-xs font-semibold" style="background:var(--bs-canvas);border-color:var(--bs-border);">
+                      <button type="button" data-v2-modal-tab="wrap" class="min-h-[32px] rounded-lg" style="background:${st.v2ModalTab === 'wrap' ? 'var(--bs-surface)' : 'transparent'};color:${st.v2ModalTab === 'wrap' ? 'var(--bs-terracotta)' : 'var(--bs-ink-muted)'};">Wrap &amp; Print</button>
+                      <button type="button" data-v2-modal-tab="notes" class="min-h-[32px] rounded-lg" style="background:${st.v2ModalTab === 'notes' ? 'var(--bs-surface)' : 'transparent'};color:${st.v2ModalTab === 'notes' ? 'var(--bs-terracotta)' : 'var(--bs-ink-muted)'};">Notes &amp; Quotes</button>
+                    </div>
+                  </div>
+                  <div class="bs-scroller flex-1 overflow-y-auto px-4 py-3 space-y-3 text-xs">
+                    ${st.v2ModalTab === 'wrap' ? `
+                      ${renderFlatWrapPreview(bk)}
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="font-semibold">Quick Spine Color</span>
+                        <div class="flex gap-1.5">
+                          ${bk.paletteSwatches.map((sw) => `<button type="button" data-v2-swatch="${esc(sw)}" class="h-7 w-7 rounded-full border-2" style="background:${esc(sw)};border-color:${bk.spineColor === sw ? 'var(--bs-terracotta)' : 'var(--bs-border)'};"></button>`).join('')}
+                        </div>
+                      </div>
+                      <button type="button" data-v2-full-customizer="${esc(bk.id)}" class="w-full min-h-[38px] rounded-xl border font-semibold" style="background:var(--bs-canvas);border-color:var(--bs-border);">Full Spine / Back / Front Editor ›</button>
+                      ${bk.status === 'printed' ? `<button type="button" data-v2-shelve-one="${esc(bk.id)}" class="w-full min-h-[42px] rounded-xl font-semibold text-white" style="background:var(--bs-sage);">Tap NFC / Mark Shelved ✓</button>` : ''}
+                    ` : `
+                      <p style="color:var(--bs-ink-muted);">${esc(bk.goodreadsReview)}</p>
+                      ${bk.quotes.map((q) => `<blockquote class="rounded-xl border-l-2 px-2.5 py-1.5 bs-serif italic" style="background:var(--bs-canvas);border-left-color:var(--bs-terracotta);">“${esc(q)}”</blockquote>`).join('')}
+                      <form data-quote-form="${esc(bk.id)}" class="flex gap-1.5">
+                        <input type="text" placeholder="Add quote or memory..." class="flex-1 min-h-[36px] rounded-xl border px-2.5 text-xs" style="background:var(--bs-canvas);border-color:var(--bs-border);" />
+                        <button type="submit" class="h-9 px-3 rounded-xl font-semibold text-white" style="background:var(--bs-terracotta);">Add</button>
+                      </form>
+                    `}
+                  </div>
+                  <div class="px-4 py-2.5 border-t flex items-center justify-between gap-2 shrink-0" style="border-color:var(--bs-border);">
+                    ${bk.status === 'queued' ? `
+                      <button type="button" data-v2-select-modal="${esc(bk.id)}" class="min-h-[40px] flex-1 rounded-xl border px-3 text-xs font-semibold" style="background:${onSheet ? 'var(--bs-sage-soft)' : 'var(--bs-canvas)'};border-color:${onSheet ? 'var(--bs-sage)' : 'var(--bs-border)'};color:${onSheet ? 'var(--bs-sage)' : 'var(--bs-ink)'};">${onSheet ? 'On Sheet ✓ (Remove)' : '+ Stage on Sheet'}</button>
+                    ` : `<button type="button" data-v2-requeue="${esc(bk.id)}" class="min-h-[40px] flex-1 rounded-xl border px-3 text-xs font-semibold" style="border-color:var(--bs-border);">Reprint Cover</button>`}
+                    <button type="button" data-v2-close-card="1" class="min-h-[40px] rounded-xl px-4 text-xs font-semibold text-white" style="background:var(--bs-terracotta);">Done</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }
+        }
+
+        container.innerHTML = `
+          ${mainView}
+          ${dockHtml}
+          <nav aria-label="V2 navigation" class="shrink-0 border-t px-2 py-1.5 grid grid-cols-2 gap-1 text-[11px]" style="background:var(--bs-surface);border-color:var(--bs-border);">
+            <button type="button" data-v2-nav-shelf="1" class="min-h-[42px] rounded-xl font-semibold" style="background:var(--bs-terracotta-soft);color:var(--bs-terracotta);">Shelf &amp; Print Prep</button>
+            <button type="button" data-v2-nav-dock="1" class="min-h-[42px] rounded-xl font-semibold" style="color:var(--bs-ink-muted);">${st.v2DockOpen ? 'Hide Sheet Dock' : `Open Sheet (${selectedBooks.length})`}</button>
+          </nav>
+          ${sheetOverlay}
+        `;
+
+        document.getElementById('v2-tap-badge').textContent = `Taps: ${st.taps}`;
+        document.getElementById('v2-screen-badge').textContent = st.v2ModalBookId ? 'Book Card Sheet' : st.v2DockOpen ? 'Expanded Print Dock' : `Shelf (${st.v2Tab})`;
+
+        // Wire V2 events
+        container.querySelectorAll('[data-v2-cycle-paper]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          st.sheetMode = st.sheetMode === '4x6' ? 'avery-94237' : '4x6';
+          st.selectedPrintIds = st.selectedPrintIds.slice(0, getOpenSlots(st));
+          renderPhone('v2');
+        }));
+        container.querySelectorAll('[data-v2-toggle-search]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.v2SearchOpen = !st.v2SearchOpen; if (!st.v2SearchOpen) st.v2Search = ''; renderPhone('v2');
+        }));
+        const sIn = container.querySelector('#v2-search-input');
+        if (sIn) sIn.addEventListener('input', (e) => { st.v2Search = e.target.value; renderPhone('v2'); document.getElementById('v2-search-input')?.focus(); });
+        container.querySelectorAll('[data-v2-tab]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.v2Tab = b.getAttribute('data-v2-tab'); renderPhone('v2');
+        }));
+        container.querySelectorAll('[data-v2-shelved-view]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.v2ShelfView = st.v2ShelfView === 'spines' ? 'grid' : 'spines'; renderPhone('v2');
+        }));
+        container.querySelectorAll('[data-v2-fill]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          const candidates = st.books.filter((x) => x.status === 'queued').map((x) => x.id);
+          st.selectedPrintIds = candidates.slice(0, openSlots);
+          renderPhone('v2');
+        }));
+        container.querySelectorAll('[data-v2-clear]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.selectedPrintIds = []; renderPhone('v2');
+        }));
+        container.querySelectorAll('[data-v2-select]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          const id = b.getAttribute('data-v2-select');
+          if (st.selectedPrintIds.includes(id)) st.selectedPrintIds = st.selectedPrintIds.filter((x) => x !== id);
+          else if (st.selectedPrintIds.length < openSlots) st.selectedPrintIds.push(id);
+          else showToast(`Sheet full (${openSlots} open spots)`);
+          renderPhone('v2');
+        }));
+        container.querySelectorAll('[data-v2-open-card],[data-book-id]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          st.v2ModalBookId = b.getAttribute('data-v2-open-card') || b.getAttribute('data-book-id');
+          st.v2ModalTab = 'wrap';
+          renderPhone('v2');
+        }));
+        container.querySelectorAll('[data-v2-close-card]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.v2ModalBookId = null; renderPhone('v2');
+        }));
+        container.querySelectorAll('[data-v2-modal-tab]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.v2ModalTab = b.getAttribute('data-v2-modal-tab'); renderPhone('v2');
+        }));
+        container.querySelectorAll('[data-v2-swatch]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          const bk = st.books.find((x) => x.id === st.v2ModalBookId);
+          if (bk) { bk.spineColor = b.getAttribute('data-v2-swatch'); if (!st.checkedIds.includes(bk.id)) st.checkedIds.push(bk.id); }
+          renderPhone('v2');
+        }));
+        container.querySelectorAll('[data-v2-full-customizer]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); openCustomizerDialog('v2', b.getAttribute('data-v2-full-customizer'));
+        }));
+        container.querySelectorAll('[data-v2-select-modal]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          const id = b.getAttribute('data-v2-select-modal');
+          if (st.selectedPrintIds.includes(id)) st.selectedPrintIds = st.selectedPrintIds.filter((x) => x !== id);
+          else if (st.selectedPrintIds.length < openSlots) st.selectedPrintIds.push(id);
+          renderPhone('v2');
+        }));
+        container.querySelectorAll('[data-v2-shelve-one]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          const bk = st.books.find((x) => x.id === b.getAttribute('data-v2-shelve-one'));
+          if (bk) bk.status = 'shelved';
+          st.v2ModalBookId = null;
+          renderPhone('v2');
+          showToast(`Put "${bk?.title}" on Shelf ✓`, 'sage');
+        }));
+        container.querySelectorAll('[data-v2-requeue]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          const id = b.getAttribute('data-v2-requeue');
+          const bk = st.books.find((x) => x.id === id);
+          if (bk) bk.status = 'queued';
+          if (!st.selectedPrintIds.includes(id) && st.selectedPrintIds.length < openSlots) st.selectedPrintIds.push(id);
+          st.v2ModalBookId = null;
+          st.v2Tab = 'queued';
+          renderPhone('v2');
+        }));
+        container.querySelectorAll('[data-v2-bulk-shelve]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          st.books.filter((x) => x.status === 'printed').forEach((x) => { x.status = 'shelved'; });
+          renderPhone('v2');
+          showToast('Marked all printed covers shelved ✓', 'sage');
+        }));
+        container.querySelectorAll('[data-v2-dock-toggle],[data-v2-nav-dock]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.v2DockOpen = !st.v2DockOpen; renderPhone('v2');
+        }));
+        container.querySelectorAll('[data-v2-nav-shelf]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.v2DockOpen = false; renderPhone('v2');
+        }));
+        container.querySelectorAll('[data-v2-peel-toggle]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.v2PeelMode = !st.v2PeelMode; renderPhone('v2');
+        }));
+        container.querySelectorAll('[data-peel-slot]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          const idx = Number(b.getAttribute('data-peel-slot'));
+          if (st.usedSlots.includes(idx)) st.usedSlots = st.usedSlots.filter((x) => x !== idx);
+          else st.usedSlots.push(idx);
+          st.selectedPrintIds = st.selectedPrintIds.slice(0, getOpenSlots(st));
+          renderPhone('v2');
+        }));
+        container.querySelectorAll('[data-sheet-book]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); openCustomizerDialog('v2', b.getAttribute('data-sheet-book'));
+        }));
+        container.querySelectorAll('[data-v2-print-sheet]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          openSafetyDialog('v2', st.selectedPrintIds, 'Ready to Print Sheet?', `${selectedBooks.length} cover(s) on ${cfg.label}`);
+        }));
+        container.querySelectorAll('[data-quick-add]').forEach((b) => b.addEventListener('click', () => { countTap(st); openQuickAddDialog('v2'); }));
+        wireCommonHandlers('v2', container);
+      }
+
+      // ---------- Render Version 3: Smart-Default Express Flow ----------
+      function renderV3(container) {
+        const st = phones.v3;
+        const cfg = getPaperConfig(st);
+        const openSlots = getOpenSlots(st);
+        const queuedBooks = st.books.filter((b) => b.status === 'queued');
+        const expressBatch = queuedBooks.slice(0, openSlots);
+        const pulseCls = st.recoveryHighlight ? 'bs-recovery-highlight' : '';
+
+        let bodyHtml = '';
+
+        if (st.v3Screen === 'shelf') {
+          const filtered = st.books.filter((b) => {
+            if (st.v3Filter !== 'all' && b.status !== st.v3Filter) return false;
+            const q = st.v3Search.trim().toLowerCase();
+            return !q || b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q);
+          });
+
+          bodyHtml = `
+            <header class="shrink-0 px-3.5 pt-3 pb-2.5 border-b" style="background:rgba(246,242,233,0.96);border-color:var(--bs-border);">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="bs-serif text-[19px] font-semibold leading-none">My Shelf</h2>
+                  <p class="text-[11px] mt-0.5" style="color:var(--bs-ink-muted);">Smart-Default Express • ${esc(cfg.short)}</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <div class="inline-flex rounded-xl border p-0.5 text-[11px]" style="background:var(--bs-surface);border-color:var(--bs-border);">
+                    <button type="button" data-v3-view="spines" class="rounded-lg px-2 py-1 font-semibold" style="background:${st.v3ShelfView === 'spines' ? 'var(--bs-terracotta-soft)' : 'transparent'};color:${st.v3ShelfView === 'spines' ? 'var(--bs-terracotta)' : 'var(--bs-ink-muted)'};">Spines</button>
+                    <button type="button" data-v3-view="grid" class="rounded-lg px-2 py-1 font-semibold" style="background:${st.v3ShelfView === 'grid' ? 'var(--bs-terracotta-soft)' : 'transparent'};color:${st.v3ShelfView === 'grid' ? 'var(--bs-terracotta)' : 'var(--bs-ink-muted)'};">Covers</button>
+                  </div>
+                  <button type="button" data-v3-toggle-search="1" aria-label="Search books" class="h-8 w-8 rounded-full border flex items-center justify-center text-xs" style="background:${st.v3SearchOpen ? 'var(--bs-terracotta-soft)' : 'var(--bs-surface)'};border-color:var(--bs-border);">🔍</button>
+                </div>
+              </div>
+              ${st.v3SearchOpen ? `<input type="search" id="v3-search-input" value="${esc(st.v3Search)}" placeholder="Search title or author..." class="mt-2 w-full min-h-[34px] rounded-xl border px-3 text-xs" style="background:var(--bs-surface);border-color:var(--bs-border);" />` : ''}
+            </header>
+
+            <div class="bs-scroller flex-1 overflow-y-auto px-3.5 py-3 space-y-3">
+              ${st.distractionBanner ? `<div class="rounded-xl border px-3 py-2 text-[11px]" style="background:var(--bs-sage-soft);border-color:var(--bs-sage);">Welcome back! Your next batch of ${expressBatch.length} auto-styled covers is still ready below.</div>` : ''}
+
+              <!-- Workshop "Recommended for Your Books" Express Hero -->
+              ${expressBatch.length ? `
+                <section aria-label="Next print batch ready" class="rounded-2xl border p-3.5 space-y-2.5 ${pulseCls}" style="background:var(--bs-surface);border-color:var(--bs-sage);">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold" style="background:var(--bs-sage-soft);color:var(--bs-sage);">Auto-Styled • Ready to Print</span>
+                    <span class="text-[11px] font-medium" style="color:var(--bs-ink-muted);">${esc(cfg.short)} (${openSlots} open)</span>
+                  </div>
+                  <div class="flex items-center gap-2.5">
+                    <div class="flex -space-x-1.5 shrink-0">
+                      ${expressBatch.slice(0, 4).map((b) => `<div class="rounded border border-white shadow-xs overflow-hidden">${renderMiniWrapPair(b)}</div>`).join('')}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <p class="text-[13px] font-semibold leading-tight">${expressBatch.length} cover${expressBatch.length === 1 ? '' : 's'} → ${esc(cfg.short)}</p>
+                      <p class="text-[11px] mt-0.5 truncate" style="color:var(--bs-ink-muted);">Grab: <strong>${esc(formatJarTally(expressBatch))}</strong></p>
+                    </div>
+                  </div>
+                  <button type="button" data-v3-express-print="1" class="min-h-[44px] w-full rounded-xl text-xs font-semibold text-white" style="background:var(--bs-terracotta);">
+                    Print Next ${expressBatch.length} Cover${expressBatch.length === 1 ? '' : 's'}
+                  </button>
+                  <button type="button" data-v3-open-studio="1" class="w-full text-center text-[11px] font-semibold underline" style="color:var(--bs-ink-muted);">Customize Sheet Spots in Print Studio ›</button>
+                </section>
+              ` : `
+                <div class="rounded-2xl border p-3 text-xs font-semibold" style="background:var(--bs-sage-soft);border-color:var(--bs-sage);color:var(--bs-sage);">
+                  All caught up! Add a finished read anytime to auto-prep its cover.
+                </div>
+              `}
+
+              <!-- 1-Tap Horizontal Filter Chips -->
+              <div class="flex gap-1.5 overflow-x-auto pb-0.5 text-[11px]">
+                ${[
+                  ['all', `All (${st.books.length})`],
+                  ['queued', `Ready (${queuedBooks.length})`],
+                  ['printed', `Needs NFC (${st.books.filter(b => b.status === 'printed').length})`],
+                  ['shelved', `Shelved (${st.books.filter(b => b.status === 'shelved').length})`],
+                ].map(([fKey, fLbl]) => {
+                  const act = st.v3Filter === fKey;
+                  return `<button type="button" data-v3-filter="${fKey}" class="shrink-0 rounded-full border px-2.5 py-1 font-semibold" style="background:${act ? 'var(--bs-terracotta-soft)' : 'var(--bs-surface)'};border-color:${act ? 'var(--bs-terracotta)' : 'var(--bs-border)'};color:${act ? 'var(--bs-terracotta)' : 'var(--bs-ink-muted)'};">${fLbl}</button>`;
+                }).join('')}
+              </div>
+
+              ${st.v3ShelfView === 'spines'
+                ? renderSpineLedges(filtered)
+                : `<div class="grid grid-cols-2 gap-2.5">
+                    ${filtered.map((b) => `
+                      <button type="button" data-book-id="${esc(b.id)}" class="rounded-2xl border p-2 text-left flex flex-col gap-1.5" style="background:var(--bs-surface);border-color:var(--bs-border);">
+                        <div class="relative aspect-[2/3] w-full overflow-hidden rounded-xl">${renderCoverThumb(b, false)}
+                          ${b.status !== 'shelved' ? `<span class="absolute bottom-1.5 right-1.5 rounded-full px-2 py-0.5 text-[9.5px] font-semibold" style="background:${b.status === 'printed' ? 'var(--bs-sage-soft)' : 'var(--bs-terracotta-soft)'};color:${b.status === 'printed' ? 'var(--bs-sage)' : 'var(--bs-terracotta)'};">${b.status === 'printed' ? 'Wrap & Pair' : 'Ready'}</span>` : ''}
+                        </div>
+                        <div class="bs-serif text-[12px] font-semibold leading-tight line-clamp-2">${esc(b.title)}</div>
+                        <div class="text-[10.5px] truncate" style="color:var(--bs-ink-muted);">${esc(b.author)}</div>
+                      </button>
+                    `).join('')}
+                  </div>`
+              }
+            </div>
+
+            <button type="button" data-quick-add="v3" aria-label="Add finished book" class="absolute right-4 bottom-[70px] h-11 rounded-full px-3.5 text-xs font-semibold text-white shadow-lg" style="background:var(--bs-terracotta);">+ Add Book</button>
+          `;
+        } else if (st.v3Screen === 'card') {
+          const book = st.books.find((b) => b.id === st.v3ActiveBookId) || st.books[0];
+          const pillText = book.status === 'shelved' ? 'On Your Shelf ✓' : book.status === 'printed' ? 'Printed • Tap NFC' : 'Ready to Print';
+          const nextSpot = getFirstOpenSlotNumber(st);
+
+          bodyHtml = `
+            <header class="shrink-0 px-3.5 py-2.5 border-b flex items-center justify-between gap-2" style="background:var(--bs-surface);border-color:var(--bs-border);">
+              <button type="button" data-v3-back="1" class="min-h-[34px] rounded-full px-2 text-xs font-semibold" style="color:var(--bs-ink-muted);">← Shelf</button>
+              <span class="rounded-full px-2.5 py-1 text-[11px] font-semibold" style="background:${book.status === 'queued' ? 'var(--bs-terracotta-soft)' : 'var(--bs-sage-soft)'};color:${book.status === 'queued' ? 'var(--bs-terracotta)' : 'var(--bs-sage)'};">${pillText}</span>
+            </header>
+
+            <div class="bs-scroller flex-1 overflow-y-auto px-3.5 py-3 space-y-3">
+              <article class="rounded-2xl border overflow-hidden" style="background:var(--bs-surface);border-color:var(--bs-border);">
+                ${render3DBookHero(book)}
+                <div class="px-3.5 pb-3.5 text-center space-y-2">
+                  <h2 class="bs-serif text-[18px] font-semibold leading-tight">${esc(book.title)}</h2>
+                  <p class="text-xs" style="color:var(--bs-ink-muted);">${esc(book.author)}</p>
+                  <div class="flex justify-center gap-1">
+                    ${[3.5, 4.0, 4.5, 5.0].map((r) => `<button type="button" data-v3-rate="${r}" class="bs-mono rounded-full border px-2 py-0.5 text-[10.5px]" style="background:${book.rating === r ? 'var(--bs-terracotta-soft)' : 'var(--bs-canvas)'};border-color:${book.rating === r ? 'var(--bs-terracotta)' : 'var(--bs-border)'};color:${book.rating === r ? 'var(--bs-terracotta)' : 'var(--bs-ink-muted)'};">★${r.toFixed(1)}</button>`).join('')}
+                  </div>
+                </div>
+              </article>
+
+              <!-- Workshop "My Book Style" Smart-Default Summary Bar -->
+              <button type="button" data-v3-tweak="${esc(book.id)}" class="w-full rounded-2xl border px-3.5 py-2.5 flex items-center justify-between gap-2 text-left" style="background:var(--bs-surface);border-color:var(--bs-border);">
+                <div class="min-w-0">
+                  <p class="text-xs font-semibold">Wrap Style (Auto-Matched)</p>
+                  <p class="text-[11px] truncate" style="color:var(--bs-ink-muted);">${TIER_PLAIN[book.thicknessTier]} blank · ${BACK_STYLE_LABELS[book.backCoverStyle || 'quote']} · ${esc(cfg.short)}</p>
+                </div>
+                <span class="text-xs font-semibold shrink-0" style="color:var(--bs-terracotta);">Tweak ›</span>
+              </button>
+
+              <!-- Notes & Quotes Cozy Card -->
+              <section class="rounded-2xl border p-3.5 space-y-2 text-xs" style="background:var(--bs-surface);border-color:var(--bs-border);">
+                <p class="bs-mono text-[10px] uppercase tracking-wider" style="color:var(--bs-ink-muted);">Reading Notes &amp; Quotes</p>
+                <p style="color:var(--bs-ink);">${esc(book.goodreadsReview)}</p>
+                ${book.quotes.map((q) => `<blockquote class="rounded-xl border-l-2 px-2.5 py-1.5 bs-serif italic" style="background:var(--bs-canvas);border-left-color:var(--bs-terracotta);">“${esc(q)}”</blockquote>`).join('')}
+                <form data-quote-form="${esc(book.id)}" class="flex gap-1.5 pt-1">
+                  <input type="text" placeholder="Add quote..." class="flex-1 min-h-[36px] rounded-xl border px-2.5 text-xs" style="background:var(--bs-canvas);border-color:var(--bs-border);" />
+                  <button type="submit" class="h-9 px-3 rounded-xl font-semibold text-white" style="background:var(--bs-terracotta);">Save</button>
+                </form>
+              </section>
+
+              <!-- Native <details> Escape Hatch for Manual Status Override -->
+              <div class="bs-accordion">
+                <details>
+                  <summary>More Options (Status &amp; Reprint)</summary>
+                  <div class="px-3.5 pb-3 grid grid-cols-3 gap-1.5 text-[11px]">
+                    ${[['queued', 'Waiting'], ['printed', 'Printed'], ['shelved', 'Shelved']].map(([sv, sl]) => `
+                      <button type="button" data-v3-status="${sv}" class="min-h-[34px] rounded-xl border font-semibold" style="background:${book.status === sv ? 'var(--bs-terracotta-soft)' : 'var(--bs-canvas)'};border-color:${book.status === sv ? 'var(--bs-terracotta)' : 'var(--bs-border)'};">${sl}</button>
+                    `).join('')}
+                  </div>
+                </details>
+              </div>
+            </div>
+
+            ${book.status !== 'shelved' ? `
+              <div class="shrink-0 border-t px-3.5 py-2.5 space-y-1.5 ${pulseCls}" style="background:var(--bs-surface);border-color:var(--bs-border);">
+                ${book.status === 'queued' ? `
+                  <p class="text-[10.5px] text-center" style="color:var(--bs-ink-muted);">Prints on ${nextSpot ? `Spot #${nextSpot}` : 'new sheet'} of ${esc(cfg.short)} • Grab <strong>1 ${TIER_PLAIN[book.thicknessTier]} blank</strong></p>
+                  <button type="button" data-v3-print-one="${esc(book.id)}" class="min-h-[44px] w-full rounded-xl text-xs font-semibold text-white" style="background:var(--bs-terracotta);">Print This Cover Now</button>
+                ` : `
+                  <button type="button" data-v3-shelve-one="${esc(book.id)}" class="min-h-[44px] w-full rounded-xl text-xs font-semibold text-white" style="background:var(--bs-sage);">Tap NFC / Put on Shelf ✓</button>
+                `}
+              </div>
+            ` : ''}
+          `;
+        } else {
+          // V3 Print Studio fallback view
+          const batchIds = expressBatch.map((b) => b.id);
+          st.selectedPrintIds = batchIds;
+          bodyHtml = `
+            <header class="shrink-0 px-3.5 pt-3 pb-2.5 border-b flex items-center justify-between" style="background:var(--bs-surface);border-color:var(--bs-border);">
+              <div>
+                <h2 class="bs-serif text-[18px] font-semibold leading-none">Print Studio</h2>
+                <p class="text-[11px] mt-0.5" style="color:var(--bs-ink-muted);">Auto-packed ${batchIds.length} covers</p>
+              </div>
+              <button type="button" data-v3-back="1" class="rounded-full border px-3 py-1 text-xs font-semibold" style="border-color:var(--bs-border);">← Express Shelf</button>
+            </header>
+            <div class="bs-scroller flex-1 overflow-y-auto px-3.5 py-3 space-y-3">
+              ${renderSheetGrid(st)}
+              <button type="button" data-v3-express-print="1" ${batchIds.length ? '' : 'disabled'} class="min-h-[46px] w-full rounded-2xl text-xs font-semibold text-white disabled:opacity-40" style="background:var(--bs-terracotta);">Quick Check Before Ink (${batchIds.length})</button>
+            </div>
+          `;
+        }
+
+        const banner = renderPrintStatusBanner('v3', st);
+        container.innerHTML = `
+          ${bodyHtml}
+          <div class="shrink-0 mt-auto">${banner}</div>
+          <nav aria-label="V3 navigation" class="shrink-0 border-t px-2 py-1.5 grid grid-cols-3 gap-1 text-[11px]" style="background:var(--bs-surface);border-color:var(--bs-border);">
+            <button type="button" data-v3-nav="shelf" class="min-h-[42px] rounded-xl font-semibold" style="background:${st.v3Screen === 'shelf' ? 'var(--bs-terracotta-soft)' : 'transparent'};color:${st.v3Screen === 'shelf' ? 'var(--bs-terracotta)' : 'var(--bs-ink-muted)'};">Express Shelf</button>
+            <button type="button" data-v3-nav="print" class="min-h-[42px] rounded-xl font-semibold" style="background:${st.v3Screen === 'print' ? 'var(--bs-terracotta-soft)' : 'transparent'};color:${st.v3Screen === 'print' ? 'var(--bs-terracotta)' : 'var(--bs-ink-muted)'};">Print Sheet</button>
+            <button type="button" data-v3-nav="card" class="min-h-[42px] rounded-xl font-semibold" style="background:${st.v3Screen === 'card' ? 'var(--bs-terracotta-soft)' : 'transparent'};color:${st.v3Screen === 'card' ? 'var(--bs-terracotta)' : 'var(--bs-ink-muted)'};">Book Card</button>
+          </nav>
+        `;
+
+        document.getElementById('v3-tap-badge').textContent = `Taps: ${st.taps}`;
+        document.getElementById('v3-screen-badge').textContent = st.v3Screen === 'shelf' ? 'Express Shelf' : st.v3Screen === 'card' ? 'Express Book Card' : 'Print Sheet';
+
+        // Wire V3 events
+        container.querySelectorAll('[data-v3-nav]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.v3Screen = b.getAttribute('data-v3-nav'); renderPhone('v3');
+        }));
+        container.querySelectorAll('[data-v3-view]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.v3ShelfView = b.getAttribute('data-v3-view'); renderPhone('v3');
+        }));
+        container.querySelectorAll('[data-v3-toggle-search]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.v3SearchOpen = !st.v3SearchOpen; if (!st.v3SearchOpen) st.v3Search = ''; renderPhone('v3');
+        }));
+        const sIn = container.querySelector('#v3-search-input');
+        if (sIn) sIn.addEventListener('input', (e) => { st.v3Search = e.target.value; renderPhone('v3'); document.getElementById('v3-search-input')?.focus(); });
+        container.querySelectorAll('[data-v3-filter]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.v3Filter = b.getAttribute('data-v3-filter'); renderPhone('v3');
+        }));
+        container.querySelectorAll('[data-v3-open-studio]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.v3Screen = 'print'; renderPhone('v3');
+        }));
+        container.querySelectorAll('[data-v3-express-print]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          const ids = expressBatch.map((x) => x.id);
+          openSafetyDialog('v3', ids, 'Quick Check Before Ink', `Auto-styled ${ids.length} cover(s) • Tap any tile to tweak`);
+        }));
+        container.querySelectorAll('[data-book-id]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.v3ActiveBookId = b.getAttribute('data-book-id'); st.v3Screen = 'card'; renderPhone('v3');
+        }));
+        container.querySelectorAll('[data-v3-back]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.v3Screen = 'shelf'; renderPhone('v3');
+        }));
+        container.querySelectorAll('[data-v3-tweak]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); openCustomizerDialog('v3', b.getAttribute('data-v3-tweak'));
+        }));
+        container.querySelectorAll('[data-v3-rate]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          const bk = st.books.find((x) => x.id === st.v3ActiveBookId);
+          if (bk) bk.rating = Number(b.getAttribute('data-v3-rate'));
+          renderPhone('v3');
+        }));
+        container.querySelectorAll('[data-v3-status]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          const bk = st.books.find((x) => x.id === st.v3ActiveBookId);
+          if (bk) bk.status = b.getAttribute('data-v3-status');
+          renderPhone('v3');
+        }));
+        container.querySelectorAll('[data-v3-print-one]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          openSafetyDialog('v3', [b.getAttribute('data-v3-print-one')], 'Quick Check Before Ink', '1-tap Express Pre-Flight');
+        }));
+        container.querySelectorAll('[data-v3-shelve-one]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st);
+          const bk = st.books.find((x) => x.id === b.getAttribute('data-v3-shelve-one'));
+          if (bk) bk.status = 'shelved';
+          renderPhone('v3');
+          showToast(`Put "${bk?.title}" on Shelf ✓`, 'sage');
+        }));
+        container.querySelectorAll('[data-sheet-book]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); openCustomizerDialog('v3', b.getAttribute('data-sheet-book'));
+        }));
+        container.querySelectorAll('[data-quick-add]').forEach((b) => b.addEventListener('click', () => { countTap(st); openQuickAddDialog('v3'); }));
+        wireCommonHandlers('v3', container);
+      }
+
+      function wireCommonHandlers(versionKey, container) {
+        const st = phones[versionKey];
+        container.querySelectorAll('[data-act="confirm-printed"]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); confirmPendingPrint(versionKey);
+        }));
+        container.querySelectorAll('[data-act="dismiss-pending"]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.pendingPrintIds = null; renderPhone(versionKey); showToast('Kept sheet intact — nothing marked printed');
+        }));
+        container.querySelectorAll('[data-act="dismiss-error"]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.printErrorMsg = null; renderPhone(versionKey);
+        }));
+        container.querySelectorAll('[data-act="save-pdf-fallback"]').forEach((b) => b.addEventListener('click', () => {
+          countTap(st); st.printErrorMsg = null; renderPhone(versionKey);
+          showToast('Saved 100%-scale print PDF to Downloads ✓', 'sage');
+        }));
+        container.querySelectorAll('[data-quote-form]').forEach((form) => form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const input = form.querySelector('input');
+          const txt = input?.value.trim();
+          if (!txt) return;
+          countTap(st);
+          const bk = st.books.find((x) => x.id === form.getAttribute('data-quote-form'));
+          if (bk) bk.quotes.push(txt);
+          renderPhone(versionKey);
+          showToast('Saved favorite quote ✓', 'sage');
+        }));
+      }
+
+      function renderPhone(versionKey) {
+        const el = document.getElementById('phone-' + versionKey);
+        if (!el) return;
+        if (versionKey === 'v1') renderV1(el);
+        else if (versionKey === 'v2') renderV2(el);
+        else renderV3(el);
+      }
+
+      function renderAllPhones() {
+        renderPhone('v1');
+        renderPhone('v2');
+        renderPhone('v3');
+      }
+
+      // ---------- Top Workbench Controls ----------
+      function updateViewControls() {
+        document.querySelectorAll('.view-btn').forEach((btn) => {
+          const active = btn.getAttribute('data-view') === globalState.viewMode;
+          btn.style.background = active ? 'var(--primary)' : 'transparent';
+          btn.style.color = active ? 'var(--primary-foreground)' : 'var(--muted-foreground)';
+        });
+        const grid = document.getElementById('phones-grid');
+        const cols = { v1: document.getElementById('col-v1'), v2: document.getElementById('col-v2'), v3: document.getElementById('col-v3') };
+        if (globalState.viewMode === 'all') {
+          grid.className = 'grid grid-cols-1 lg:grid-cols-3 gap-6 items-start justify-items-center';
+          Object.values(cols).forEach((c) => c.classList.remove('hidden'));
+        } else {
+          grid.className = 'grid grid-cols-1 gap-6 items-start justify-items-center';
+          Object.entries(cols).forEach(([k, c]) => {
+            if (k === globalState.viewMode) c.classList.remove('hidden');
+            else c.classList.add('hidden');
+          });
+        }
+      }
+
+      document.querySelectorAll('.view-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          globalState.viewMode = btn.getAttribute('data-view');
+          updateViewControls();
+        });
+      });
+
+      document.getElementById('btn-cycle-paper').addEventListener('click', (e) => {
+        globalState.paperIdx = (globalState.paperIdx + 1) % PAPER_PRESETS.length;
+        const p = PAPER_PRESETS[globalState.paperIdx];
+        e.target.textContent = p.btnText;
+        ['v1', 'v2', 'v3'].forEach((k) => {
+          phones[k].sheetMode = p.mode;
+          phones[k].usedSlots = [...p.usedSlots];
+          phones[k].selectedPrintIds = phones[k].selectedPrintIds.slice(0, getOpenSlots(phones[k]));
+        });
+        renderAllPhones();
+        showToast(`Switched all 3 phones to ${p.label}`);
+      });
+
+      document.getElementById('btn-toggle-error').addEventListener('click', (e) => {
+        globalState.simulateError = !globalState.simulateError;
+        e.target.setAttribute('aria-pressed', String(globalState.simulateError));
+        e.target.textContent = `Printer Error Sim: ${globalState.simulateError ? 'On' : 'Off'}`;
+        e.target.style.borderColor = globalState.simulateError ? '#B85D3B' : '';
+        showToast(globalState.simulateError ? 'Next print on any phone will simulate an offline inkjet error' : 'Printer error simulation turned off');
+      });
+
+      document.getElementById('btn-distraction').addEventListener('click', () => {
+        ['v1', 'v2', 'v3'].forEach((k) => {
+          const st = phones[k];
+          st.v1ArrangeMode = false;
+          st.v1ArrangeSelectedId = null;
+          st.v2PeelMode = false;
+          st.distractionBanner = true;
+          st.recoveryHighlight = true;
+        });
+        renderAllPhones();
+        showToast('Simulated 2-min text interruption — check each phone’s recovery cue');
+        setTimeout(() => {
+          ['v1', 'v2', 'v3'].forEach((k) => { phones[k].recoveryHighlight = false; });
+          renderAllPhones();
+        }, 2600);
+      });
+
+      document.getElementById('btn-reset-all').addEventListener('click', () => {
+        phones.v1 = createInitialPhoneState('v1');
+        phones.v2 = createInitialPhoneState('v2');
+        phones.v3 = createInitialPhoneState('v3');
+        renderAllPhones();
+        showToast('Reset all 3 prototypes & tap counters', 'sage');
+      });
+
+      updateViewControls();
+      renderAllPhones();
+    })();
+  </script>
+</body>
+</html>

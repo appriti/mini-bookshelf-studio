@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bookshelf Studio — UX Redesign Mocks Gallery &amp; Comparison Stage</title>
+  <style>
+    :root {
+      --bs-canvas: #F6F2E9;
+      --bs-surface: #FFFDF9;
+      --bs-ledge: #E5DCCB;
+      --bs-ink: #241F1C;
+      --bs-ink-muted: #6B6259;
+      --bs-terracotta: #B85D3B;
+      --bs-terracotta-soft: #F2E2DA;
+      --bs-sage: #5E7261;
+      --bs-sage-soft: #EDF3EE;
+      --bs-border: #E6DFD3;
+
+      --bs-font-serif: "Fraunces", Georgia, Cambria, "Times New Roman", serif;
+      --bs-font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --bs-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+      --bs-shadow-sm: 0 2px 10px rgba(36, 31, 28, 0.05);
+      --bs-shadow-md: 0 10px 28px rgba(36, 31, 28, 0.09);
+      --bs-radius-lg: 20px;
+      --bs-radius-md: 14px;
+      --bs-radius-pill: 9999px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bs-canvas);
+      color: var(--bs-ink);
+      font-family: var(--bs-font-sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    :where(a, button, summary, [tabindex]):focus-visible {
+      outline: 2px solid var(--bs-ink);
+      outline-offset: 2px;
+    }
+
+    h1, h2, h3 {
+      margin: 0;
+      font-family: var(--bs-font-serif);
+      color: var(--bs-ink);
+      text-wrap: balance;
+    }
+
+    p {
+      margin: 0;
+      text-wrap: pretty;
+    }
+
+    .font-serif { font-family: var(--bs-font-serif); }
+    .font-mono { font-family: var(--bs-font-mono); }
+
+    /* Top Header */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 253, 249, 0.94);
+      border-bottom: 1px solid var(--bs-border);
+      backdrop-filter: blur(8px);
+    }
+
+    .header-inner {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .brand-block {
+      min-width: 260px;
+      flex: 1 1 380px;
+    }
+
+    .eyebrow-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .eyebrow-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: var(--bs-radius-pill);
+      border: 1px solid var(--bs-border);
+      background: var(--bs-canvas);
+      font-family: var(--bs-font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--bs-ink-muted);
+      letter-spacing: 0.02em;
+    }
+
+    .eyebrow-pill.sage {
+      background: var(--bs-sage-soft);
+      border-color: rgba(94, 114, 97, 0.35);
+      color: var(--bs-sage);
+    }
+
+    .brand-title {
+      font-size: clamp(1.25rem, 1.8vw, 1.65rem);
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      line-height: 1.15;
+    }
+
+    .brand-subtitle {
+      margin-top: 4px;
+      font-size: 13px;
+      color: var(--bs-ink-muted);
+      max-width: 72ch;
+    }
+
+    .header-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Mode Switcher */
+    .mode-switcher {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 14px;
+      border: 1px solid var(--bs-border);
+      background: var(--bs-canvas);
+    }
+
+    .mode-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--bs-ink-muted);
+      font-family: var(--bs-font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .mode-btn:hover {
+      color: var(--bs-ink);
+      background: rgba(255, 253, 249, 0.7);
+    }
+
+    .mode-btn[aria-pressed="true"] {
+      background: var(--bs-terracotta);
+      color: #FFFDF9;
+      box-shadow: 0 2px 8px rgba(184, 93, 59, 0.25);
+    }
+
+    .btn-outline,
+    .btn-primary,
+    .btn-sage {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 12px;
+      font-family: var(--bs-font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.14s ease, background-color 0.16s ease, border-color 0.16s ease;
+    }
+
+    .btn-outline {
+      background: var(--bs-surface);
+      border: 1px solid var(--bs-border);
+      color: var(--bs-ink);
+    }
+
+    .btn-outline:hover {
+      background: var(--bs-canvas);
+      border-color: #CFC4B2;
+    }
+
+    .btn-primary {
+      background: var(--bs-terracotta);
+      border: 1px solid var(--bs-terracotta);
+      color: #FFFDF9;
+    }
+
+    .btn-primary:hover {
+      background: #A34E2F;
+      border-color: #A34E2F;
+    }
+
+    .btn-sage {
+      background: var(--bs-sage-soft);
+      border: 1px solid rgba(94, 114, 97, 0.35);
+      color: var(--bs-sage);
+    }
+
+    .btn-sage:hover {
+      background: #E2ECE4;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+
+    /* Main Container */
+    .page-main {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* Offline / file:// notice */
+    .notice-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 16px;
+      border-radius: var(--bs-radius-md);
+      border: 1px solid var(--bs-border);
+      background: var(--bs-surface);
+      font-size: 12.5px;
+      color: var(--bs-ink-muted);
+    }
+
+    .notice-strip strong {
+      color: var(--bs-ink);
+    }
+
+    /* Gallery Cards Grid */
+    .gallery-section[hidden],
+    .stage-section[hidden] {
+      display: none;
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .section-head h2 {
+      font-size: 1.2rem;
+      font-weight: 600;
+    }
+
+    .section-head p {
+      font-size: 13px;
+      color: var(--bs-ink-muted);
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    @media (max-width: 1080px) {
+      .gallery-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .mock-card {
+      background: var(--bs-surface);
+      border: 1px solid var(--bs-border);
+      border-radius: var(--bs-radius-lg);
+      box-shadow: var(--bs-shadow-sm);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .mock-card.is-selected {
+      border-color: var(--bs-terracotta);
+      box-shadow: 0 8px 24px rgba(184, 93, 59, 0.12);
+    }
+
+    .mock-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .mock-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: var(--bs-radius-pill);
+      font-family: var(--bs-font-mono);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .mock-badge.primary {
+      background: var(--bs-terracotta-soft);
+      color: var(--bs-terracotta);
+    }
+
+    .mock-badge.calm {
+      background: var(--bs-sage-soft);
+      color: var(--bs-sage);
+    }
+
+    .mock-badge.power {
+      background: var(--bs-ledge);
+      color: var(--bs-ink);
+    }
+
+    .mock-filename {
+      font-family: var(--bs-font-mono);
+      font-size: 11px;
+      color: var(--bs-ink-muted);
+      background: var(--bs-canvas);
+      border: 1px solid var(--bs-border);
+      padding: 3px 8px;
+      border-radius: 8px;
+    }
+
+    .mock-card h3 {
+      font-size: 1.15rem;
+      line-height: 1.25;
+    }
+
+    .mock-thesis {
+      font-size: 13px;
+      color: var(--bs-ink-muted);
+    }
+
+    .mock-bullets {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 12.5px;
+      color: var(--bs-ink);
+    }
+
+    .mock-bullets li::marker {
+      color: var(--bs-terracotta);
+    }
+
+    .mock-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: auto;
+      padding-top: 4px;
+    }
+
+    .meta-chip {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: var(--bs-radius-pill);
+      background: var(--bs-canvas);
+      border: 1px solid var(--bs-border);
+      color: var(--bs-ink-muted);
+    }
+
+    .mock-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--bs-border);
+    }
+
+    /* Live Embedded Stage */
+    .stage-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: var(--bs-radius-lg) var(--bs-radius-lg) 0 0;
+      border: 1px solid var(--bs-border);
+      border-bottom: none;
+      background: var(--bs-surface);
+    }
+
+    .stage-selector {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .stage-tab {
+      appearance: none;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 12px;
+      border: 1px solid var(--bs-border);
+      background: var(--bs-canvas);
+      color: var(--bs-ink-muted);
+      font-family: var(--bs-font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .stage-tab[aria-selected="true"] {
+      background: var(--bs-terracotta-soft);
+      border-color: var(--bs-terracotta);
+      color: var(--bs-terracotta);
+    }
+
+    .single-stage-wrap {
+      border: 1px solid var(--bs-border);
+      border-radius: 0 0 var(--bs-radius-lg) var(--bs-radius-lg);
+      background: #ECE5D8;
+      overflow: hidden;
+      box-shadow: var(--bs-shadow-md);
+    }
+
+    .single-iframe {
+      display: block;
+      width: 100%;
+      height: 890px;
+      border: 0;
+      background: var(--bs-canvas);
+    }
+
+    /* Side-by-Side 3-Up Stage */
+    .three-up-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 1340px) {
+      .three-up-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .frame-panel {
+      background: var(--bs-surface);
+      border: 1px solid var(--bs-border);
+      border-radius: var(--bs-radius-lg);
+      overflow: hidden;
+      box-shadow: var(--bs-shadow-sm);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .frame-panel-head {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--bs-border);
+      background: var(--bs-surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .frame-panel-title {
+      font-family: var(--bs-font-serif);
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+
+    .frame-panel-sub {
+      font-size: 11.5px;
+      color: var(--bs-ink-muted);
+      margin-top: 2px;
+    }
+
+    .frame-standalone-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--bs-border);
+      background: var(--bs-canvas);
+      color: var(--bs-terracotta);
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .frame-standalone-link:hover {
+      background: var(--bs-terracotta-soft);
+      border-color: var(--bs-terracotta);
+    }
+
+    .three-up-iframe {
+      display: block;
+      width: 100%;
+      height: 890px;
+      border: 0;
+      background: var(--bs-canvas);
+    }
+
+    /* Comparison Highlights Table */
+    .compare-card {
+      background: var(--bs-surface);
+      border: 1px solid var(--bs-border);
+      border-radius: var(--bs-radius-lg);
+      box-shadow: var(--bs-shadow-sm);
+      padding: 20px;
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+      margin-top: 12px;
+      border: 1px solid var(--bs-border);
+      border-radius: var(--bs-radius-md);
+    }
+
+    table.compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 760px;
+      font-size: 12.5px;
+      text-align: left;
+    }
+
+    .compare-table th,
+    .compare-table td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--bs-border);
+      vertical-align: top;
+    }
+
+    .compare-table thead th {
+      background: var(--bs-canvas);
+      font-family: var(--bs-font-serif);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--bs-ink);
+    }
+
+    .compare-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .compare-table tbody th {
+      font-weight: 600;
+      color: var(--bs-ink);
+      background: rgba(246, 242, 233, 0.45);
+      width: 180px;
+    }
+
+    .tag-inline {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      font-family: var(--bs-font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      margin-right: 4px;
+    }
+
+    .tag-terracotta {
+      background: var(--bs-terracotta-soft);
+      color: var(--bs-terracotta);
+    }
+
+    .tag-sage {
+      background: var(--bs-sage-soft);
+      color: var(--bs-sage);
+    }
+
+    /* 5-Min Usability Checklist */
+    .checklist-details {
+      margin-top: 16px;
+      border: 1px solid var(--bs-border);
+      border-radius: var(--bs-radius-md);
+      background: var(--bs-canvas);
+    }
+
+    .checklist-details summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 46px;
+      padding: 10px 14px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .checklist-details summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .checklist-details summary::before {
+      content: "▸";
+      display: inline-block;
+      color: var(--bs-terracotta);
+      transition: transform 0.2s ease;
+    }
+
+    .checklist-details[open] summary::before {
+      transform: rotate(90deg);
+    }
+
+    .checklist-body {
+      padding: 0 16px 14px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+    }
+
+    .check-step {
+      background: var(--bs-surface);
+      border: 1px solid var(--bs-border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 12px;
+    }
+
+    .check-step strong {
+      display: block;
+      font-family: var(--bs-font-mono);
+      font-size: 11px;
+      color: var(--bs-terracotta);
+      margin-bottom: 3px;
+    }
+
+    .site-footer {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 0 20px 28px;
+      font-size: 12px;
+      color: var(--bs-ink-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .site-footer a {
+      color: var(--bs-terracotta);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .site-footer a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <div class="eyebrow-row">
+          <span class="eyebrow-pill sage">Bookshelf Studio • UX Redesign Lab</span>
+          <span class="eyebrow-pill">Offline Ready • 375×740 Android</span>
+        </div>
+        <h1 class="brand-title">V2+ Unified Craft Desk &amp; Two Edge-Case Redesign Mocks</h1>
+        <p class="brand-subtitle">
+          Built on the <strong>V2 Split-Context Quick-Prep</strong> direction to resolve every audit gap (Workshop, 10-Sticker PLS504, NFC Off, Uniform Size, Calendar/Year/Arrange, zero split-tap ambiguity) and test both radical-calm and high-volume batch extremes.
+        </p>
+      </div>
+
+      <div class="header-controls">
+        <div class="mode-switcher" role="group" aria-label="View mode switcher">
+          <button type="button" class="mode-btn" data-view-mode="gallery-single" aria-pressed="true">Gallery + Single Preview</button>
+          <button type="button" class="mode-btn" data-view-mode="single" aria-pressed="false">Single Full-Height</button>
+          <button type="button" class="mode-btn" data-view-mode="three-up" aria-pressed="false">Side-by-Side 3-Up</button>
+        </div>
+        <a href="../redesign-evaluation-report.md" target="_blank" rel="noopener" class="btn-sage">Evaluation Report ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-main">
+    <div class="notice-strip" role="note">
+      <span>
+        <strong>Tip for local <code>file://</code> browsing:</strong> All three prototypes work completely offline in the embedded stage below. If your browser restricts local nested frames, use any <strong>Open Standalone Tab ↗</strong> button to launch that mock directly.
+      </span>
+      <button type="button" id="reload-frames-btn" class="btn-outline">Reload Embedded Frames</button>
+    </div>
+
+    <!-- Gallery Cards -->
+    <section id="gallery-section" class="gallery-section" aria-label="Mock redesign gallery cards">
+      <div class="section-head">
+        <div>
+          <h2>Compare the 3 Working Mock Redesigns</h2>
+          <p>Select any card to focus it in the live embedded stage, or open it in a dedicated standalone tab.</p>
+        </div>
+      </div>
+      <div id="gallery-grid" class="gallery-grid"></div>
+    </section>
+
+    <!-- Single Full-Height Live Embedded Stage -->
+    <section id="single-stage-section" class="stage-section" aria-label="Single full-height live preview stage">
+      <div class="stage-toolbar">
+        <div id="single-stage-tabs" class="stage-selector" role="tablist" aria-label="Choose mock to preview"></div>
+        <div class="header-controls">
+          <a id="single-standalone-link" href="mock-1-v2-unified-desk.html" target="_blank" rel="noopener" class="btn-primary">
+            Open Standalone Tab ↗
+          </a>
+        </div>
+      </div>
+      <div class="single-stage-wrap">
+        <iframe
+          id="single-preview-iframe"
+          class="single-iframe"
+          src="mock-1-v2-unified-desk.html"
+          title="Live interactive Bookshelf Studio redesign mock"
+        ></iframe>
+      </div>
+    </section>
+
+    <!-- Side-by-Side 3-Up Phone Stage -->
+    <section id="three-up-section" class="stage-section" aria-label="Side-by-side 3-up phone stage" hidden>
+      <div class="section-head">
+        <div>
+          <h2>Side-by-Side 3-Up Live Stage</h2>
+          <p>Interact with all three workbenches in parallel, or pop any column into its own tab.</p>
+        </div>
+      </div>
+      <div id="three-up-grid" class="three-up-grid"></div>
+    </section>
+
+    <!-- Compact Comparison Highlights Table -->
+    <section class="compare-card" aria-label="Comparison highlights across the 3 mocks">
+      <div class="section-head">
+        <div>
+          <h2>Design Comparison Highlights</h2>
+          <p>How each mock resolves V2’s gaps and tests a distinct ADHD crafting hypothesis.</p>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>Dimension</th>
+              <th>Mock 1: V2+ Unified Craft Desk</th>
+              <th>Mock 2: Edge Case A — Ultra-Calm</th>
+              <th>Mock 3: Edge Case B — Batch Pipeline Hub</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>Target Archetype</th>
+              <td><span class="tag-inline tag-terracotta">Primary</span> Everyday crafter printing 1–10 books per session</td>
+              <td><span class="tag-inline tag-sage">Edge A</span> Overwhelmed / anxious beginner wanting one clear step at a time</td>
+              <td><span class="tag-inline tag-terracotta">Edge B</span> Power-crafter clearing a 20–80 book Goodreads backlog</td>
+            </tr>
+            <tr>
+              <th>Bottom Navigation</th>
+              <td>3 tabs: <strong>Shelf</strong> (badge) · <strong>Print Sheet</strong> · <strong>Workshop</strong></td>
+              <td>2 tabs + center action: <strong>Bookcase</strong> · <strong>Tap Book</strong> (or + Add) · <strong>Craft Lane</strong></td>
+              <td>3 tabs: <strong>Pipeline</strong> · <strong>Shelf</strong> · <strong>Workshop</strong> (with Blank Jar stock)</td>
+            </tr>
+            <tr>
+              <th>Split-Tap Fix</th>
+              <td>Card tap = Book Card Sheet; dedicated <code>44×44px</code> top-right <code>+ / ✓</code> stage button; <code>+ Add</code> in header</td>
+              <td>Every Bookcase tap opens calm Journal Card; sheet selection happens inside Step 1 (<code>52px</code> rows)</td>
+              <td>Left selection checkbox vs. main row tap → Book Card Sheet</td>
+            </tr>
+            <tr>
+              <th>Print Sheet &amp; Paper Modes</th>
+              <td>Slim collapsible Print Dock + dedicated Print Sheet view; <code>8-Sticker</code>, <code>10-Sticker PLS504</code>, <code>4×6</code></td>
+              <td>Zero persistent dock; linear 4-Step Craft Lane (Pick → Quick Peek → Paper &amp; Pre-Flight → Wrap &amp; Pair)</td>
+              <td>Multi-sheet auto-partitioner (Sheet #1 partial, Sheet #2 fresh...) with auto-advance after print check</td>
+            </tr>
+            <tr>
+              <th>Book Card Depth</th>
+              <td>Slide-up 3-tab sheet (<code>Wrap &amp; Print</code> · <code>Journal &amp; Quotes</code> · <code>NFC &amp; Details</code>) + 3D hero + <code>Prev/Next</code></td>
+              <td>Full-screen Journal-First Card (3D hero, half-star rating, quotes, NFC/status, 1 bottom CTA)</td>
+              <td>Slide-up V2+ sheet + Rapid-Fire NFC Pairing Conveyor (<code>Simulate NFC Tap</code> → auto-advance)</td>
+            </tr>
+            <tr>
+              <th>Workshop &amp; 3D Blanks</th>
+              <td>Full Bambu A1 Mini / P1S hub, live progress, Restock plates, Goodreads import, Cover sync, My Book Style</td>
+              <td>Calm Workshop drawer inside Craft Lane header (1-tap Restock, Goodreads, Covers, My Book Style)</td>
+              <td>Full Workshop + live <strong>Blank Jar Inventory</strong> (+/- stock) synced with To-Print shortage alerts</td>
+            </tr>
+            <tr>
+              <th>App Modes &amp; Recovery</th>
+              <td>NFC On/Off, Assorted/Uniform sizes, <code>/t/:tagId</code> sim, auto-exit Arrange/Peel + pulse banner</td>
+              <td>NFC On/Off, Assorted/Uniform sizes, <code>/t/:tagId</code> sim, prominent <strong>Where You Left Off</strong> bookmark</td>
+              <td>NFC On/Off (collapses to 1-tap Wrap &amp; Shelve), Uniform sizes, +8 Goodreads stress test (28+ books)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <details class="checklist-details">
+        <summary>5-Minute Side-by-Side Usability Checklist (for Live Testing)</summary>
+        <div class="checklist-body">
+          <div class="check-step">
+            <strong>MIN 1 · HALF-USED SHEET</strong>
+            Switch paper to <code>10-Sticker PLS504 · 2 Peeled</code>. Verify peeled spots are unmistakable and try marking Spot #3 peeled.
+          </div>
+          <div class="check-step">
+            <strong>MIN 2 · ZERO SPLIT-TAP ERRORS</strong>
+            Inspect one book's quote, then stage 4 covers for print. Watch whether card taps ever misfire between staging and inspecting.
+          </div>
+          <div class="check-step">
+            <strong>MIN 3 · DISTRACTION RECOVERY</strong>
+            Click <code>Simulate 2-Min Distraction</code> mid-flow. Check whether you immediately see what step you were on and which blanks to grab.
+          </div>
+          <div class="check-step">
+            <strong>MIN 4 · ERROR &amp; MODE TOGGLES</strong>
+            Test <code>Printer Error Sim: On</code> → <code>Save Print File Instead</code>, then toggle <code>NFC: Off</code> and <code>Sizes: Uniform</code>.
+          </div>
+          <div class="check-step">
+            <strong>MIN 5 · NFC &amp; BACKLOG SCALE</strong>
+            Test <code>Tap #007</code> / <code>Tap #042</code> in Mocks 1–2, then test <code>+ Import 8 Goodreads Books</code> &amp; Rapid-Fire NFC in Mock 3.
+          </div>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>Bookshelf Studio UX Architecture • Self-contained HTML/CSS/JS</span>
+    <span>
+      Baseline prototypes: <a href="../shelf-bookcard-prototypes.html" target="_blank" rel="noopener">V1 / V2 / V3 Prototypes ↗</a>
+      &nbsp;·&nbsp;
+      Spec: <a href="../shelf-bookcard-ux-versions.md" target="_blank" rel="noopener">UX Versions Doc ↗</a>
+    </span>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      function esc(val) {
+        return String(val ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      const MOCKS = [
+        {
+          id: 'mock-1',
+          badge: 'Mock 1 · V2+ Primary',
+          badgeClass: 'primary',
+          shortTitle: 'Mock 1: V2+ Unified Craft Desk',
+          title: 'V2+ Unified Craft Desk',
+          file: 'mock-1-v2-unified-desk.html',
+          thesis: 'Fleshes out every V2 gap into a complete 3-tab app while keeping the persistent Print Dock and preserving Shelf scroll.',
+          bullets: [
+            '3-tab BottomNav (Shelf, Print Sheet, Workshop) with zero dock redundancy',
+            'Dedicated 44×44px top-right stage toggle eliminates split-tap confusion',
+            'Restores Year pills, Calendar, Arrange mode, 3D hero, rating, NFC, and Prev/Next proofing'
+          ],
+          chips: ['Balanced Everyday Flow', '10-Sticker PLS504', 'NFC /t/:tagId Sim']
+        },
+        {
+          id: 'mock-2',
+          badge: 'Mock 2 · Edge Case A',
+          badgeClass: 'calm',
+          shortTitle: 'Mock 2: Ultra-Calm Studio',
+          title: 'Ultra-Calm One-Thing-At-A-Time',
+          file: 'mock-2-edge-calm-minimal.html',
+          thesis: 'Strips away persistent docks and multi-panel density in favor of a serene Bookcase and a linear 4-step Craft Lane wizard.',
+          bullets: [
+            '2-tab + center Tap Book NFC nav leaves maximum vertical breathing room',
+            'Prominent "Where You Left Off" sage bookmark on 2-min distraction',
+            '52px single-column rows & 1-by-1 Quick Peek + Wrap & Pair craft cards'
+          ],
+          chips: ['Anti-Overwhelm', '4-Step Wizard', 'Zero Dock Clutter']
+        },
+        {
+          id: 'mock-3',
+          badge: 'Mock 3 · Edge Case B',
+          badgeClass: 'power',
+          shortTitle: 'Mock 3: Batch Pipeline Hub',
+          title: 'Power-Crafter Batch Pipeline Hub',
+          file: 'mock-3-edge-batch-hub.html',
+          thesis: 'Built for 20–28+ book Goodreads backlogs with live 3D blank-jar shortage alerts, multi-sheet packing, and rapid-fire NFC.',
+          bullets: [
+            '4-stage pipeline: To Print → Multi-Sheet Planner → Wrap & NFC → Done',
+            'Live Blank Jar Inventory (+/-) flags shortages & launches Bambu restock plates',
+            'Auto-partitions 12+ books across Sheet #1, #2+ and runs Rapid-Fire NFC Conveyor'
+          ],
+          chips: ['20–28+ Books Scale', 'Blank Jar Sync', 'Rapid-Fire NFC']
+        }
+      ];
+
+      const state = {
+        viewMode: 'gallery-single', // 'gallery-single' | 'single' | 'three-up'
+        activeMockId: 'mock-1'
+      };
+
+      const gallerySection = document.getElementById('gallery-section');
+      const singleStageSection = document.getElementById('single-stage-section');
+      const threeUpSection = document.getElementById('three-up-section');
+      const galleryGrid = document.getElementById('gallery-grid');
+      const singleStageTabs = document.getElementById('single-stage-tabs');
+      const singlePreviewIframe = document.getElementById('single-preview-iframe');
+      const singleStandaloneLink = document.getElementById('single-standalone-link');
+      const threeUpGrid = document.getElementById('three-up-grid');
+      const reloadFramesBtn = document.getElementById('reload-frames-btn');
+
+      function getActiveMock() {
+        return MOCKS.find((m) => m.id === state.activeMockId) || MOCKS[0];
+      }
+
+      function renderGallery() {
+        galleryGrid.innerHTML = MOCKS.map((m) => {
+          const selected = m.id === state.activeMockId && state.viewMode !== 'three-up';
+          return `
+            <article class="mock-card ${selected ? 'is-selected' : ''}">
+              <div class="mock-card-top">
+                <span class="mock-badge ${esc(m.badgeClass)}">${esc(m.badge)}</span>
+                <span class="mock-filename">${esc(m.file)}</span>
+              </div>
+              <div>
+                <h3>${esc(m.title)}</h3>
+                <p class="mock-thesis">${esc(m.thesis)}</p>
+              </div>
+              <ul class="mock-bullets">
+                ${m.bullets.map((b) => `<li>${esc(b)}</li>`).join('')}
+              </ul>
+              <div class="mock-meta-row">
+                ${m.chips.map((c) => `<span class="meta-chip">${esc(c)}</span>`).join('')}
+              </div>
+              <div class="mock-actions">
+                <button type="button" class="btn-outline" data-focus-mock="${esc(m.id)}">
+                  ${selected ? 'Previewing Below' : 'Preview in Stage'}
+                </button>
+                <a href="${esc(m.file)}" target="_blank" rel="noopener" class="btn-primary">
+                  Open Standalone Tab ↗
+                </a>
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        galleryGrid.querySelectorAll('[data-focus-mock]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.activeMockId = btn.getAttribute('data-focus-mock');
+            if (state.viewMode === 'three-up') {
+              state.viewMode = 'gallery-single';
+            }
+            syncUI(true);
+            singleStageSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
+        });
+      }
+
+      function renderSingleTabs() {
+        singleStageTabs.innerHTML = MOCKS.map((m) => {
+          const active = m.id === state.activeMockId;
+          return `
+            <button
+              type="button"
+              role="tab"
+              aria-selected="${active ? 'true' : 'false'}"
+              class="stage-tab"
+              data-stage-mock="${esc(m.id)}"
+            >${esc(m.shortTitle)}</button>
+          `;
+        }).join('');
+
+        singleStageTabs.querySelectorAll('[data-stage-mock]').forEach((tab) => {
+          tab.addEventListener('click', () => {
+            state.activeMockId = tab.getAttribute('data-stage-mock');
+            syncUI(true);
+          });
+        });
+      }
+
+      function renderThreeUp() {
+        if (threeUpGrid.dataset.rendered === '1') return;
+        threeUpGrid.innerHTML = MOCKS.map((m) => `
+          <div class="frame-panel">
+            <div class="frame-panel-head">
+              <div>
+                <div class="frame-panel-title">${esc(m.shortTitle)}</div>
+                <div class="frame-panel-sub">${esc(m.file)}</div>
+              </div>
+              <a href="${esc(m.file)}" target="_blank" rel="noopener" class="frame-standalone-link">
+                Open Standalone Tab ↗
+              </a>
+            </div>
+            <iframe
+              class="three-up-iframe"
+              src="${esc(m.file)}"
+              title="${esc(m.shortTitle)}"
+            ></iframe>
+          </div>
+        `).join('');
+        threeUpGrid.dataset.rendered = '1';
+      }
+
+      function syncUI(reloadSingleSrc) {
+        document.querySelectorAll('[data-view-mode]').forEach((btn) => {
+          btn.setAttribute('aria-pressed', String(btn.getAttribute('data-view-mode') === state.viewMode));
+        });
+
+        gallerySection.hidden = state.viewMode === 'single';
+        singleStageSection.hidden = state.viewMode === 'three-up';
+        threeUpSection.hidden = state.viewMode !== 'three-up';
+
+        const active = getActiveMock();
+        singleStandaloneLink.setAttribute('href', active.file);
+
+        if (reloadSingleSrc || singlePreviewIframe.getAttribute('src') !== active.file) {
+          singlePreviewIframe.setAttribute('src', active.file);
+          singlePreviewIframe.setAttribute('title', active.shortTitle);
+        }
+
+        if (state.viewMode === 'three-up') {
+          renderThreeUp();
+        }
+
+        renderGallery();
+        renderSingleTabs();
+      }
+
+      document.querySelectorAll('[data-view-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.viewMode = btn.getAttribute('data-view-mode');
+          syncUI(false);
+        });
+      });
+
+      reloadFramesBtn.addEventListener('click', () => {
+        const active = getActiveMock();
+        if (state.viewMode === 'three-up') {
+          threeUpGrid.querySelectorAll('iframe').forEach((frame) => {
+            frame.src = frame.getAttribute('src');
+          });
+        } else {
+          singlePreviewIframe.src = active.file;
+        }
+      });
+
+      syncUI(false);
+    })();
+  </script>
+</body>
+</html>

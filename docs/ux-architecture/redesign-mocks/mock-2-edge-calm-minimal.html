@@ -1,0 +1,3685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bookshelf Studio — Edge Case A: Ultra-Calm One-Thing-At-A-Time</title>
+  <style>
+    :root {
+      --bg-canvas: #F6F2E9;
+      --bg-surface: #FFFDF9;
+      --bg-shelf-ledge: #E5DCCB;
+      --ink-primary: #241F1C;
+      --ink-secondary: #6B6259;
+      --accent-primary: #B85D3B;
+      --accent-soft: #F2E2DA;
+      --accent-sage: #5E7261;
+      --accent-sage-soft: #EDF3EE;
+      --border-hairline: #E6DFD3;
+
+      --font-serif: 'Fraunces', Georgia, Cambria, serif;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      line-height: 1.45;
+    }
+
+    :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+      outline: 2px solid var(--ink-primary);
+      outline-offset: 2px;
+    }
+
+    .studio-toast :where(a, button):focus-visible {
+      outline-color: #FFFDF9;
+    }
+
+    h1, h2, h3 {
+      margin: 0;
+      text-wrap: balance;
+    }
+
+    p {
+      margin: 0;
+      text-wrap: pretty;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      color: inherit;
+    }
+
+    input {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    .font-serif { font-family: var(--font-serif); }
+    .font-sans { font-family: var(--font-sans); }
+    .font-mono { font-family: var(--font-mono); }
+
+    /* Desktop Test Workbench Bar */
+    .workbench-bar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 253, 249, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .workbench-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .wb-title-wrap {
+      min-width: 240px;
+      flex: 1 1 280px;
+    }
+
+    .wb-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .wb-title {
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .wb-pill {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-canvas);
+      padding: 2px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+    }
+
+    .wb-sub {
+      margin-top: 3px;
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+
+    .wb-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .wb-btn {
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      font-size: 12px;
+      font-weight: 600;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .wb-btn:hover {
+      background: var(--bg-canvas);
+    }
+
+    .wb-btn.is-active {
+      background: var(--accent-soft);
+      border-color: var(--accent-primary);
+      color: var(--accent-primary);
+    }
+
+    .wb-btn.is-sage {
+      background: var(--accent-sage-soft);
+      border-color: var(--accent-sage);
+      color: var(--accent-sage);
+    }
+
+    .wb-btn.is-primary {
+      background: var(--accent-primary);
+      border-color: var(--accent-primary);
+      color: #FFFDF9;
+    }
+
+    .wb-btn.is-muted {
+      color: var(--ink-secondary);
+    }
+
+    .wb-taps {
+      display: inline-flex;
+      align-items: center;
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-canvas);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    /* Stage + Phone Frame */
+    .stage-main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px 16px 36px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .studio-phone {
+      width: 375px;
+      max-width: 100%;
+      height: 740px;
+      background-color: var(--bg-canvas);
+      border-radius: 36px;
+      border: 8px solid #2B2522;
+      box-shadow: 0 20px 48px rgba(36, 31, 28, 0.22);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-statusbar {
+      height: 24px;
+      padding: 4px 18px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      background: var(--bg-canvas);
+      flex-shrink: 0;
+    }
+
+    .phone-viewport {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      background: var(--bg-canvas);
+      scrollbar-width: thin;
+      scrollbar-color: #7B7064 #EDE6D8;
+      scroll-padding-top: 4.5rem;
+      scroll-padding-bottom: 5.5rem;
+    }
+
+    .phone-viewport::-webkit-scrollbar {
+      width: 5px;
+    }
+    .phone-viewport::-webkit-scrollbar-thumb {
+      background: #7B7064;
+      border-radius: 999px;
+    }
+    .phone-viewport::-webkit-scrollbar-track {
+      background: #EDE6D8;
+    }
+
+    /* Sticky Phone Header */
+    .phone-header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(246, 242, 233, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 12px 16px 10px;
+    }
+
+    .header-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .header-title {
+      font-family: var(--font-serif);
+      font-size: 22px;
+      font-weight: 600;
+      line-height: 1.1;
+      letter-spacing: -0.015em;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-circle-btn {
+      min-width: 48px;
+      min-height: 48px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .icon-circle-btn .active-dot {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--accent-primary);
+    }
+
+    .pill-action-btn {
+      min-height: 48px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill-action-btn.is-terracotta {
+      background: var(--accent-primary);
+      border-color: var(--accent-primary);
+      color: #FFFDF9;
+    }
+
+    /* Controls strip below header */
+    .filter-row {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .segmented-group {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 14px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      gap: 2px;
+    }
+
+    .seg-btn {
+      min-height: 44px;
+      padding: 0 8px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+    }
+
+    .seg-btn.is-active {
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+      box-shadow: 0 1px 2px rgba(36, 31, 28, 0.08);
+    }
+
+    .seg-btn.is-sage-active {
+      background: var(--accent-sage-soft);
+      color: var(--accent-sage);
+    }
+
+    /* Search box */
+    .search-drawer {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .search-input {
+      flex: 1;
+      min-height: 48px;
+      padding: 0 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      font-size: 14px;
+    }
+
+    /* Main Content Padding */
+    .phone-body {
+      padding: 14px 16px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Distraction Interruption Recovery Card */
+    .recovery-card {
+      border-radius: 18px;
+      border: 2px solid var(--accent-sage);
+      background: var(--accent-sage-soft);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .recovery-pulse {
+        animation: calmPulse 1.2s ease-in-out 2;
+      }
+      @keyframes calmPulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(94, 114, 97, 0.45); }
+        50% { box-shadow: 0 0 0 8px rgba(94, 114, 97, 0); }
+      }
+    }
+
+    .recovery-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent-sage);
+    }
+
+    .recovery-title {
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .recovery-meta {
+      font-size: 13px;
+      color: var(--ink-primary);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    /* Quiet Status Strip */
+    .quiet-status-strip {
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 14px;
+      border-radius: 16px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .quiet-status-strip.is-sage {
+      background: var(--accent-sage-soft);
+      border-color: rgba(94, 114, 97, 0.35);
+      color: var(--accent-sage);
+    }
+
+    .quiet-status-strip.is-warm {
+      background: var(--accent-soft);
+      border-color: rgba(184, 93, 59, 0.35);
+      color: var(--accent-primary);
+    }
+
+    /* Wooden Shelf & 3D Spines */
+    .shelf-section {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .shelf-row-wrap {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .shelf-books-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 7px;
+      padding: 8px 10px 0;
+      min-height: 152px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .shelf-books-row::-webkit-scrollbar {
+      display: none;
+    }
+
+    .spine-btn {
+      position: relative;
+      flex-shrink: 0;
+      border: none;
+      padding: 8px 3px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      transition: transform 0.15s ease;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .spine-btn, .wb-btn, .wizard-card { transition: none; }
+    }
+
+    .spine-btn:active {
+      transform: translateY(-3px);
+    }
+
+    .bs-spine-convex {
+      border-radius: 4px 4px 2px 2px;
+      box-shadow:
+        inset 3px 0 6px rgba(255, 255, 255, 0.2),
+        inset -3px 0 6px rgba(0, 0, 0, 0.22),
+        1px 2px 5px rgba(36, 31, 28, 0.2);
+    }
+
+    .bs-spine-ghost {
+      border-radius: 4px 4px 2px 2px;
+      border: 1.5px dashed rgba(107, 98, 89, 0.58);
+      box-shadow: inset 0 0 0 1px rgba(255, 253, 249, 0.45);
+    }
+
+    .bs-spine-title {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      line-height: 1.05;
+      letter-spacing: 0.01em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .spine-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .bs-shelf-ledge {
+      height: 12px;
+      border-radius: 5px;
+      background: linear-gradient(180deg, #EDE4D3 0%, #DFD3BE 55%, #C9B99F 100%);
+      box-shadow: 0 3px 6px rgba(36, 31, 28, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    }
+
+    .shelf-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+      padding: 2px 4px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* Covers Grid */
+    .covers-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .cover-card-btn {
+      text-align: left;
+      border-radius: 16px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 48px;
+    }
+
+    .cover-art-box {
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(36, 31, 28, 0.12);
+    }
+
+    .card-title-2line {
+      font-family: var(--font-serif);
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.25;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .card-author {
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      align-self: flex-start;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .status-pill.is-queued {
+      background: var(--accent-soft);
+      color: var(--accent-primary);
+    }
+
+    .status-pill.is-printed {
+      background: var(--accent-sage-soft);
+      color: var(--accent-sage);
+    }
+
+    .status-pill.is-shelved {
+      background: var(--accent-sage);
+      color: #FFFDF9;
+    }
+
+    /* Calendar View */
+    .calendar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .calendar-month-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .calendar-month-label {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-secondary);
+    }
+
+    .calendar-row-btn {
+      width: 100%;
+      min-height: 56px;
+      border-radius: 16px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+    }
+
+    /* 3D Tilted Book Hero */
+    .hero-stage {
+      display: flex;
+      justify-content: center;
+      padding: 18px 16px;
+      background: radial-gradient(circle at 50% 45%, #FFFDF9 0%, #F6F2E9 100%);
+      border-radius: 20px;
+      border: 1px solid var(--border-hairline);
+    }
+
+    .bs-3d-book {
+      display: flex;
+      align-items: stretch;
+      transform: perspective(700px) rotateY(-12deg) rotateX(2deg);
+      filter: drop-shadow(0 12px 18px rgba(36, 31, 28, 0.2));
+    }
+
+    .bs-3d-pages {
+      position: absolute;
+      inset: 3px 0 3px auto;
+      width: 5px;
+      background: repeating-linear-gradient(180deg, #FBF8F1 0px, #FBF8F1 2px, #E4DAC8 2px, #E4DAC8 3px);
+      border-left: 1px solid rgba(36, 31, 28, 0.12);
+    }
+
+    /* Journal-First Book Card */
+    .bookcard-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 12;
+      background: rgba(246, 242, 233, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .back-link-btn {
+      min-height: 48px;
+      padding: 0 12px;
+      border-radius: 14px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .surface-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 18px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .star-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .rating-btn-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .rating-step-btn {
+      min-width: 48px;
+      min-height: 48px;
+      border-radius: 14px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-canvas);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .quote-item {
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .quote-del-btn {
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-size: 14px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .quote-del-btn:hover {
+      background: var(--accent-soft);
+      color: var(--accent-primary);
+    }
+
+    .bookcard-bottom-bar {
+      position: sticky;
+      bottom: 0;
+      z-index: 12;
+      background: rgba(255, 253, 249, 0.96);
+      backdrop-filter: blur(8px);
+      border-top: 1px solid var(--border-hairline);
+      padding: 10px 14px;
+    }
+
+    /* Primary Oversized Touch Buttons (48-52px) */
+    .btn-calm-primary {
+      width: 100%;
+      min-height: 52px;
+      padding: 10px 16px;
+      border-radius: 16px;
+      border: none;
+      background: var(--accent-primary);
+      color: #FFFDF9;
+      font-size: 14.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-calm-primary:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .btn-calm-sage {
+      width: 100%;
+      min-height: 52px;
+      padding: 10px 16px;
+      border-radius: 16px;
+      border: none;
+      background: var(--accent-sage);
+      color: #FFFDF9;
+      font-size: 14.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-calm-secondary {
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 14px;
+      border-radius: 16px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      font-size: 13.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-calm-danger {
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(184, 93, 59, 0.35);
+      background: var(--accent-soft);
+      color: var(--accent-primary);
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+
+    /* 2-Tab + Center NFC Elevated BottomNav */
+    .bottom-nav {
+      flex-shrink: 0;
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border-hairline);
+      padding: 6px 12px 10px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+      position: relative;
+      z-index: 15;
+    }
+
+    .nav-tab-btn {
+      min-height: 50px;
+      border-radius: 16px;
+      border: none;
+      background: transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      position: relative;
+    }
+
+    .nav-tab-btn.is-active {
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+    }
+
+    .nav-badge {
+      position: absolute;
+      top: 5px;
+      right: 16px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--accent-primary);
+      color: #FFFDF9;
+      font-size: 10px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .nav-center-btn {
+      min-height: 52px;
+      min-width: 112px;
+      padding: 0 16px;
+      border-radius: 999px;
+      border: 3px solid var(--bg-canvas);
+      background: var(--accent-primary);
+      color: #FFFDF9;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: -18px;
+      box-shadow: 0 8px 18px rgba(184, 93, 59, 0.34);
+    }
+
+    .nav-center-btn.is-add-mode {
+      background: var(--accent-sage);
+      box-shadow: 0 8px 18px rgba(94, 114, 97, 0.34);
+    }
+
+    /* Craft Lane Wizard */
+    .wizard-progress {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .step-dots {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .step-dot {
+      min-width: 34px;
+      min-height: 44px;
+      background: transparent;
+      border: none;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .step-dot::after {
+      content: "";
+      width: 28px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--border-hairline);
+    }
+
+    .step-dot.is-current {
+      min-width: 44px;
+    }
+
+    .step-dot.is-current::after {
+      width: 40px;
+      background: var(--accent-primary);
+    }
+
+    .step-dot.is-done::after {
+      background: var(--accent-sage);
+    }
+
+    .pick-row {
+      border-radius: 18px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .pick-row.is-selected {
+      border-color: var(--accent-sage);
+      background: #F6FAF6;
+    }
+
+    .pick-toggle-btn {
+      min-width: 96px;
+      min-height: 52px;
+      padding: 0 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-canvas);
+      font-size: 13.5px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .pick-toggle-btn.is-added {
+      background: var(--accent-sage);
+      border-color: var(--accent-sage);
+      color: #FFFDF9;
+    }
+
+    .wizard-nav-row {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+      gap: 10px;
+      padding-top: 6px;
+    }
+
+    /* Swatches & Back Style Pills */
+    .swatch-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .swatch-btn {
+      min-height: 48px;
+      border-radius: 14px;
+      border: 2px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .swatch-btn.is-active {
+      border-color: var(--accent-primary);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .back-style-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .style-pill-btn {
+      min-height: 48px;
+      padding: 6px 8px;
+      border-radius: 14px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-canvas);
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .style-pill-btn.is-active {
+      background: var(--accent-soft);
+      border-color: var(--accent-primary);
+      color: var(--accent-primary);
+    }
+
+    /* Paper Sheet Grid Diagram */
+    .sheet-grid {
+      display: grid;
+      gap: 8px;
+      padding: 12px;
+      border-radius: 18px;
+      border: 1px solid var(--border-hairline);
+      background: #FCF9F2;
+    }
+
+    .sheet-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+    .sheet-grid.cols-1 { grid-template-columns: 1fr; }
+
+    .sheet-slot {
+      min-height: 52px;
+      border-radius: 12px;
+      border: 1.5px dashed var(--border-hairline);
+      background: var(--bg-surface);
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      text-align: left;
+      font-size: 11px;
+    }
+
+    .sheet-slot.is-peeled {
+      background: #ECE6DA;
+      border-style: dotted;
+      border-color: rgba(107, 98, 89, 0.45);
+      color: var(--ink-secondary);
+    }
+
+    .sheet-slot.is-filled {
+      border-style: solid;
+      border-color: var(--accent-sage);
+      background: var(--accent-sage-soft);
+    }
+
+    .tactile-check-btn {
+      width: 100%;
+      min-height: 52px;
+      padding: 10px 14px;
+      border-radius: 16px;
+      border: 1.5px solid var(--border-hairline);
+      background: var(--bg-surface);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+
+    .tactile-check-btn.is-checked {
+      background: var(--accent-sage-soft);
+      border-color: var(--accent-sage);
+    }
+
+    .tactile-box {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      border: 2px solid var(--ink-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: #FFFDF9;
+      flex-shrink: 0;
+    }
+
+    .tactile-check-btn.is-checked .tactile-box {
+      background: var(--accent-sage);
+      border-color: var(--accent-sage);
+    }
+
+    /* Native <details> Accordion (modern-web-guidance) */
+    .studio-accordion details {
+      border-radius: 16px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+    }
+
+    .studio-accordion summary {
+      list-style: none;
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      cursor: pointer;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .studio-accordion summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .studio-accordion summary::before {
+      content: "";
+      inline-size: 1.05em;
+      block-size: 1.05em;
+      flex-shrink: 0;
+      background-color: var(--ink-secondary);
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat center / contain;
+      rotate: -90deg;
+    }
+
+    .studio-accordion details[open] > summary::before {
+      rotate: 0deg;
+    }
+
+    .studio-accordion details::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      contain: layout;
+    }
+
+    .studio-accordion details:not([open])::details-content {
+      block-size: 0;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .studio-accordion summary::before {
+        transition: rotate 0.2s ease;
+      }
+      .studio-accordion details::details-content {
+        transition: block-size, content-visibility, display;
+        transition-duration: 0.28s;
+        transition-timing-function: ease-in-out;
+        transition-behavior: allow-discrete;
+      }
+    }
+
+    /* Native <dialog> Modal (modern-web-guidance) */
+    dialog.studio-dialog:modal {
+      overscroll-behavior: contain;
+      color: var(--ink-primary);
+      background: transparent;
+      border: none;
+      padding: 0;
+      max-width: 100vw;
+      max-height: 100dvh;
+    }
+
+    dialog.studio-dialog::backdrop {
+      overflow: hidden;
+      overscroll-behavior: contain;
+      background: rgba(36, 31, 28, 0.46);
+      backdrop-filter: blur(2.5px);
+    }
+
+    dialog[open].studio-dialog {
+      display: flex;
+      flex-direction: column;
+      margin: auto;
+      width: min(calc(100vw - 24px), 366px);
+      max-height: 86dvh;
+      background: var(--bg-surface);
+      border-radius: 24px;
+      border: 1px solid var(--border-hairline);
+      box-shadow: 0 24px 50px rgba(36, 31, 28, 0.28);
+      overflow: hidden;
+    }
+
+    .dialog-scroll {
+      overflow-y: auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .dialog-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--border-hairline);
+      padding-bottom: 12px;
+    }
+
+    /* Manual Popover Toast (modern-web-guidance) */
+    [popover].studio-toast {
+      position: fixed;
+      inset: 14px 0 auto 0;
+      margin-inline: auto;
+      width: min(calc(100vw - 32px), 370px);
+      padding: 10px 12px;
+      border-radius: 16px;
+      border: 1px solid var(--border-hairline);
+      background: var(--ink-primary);
+      color: #FFFDF9;
+      box-shadow: 0 12px 28px rgba(36, 31, 28, 0.26);
+      opacity: 0;
+      transform: translateY(-8px) scale(0.98);
+      font-size: 12.5px;
+    }
+
+    [popover].studio-toast:is(:popover-open, .\:popover-open) {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    @supports not selector(:popover-open) {
+      [popover].studio-toast:not(.\:popover-open) {
+        display: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      [popover].studio-toast {
+        transition: opacity 0.2s ease, transform 0.2s ease, display 0.2s, overlay 0.2s;
+        transition-behavior: allow-discrete;
+      }
+      @starting-style {
+        [popover].studio-toast:is(:popover-open, .\:popover-open) {
+          opacity: 0;
+          transform: translateY(-8px) scale(0.98);
+        }
+      }
+    }
+
+    .inclusively-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Mini Wrap Pair & Flat Preview */
+    .mini-wrap-pair {
+      display: flex;
+      height: 50px;
+      width: 44px;
+      flex-shrink: 0;
+      overflow: hidden;
+      border-radius: 6px;
+      border: 1px solid rgba(36, 31, 28, 0.18);
+    }
+
+    .flat-wrap-box {
+      border-radius: 16px;
+      border: 1px solid var(--border-hairline);
+      background: #FCF9F2;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .flat-wrap-spread {
+      display: flex;
+      height: 104px;
+      width: 100%;
+      max-width: 290px;
+      margin: 0 auto;
+      overflow: hidden;
+      border-radius: 10px;
+      border: 1px solid rgba(36, 31, 28, 0.2);
+      box-shadow: 0 4px 10px rgba(36, 31, 28, 0.08);
+    }
+
+    .progress-track {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--border-hairline);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent-primary);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Persistent Popover Toast Notification -->
+  <div role="region" aria-label="Notifications">
+    <div id="studio-toast" popover="manual" class="studio-toast">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+        <span id="toast-dot" style="width:8px;height:8px;border-radius:999px;flex-shrink:0;background:#B85D3B;"></span>
+        <span id="toast-message" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        <button id="toast-action-btn" type="button" hidden style="border:none;border-radius:8px;padding:5px 9px;font-size:11.5px;font-weight:700;background:#B85D3B;color:#FFFDF9;"></button>
+        <button type="button" popovertarget="studio-toast" popovertargetaction="hide" aria-label="Close notification" style="border:none;border-radius:8px;padding:5px 8px;font-size:11.5px;font-weight:600;background:transparent;color:#E6DFD3;">Close</button>
+      </div>
+    </div>
+    <p class="inclusively-hidden">Screen reader notifications</p>
+    <div id="toast-live-fallback" class="inclusively-hidden" aria-live="polite"></div>
+  </div>
+
+  <!-- Desktop Test Workbench Bar -->
+  <header class="workbench-bar">
+    <div class="workbench-inner">
+      <div class="wb-title-wrap">
+        <div class="wb-title-row">
+          <h1 class="wb-title">Mock 2 — Ultra-Calm One-Thing-At-A-Time Studio</h1>
+          <span class="wb-pill">Edge Case A · 375×740 Android</span>
+        </div>
+        <p class="wb-sub">
+          Anti-overwhelm craft flow: serene trophy bookcase, 1-focus 4-step wizard, zero persistent bottom docks.
+        </p>
+      </div>
+
+      <div class="wb-controls">
+        <button id="wb-paper" type="button" class="wb-btn">Paper: 8-Sticker Avery · 2 Peeled</button>
+        <button id="wb-nfc" type="button" class="wb-btn is-sage" aria-pressed="true">NFC: On</button>
+        <button id="wb-sizes" type="button" class="wb-btn" aria-pressed="false">Sizes: Assorted</button>
+        <button id="wb-error" type="button" class="wb-btn" aria-pressed="false">Printer Error Sim: Off</button>
+        <button id="wb-distraction" type="button" class="wb-btn is-primary">Simulate 2-Min Distraction</button>
+        <button id="wb-tap-007" type="button" class="wb-btn">Tap #007 Piranesi</button>
+        <button id="wb-tap-042" type="button" class="wb-btn">Tap Unclaimed #042</button>
+        <button id="wb-reset" type="button" class="wb-btn is-muted">Reset</button>
+        <span id="wb-taps-badge" class="wb-taps">Taps: 0</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Centered 375x740 Phone Stage -->
+  <main class="stage-main">
+    <div id="phone-frame" class="studio-phone" aria-label="Ultra-Calm Bookshelf Studio Android Prototype">
+      <div class="phone-statusbar">
+        <span>9:41</span>
+        <span id="phone-mode-pill" class="font-mono" style="font-size:10px;">8-Sticker · NFC On</span>
+      </div>
+
+      <div id="phone-viewport" class="phone-viewport"></div>
+
+      <nav id="phone-bottomnav" class="bottom-nav" aria-label="Primary navigation"></nav>
+    </div>
+  </main>
+
+  <!-- Native Modal Dialogs -->
+  <dialog id="workshop-dialog" class="studio-dialog" aria-labelledby="workshop-dialog-title">
+    <div id="workshop-dialog-body"></div>
+  </dialog>
+
+  <dialog id="plate-safety-dialog" class="studio-dialog" aria-labelledby="plate-safety-title">
+    <div id="plate-safety-body"></div>
+  </dialog>
+
+  <dialog id="nfc-dialog" class="studio-dialog" aria-labelledby="nfc-dialog-title">
+    <div id="nfc-dialog-body"></div>
+  </dialog>
+
+  <dialog id="addbook-dialog" class="studio-dialog" aria-labelledby="addbook-dialog-title">
+    <div id="addbook-dialog-body"></div>
+  </dialog>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ---------- Vocabulary & Presets (from src/utils/bookGeometry.ts & tokens.css) ----------
+      const TIER_PLAIN = { thin: 'Thin', standard: 'Regular', brick: 'Thick' };
+      const TIER_PX = { thin: 30, standard: 42, brick: 54 };
+      const TIER_HEIGHT = { thin: 132, standard: 138, brick: 144 };
+      const BACK_STYLE_LABELS = {
+        quote: 'Favorite Quote',
+        bookplate: 'Library Bookplate',
+        minimal: 'Minimal Back',
+      };
+
+      const PAPER_PRESETS = [
+        {
+          key: 'avery-2peeled',
+          mode: 'avery-94237',
+          label: '8-Sticker Avery',
+          short: '8-Sticker',
+          wbLabel: '8-Sticker Avery · 2 Peeled',
+          capacity: 8,
+          cols: 2,
+          usedSlots: [0, 1],
+        },
+        {
+          key: 'pls504-2peeled',
+          mode: 'letter-10up',
+          label: '10-Sticker PLS504',
+          short: '10-Sticker',
+          wbLabel: '10-Sticker PLS504 · 2 Peeled',
+          capacity: 10,
+          cols: 2,
+          usedSlots: [0, 1],
+        },
+        {
+          key: 'avery-fresh',
+          mode: 'avery-94237',
+          label: 'Fresh 8-Sticker',
+          short: '8-Sticker',
+          wbLabel: 'Fresh 8-Sticker',
+          capacity: 8,
+          cols: 2,
+          usedSlots: [],
+        },
+        {
+          key: '4x6',
+          mode: '4x6',
+          label: '4×6 Card',
+          short: '4×6 Card',
+          wbLabel: '4x6 Card',
+          capacity: 2,
+          cols: 1,
+          usedSlots: [],
+        },
+      ];
+
+      const RESTOCK_PLATES = [
+        {
+          id: 'mixed-jar',
+          title: 'Mixed Jar Restock',
+          subtitle: 'Everyday blend of Thin, Regular & Thick blanks',
+          counts: {
+            'a1-mini': { total: 18, thin: 4, standard: 10, brick: 4, est: '~5h 20m' },
+            'p1s': { total: 30, thin: 7, standard: 16, brick: 7, est: '~7h 10m' },
+          },
+        },
+        {
+          id: 'standard-only',
+          title: 'Regular Blanks Only',
+          subtitle: '250–450 page everyday fiction size',
+          counts: {
+            'a1-mini': { total: 20, thin: 0, standard: 20, brick: 0, est: '~5h 45m' },
+            'p1s': { total: 32, thin: 0, standard: 32, brick: 0, est: '~7h 30m' },
+          },
+        },
+        {
+          id: 'brick-only',
+          title: 'Thick Blanks',
+          subtitle: '450+ page epic fantasy & romance size',
+          counts: {
+            'a1-mini': { total: 14, thin: 0, standard: 0, brick: 14, est: '~5h 10m' },
+            'p1s': { total: 22, thin: 0, standard: 0, brick: 22, est: '~6h 50m' },
+          },
+        },
+      ];
+
+      const SEED_BOOKS = [
+        {
+          id: 'bk-11', title: 'Yours Truly', author: 'Abby Jimenez', pageCount: 416,
+          thicknessTier: 'standard', spineColor: '#C57D6D',
+          paletteSwatches: ['#C57D6D', '#5F7768', '#E0B59A', '#8A4E43'],
+          coverAccent: '#FAF0E2', status: 'queued', rating: 4.5,
+          finishDate: '2026-11-09', finishYear: 2026, isKindleUnlimited: false, genre: 'Romance',
+          goodreadsReview: 'Jacob Maddox writing letters is peak soft romance.',
+          quotes: ['Please feel free to reach out if you ever need someone to listen.'],
+          backCoverStyle: 'quote', nfcTagId: null,
+        },
+        {
+          id: 'bk-12', title: 'Things We Never Got Over', author: 'Lucy Score', pageCount: 572,
+          thicknessTier: 'brick', spineColor: '#4A607A',
+          paletteSwatches: ['#4A607A', '#D6895E', '#788EA8', '#2E3C4E'],
+          coverAccent: '#F8EFE0', status: 'queued', rating: 4.0,
+          finishDate: '2026-10-30', finishYear: 2026, isKindleUnlimited: true, genre: 'Romance',
+          goodreadsReview: 'Chunky small-town comfort read on KU. Knox grew on me fast!',
+          quotes: [], backCoverStyle: 'quote', nfcTagId: null,
+        },
+        {
+          id: 'bk-14', title: 'Before the Coffee Gets Cold', author: 'Toshikazu Kawaguchi', pageCount: 213,
+          thicknessTier: 'thin', spineColor: '#8C5E3C',
+          paletteSwatches: ['#8C5E3C', '#DFD2BD', '#3A322C', '#B85D3B'],
+          coverAccent: '#FAF2E3', status: 'queued', rating: 4.5,
+          finishDate: '2026-11-18', finishYear: 2026, isKindleUnlimited: false, genre: 'Magical Realism',
+          goodreadsReview: 'Quietly devastating in the best way. Keep tissues nearby.',
+          quotes: ['Water flows from high places to low places. That is the nature of gravity.'],
+          backCoverStyle: 'quote', nfcTagId: null,
+        },
+        {
+          id: 'bk-16', title: 'Irregular Witches', author: 'Sangu Mandanna', pageCount: 336,
+          thicknessTier: 'thin', spineColor: '#764B5E',
+          paletteSwatches: ['#764B5E', '#D38A5C', '#9E6E83', '#445C50'],
+          coverAccent: '#F6EBD8', status: 'queued', rating: 5.0,
+          finishDate: '2026-11-22', finishYear: 2026, isKindleUnlimited: true, genre: 'Cozy Fantasy',
+          goodreadsReview: 'Found family perfection at Nowhere House. Pure warm quilt vibes.',
+          quotes: [], backCoverStyle: 'bookplate', nfcTagId: null,
+        },
+        {
+          id: 'bk-09', title: 'The Spellshop', author: 'Sarah Beth Durst', pageCount: 384,
+          thicknessTier: 'standard', spineColor: '#48686B',
+          paletteSwatches: ['#48686B', '#C9895B', '#2F4649', '#6B8B8E'],
+          coverAccent: '#F5E7CE', status: 'printed', rating: 5.0,
+          finishDate: '2026-11-23', finishYear: 2026, isKindleUnlimited: true, genre: 'Cozy Fantasy',
+          goodreadsReview: 'Talking spider plants, blackberry jam, and island magic.',
+          quotes: ['Every shelf holds a small mercy if you know where to reach.'],
+          backCoverStyle: 'quote', nfcTagId: null,
+        },
+        {
+          id: 'bk-10', title: 'Never Lie', author: 'Freida McFadden', pageCount: 288,
+          thicknessTier: 'standard', spineColor: '#36323B',
+          paletteSwatches: ['#36323B', '#A3483A', '#675D6E', '#574E61'],
+          coverAccent: '#F2E5D7', status: 'printed', rating: 4.0,
+          finishDate: '2026-11-16', finishYear: 2026, isKindleUnlimited: true, genre: 'Thriller',
+          goodreadsReview: 'Snowed-in manor cassette tapes — eerie and compulsive.',
+          quotes: [], backCoverStyle: 'quote', nfcTagId: null,
+        },
+        {
+          id: 'bk-01', title: 'Piranesi', author: 'Susanna Clarke', pageCount: 245,
+          thicknessTier: 'thin', spineColor: '#2B4240',
+          paletteSwatches: ['#2B4240', '#5E7C76', '#8B5A3C', '#3E5E5B'],
+          coverAccent: '#EADBC0', status: 'shelved', rating: 5.0,
+          finishDate: '2026-10-18', finishYear: 2026, isKindleUnlimited: false, genre: 'Fantasy',
+          goodreadsReview: 'Pure quiet magic inside endless marble halls.',
+          quotes: ['The Beauty of the House is immeasurable; its Kindness infinite.'],
+          backCoverStyle: 'quote', nfcTagId: '007',
+        },
+        {
+          id: 'bk-02', title: 'The Midnight Library', author: 'Matt Haig', pageCount: 304,
+          thicknessTier: 'standard', spineColor: '#1E2D40',
+          paletteSwatches: ['#1E2D40', '#385A7C', '#B85D3B', '#547396'],
+          coverAccent: '#F0D794', status: 'shelved', rating: 4.5,
+          finishDate: '2026-09-29', finishYear: 2026, isKindleUnlimited: false, genre: 'Fiction',
+          goodreadsReview: 'Made me hug my own quiet life a little tighter afterward.',
+          quotes: ['Never underestimate the big importance of small things.'],
+          backCoverStyle: 'quote', nfcTagId: '002',
+        },
+        {
+          id: 'bk-03', title: 'The Housemaid', author: 'Freida McFadden', pageCount: 336,
+          thicknessTier: 'standard', spineColor: '#8B3A2B',
+          paletteSwatches: ['#8B3A2B', '#C96F4B', '#2A1D1B', '#A85746'],
+          coverAccent: '#F5E6D3', status: 'shelved', rating: 4.5,
+          finishDate: '2026-09-12', finishYear: 2026, isKindleUnlimited: true, genre: 'Thriller',
+          goodreadsReview: 'Finished in two sittings on Kindle Unlimited!',
+          quotes: [], backCoverStyle: 'minimal', nfcTagId: '003',
+        },
+        {
+          id: 'bk-04', title: 'Fourth Wing', author: 'Rebecca Yarros', pageCount: 528,
+          thicknessTier: 'brick', spineColor: '#26211F',
+          paletteSwatches: ['#26211F', '#8E5A2B', '#5A3A28', '#73573E'],
+          coverAccent: '#E7C87D', status: 'shelved', rating: 5.0,
+          finishDate: '2026-08-22', finishYear: 2026, isKindleUnlimited: true, genre: 'Fantasy',
+          goodreadsReview: 'Total adrenaline rush. Tairn and Andarna stole every scene.',
+          quotes: ['A dragon without its rider is a tragedy.'],
+          backCoverStyle: 'quote', nfcTagId: '004',
+        },
+        {
+          id: 'bk-13', title: 'The Night Circus', author: 'Erin Morgenstern', pageCount: 516,
+          thicknessTier: 'brick', spineColor: '#221E1D',
+          paletteSwatches: ['#221E1D', '#A63A2B', '#72655C', '#5C2C24'],
+          coverAccent: '#F5EDE0', status: 'shelved', rating: 5.0,
+          finishDate: '2025-11-21', finishYear: 2025, isKindleUnlimited: false, genre: 'Fantasy',
+          goodreadsReview: 'The circus arrives without warning. Lush, sensory, unforgettable.',
+          quotes: ['Secrets have power. And that power diminishes when they are shared.'],
+          backCoverStyle: 'quote', nfcTagId: '010',
+        },
+        {
+          id: 'bk-05', title: 'Book Lovers', author: 'Emily Henry', pageCount: 384,
+          thicknessTier: 'standard', spineColor: '#D67B5A',
+          paletteSwatches: ['#D67B5A', '#3F5D50', '#A35238', '#7A4231'],
+          coverAccent: '#FFF8EE', status: 'shelved', rating: 4.5,
+          finishDate: '2025-07-19', finishYear: 2025, isKindleUnlimited: false, genre: 'Romance',
+          goodreadsReview: 'Nora and Charlie banter is unmatched. Pure small-town bookshop love.',
+          quotes: [], backCoverStyle: 'quote', nfcTagId: '005',
+        },
+        {
+          id: 'bk-06', title: 'Legends & Lattes', author: 'Travis Baldree', pageCount: 318,
+          thicknessTier: 'standard', spineColor: '#6E4C36',
+          paletteSwatches: ['#6E4C36', '#B37A4C', '#4E624F', '#8F6242'],
+          coverAccent: '#F5E7CE', status: 'shelved', rating: 5.0,
+          finishDate: '2025-06-14', finishYear: 2025, isKindleUnlimited: false, genre: 'Cozy Fantasy',
+          goodreadsReview: 'Warm cinnamon rolls in book form. Zero stress, pure cozy comfort.',
+          quotes: [], backCoverStyle: 'bookplate', nfcTagId: '006',
+        },
+        {
+          id: 'bk-15', title: 'Verity', author: 'Colleen Hoover', pageCount: 336,
+          thicknessTier: 'standard', spineColor: '#5B6B5C',
+          paletteSwatches: ['#5B6B5C', '#9C4D3B', '#2B332C', '#7D4438'],
+          coverAccent: '#F3EAE0', status: 'shelved', rating: 3.5,
+          finishDate: '2025-06-02', finishYear: 2025, isKindleUnlimited: true, genre: 'Thriller',
+          goodreadsReview: 'Wild, unhinged, and impossible to put down.',
+          quotes: [], backCoverStyle: 'minimal', nfcTagId: '012',
+        },
+      ];
+
+      // ---------- State ----------
+      const state = {
+        taps: 0,
+        paperIdx: 0,
+        nfcEnabled: true,
+        bookSizeMode: 'assorted', // 'assorted' | 'standard-only'
+        defaultBackStyle: 'quote',
+        simulateError: false,
+
+        books: [],
+        usedSlots: [],
+        selectedIds: [],
+        checkedIds: [],
+
+        activeTab: 'bookcase', // 'bookcase' | 'craft'
+        bookcaseYear: '2026', // '2026' | '2025' | 'all'
+        bookcaseView: 'spines', // 'spines' | 'covers' | 'calendar'
+        searchOpen: false,
+        searchQuery: '',
+        activeBookId: null, // opens full-screen Journal-First Book Card
+        confirmRemoveId: null,
+
+        wizardStep: 1, // 1..4
+        peekIndex: 0,
+        peelMode: false,
+        paperLoadedChecked: false,
+        pendingPrintIds: null,
+        printErrorMsg: null,
+        craftCelebrationCount: 0,
+
+        distractionActive: false,
+        distractionPulse: false,
+
+        // Workshop state
+        selectedPrinterId: 'a1-mini',
+        printers: {
+          'a1-mini': { id: 'a1-mini', name: 'Bambu A1 Mini', bed: '180 × 180 mm', filament: 'Matte Ivory PLA', status: 'ready', progress: 0, plateTitle: '' },
+          'p1s': { id: 'p1s', name: 'Bambu P1S', bed: '256 × 256 mm', filament: 'Warm Bone PLA', status: 'ready', progress: 0, plateTitle: '' },
+        },
+        jarStock: { thin: 4, standard: 6, brick: 2 },
+        coversCached: 11,
+        coverSyncRunning: false,
+        goodreadsImported: false,
+        nextNfcCounter: 13,
+      };
+
+      function resetState() {
+        const paper = PAPER_PRESETS[state.paperIdx];
+        state.taps = 0;
+        state.books = SEED_BOOKS.map((b) => ({
+          ...b,
+          paletteSwatches: [...b.paletteSwatches],
+          quotes: [...b.quotes],
+        }));
+        state.usedSlots = [...paper.usedSlots];
+        state.selectedIds = ['bk-11', 'bk-12'];
+        state.checkedIds = [];
+        state.activeTab = 'bookcase';
+        state.bookcaseYear = '2026';
+        state.bookcaseView = 'spines';
+        state.searchOpen = false;
+        state.searchQuery = '';
+        state.activeBookId = null;
+        state.confirmRemoveId = null;
+        state.wizardStep = 1;
+        state.peekIndex = 0;
+        state.peelMode = false;
+        state.paperLoadedChecked = false;
+        state.pendingPrintIds = null;
+        state.printErrorMsg = null;
+        state.craftCelebrationCount = 0;
+        state.distractionActive = false;
+        state.distractionPulse = false;
+        state.printers['a1-mini'].status = 'ready';
+        state.printers['a1-mini'].progress = 0;
+        state.printers['p1s'].status = 'ready';
+        state.printers['p1s'].progress = 0;
+        state.jarStock = { thin: 4, standard: 6, brick: 2 };
+        state.coversCached = 11;
+        state.coverSyncRunning = false;
+        state.goodreadsImported = false;
+        state.nextNfcCounter = 13;
+      }
+
+      // ---------- Helpers ----------
+      function esc(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function countTap() {
+        state.taps += 1;
+        const badge = document.getElementById('wb-taps-badge');
+        if (badge) badge.textContent = `Taps: ${state.taps}`;
+      }
+
+      function getPaper() {
+        return PAPER_PRESETS[state.paperIdx];
+      }
+
+      function getOpenSpots() {
+        const p = getPaper();
+        if (p.mode === '4x6') return 2;
+        return Math.max(0, p.capacity - state.usedSlots.length);
+      }
+
+      function effectiveTier(book) {
+        return state.bookSizeMode === 'standard-only' ? 'standard' : book.thicknessTier;
+      }
+
+      function blankLabelFor(book) {
+        if (state.bookSizeMode === 'standard-only') return 'Regular (same size)';
+        return `${TIER_PLAIN[book.thicknessTier]} blank`;
+      }
+
+      function formatJarTally(bookList) {
+        if (!bookList.length) return 'None needed yet';
+        if (state.bookSizeMode === 'standard-only') {
+          return `${bookList.length} Regular (same size)`;
+        }
+        const counts = { standard: 0, thin: 0, brick: 0 };
+        bookList.forEach((b) => {
+          const t = effectiveTier(b);
+          counts[t] = (counts[t] || 0) + 1;
+        });
+        const parts = [];
+        if (counts.standard) parts.push(`${counts.standard} Regular`);
+        if (counts.thin) parts.push(`${counts.thin} Thin`);
+        if (counts.brick) parts.push(`${counts.brick} Thick`);
+        return parts.join(' • ');
+      }
+
+      function contrastInk(hex) {
+        const clean = String(hex || '#241F1C').replace('#', '');
+        const r = parseInt(clean.slice(0, 2), 16) || 36;
+        const g = parseInt(clean.slice(2, 4), 16) || 31;
+        const b = parseInt(clean.slice(4, 6), 16) || 28;
+        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        return lum > 0.62 ? '#241F1C' : '#FFFDF9';
+      }
+
+      function formatStars(rating) {
+        const full = Math.floor(rating);
+        const half = rating % 1 >= 0.5;
+        let out = '';
+        for (let i = 0; i < 5; i++) {
+          if (i < full) out += '★';
+          else if (i === full && half) out += '⯨';
+          else out += '☆';
+        }
+        return `${out} ${rating.toFixed(1)}`;
+      }
+
+      function formatMonthLabel(isoDate) {
+        if (!isoDate) return 'Undated';
+        const [y, m] = isoDate.split('-');
+        const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const idx = Math.max(0, Math.min(11, parseInt(m, 10) - 1));
+        return `${names[idx]} ${y}`;
+      }
+
+      function getQueuedBooks() {
+        return state.books.filter((b) => b.status === 'queued');
+      }
+
+      function getPrintedBooks() {
+        return state.books.filter((b) => b.status === 'printed');
+      }
+
+      function getSelectedBooks() {
+        return state.selectedIds
+          .map((id) => state.books.find((b) => b.id === id && b.status === 'queued'))
+          .filter(Boolean);
+      }
+
+      function getStepName(step) {
+        if (step === 1) return 'Pick Your Sheet';
+        if (step === 2) return 'Quick Peek';
+        if (step === 3) return 'Paper & Pre-Flight';
+        return 'Peel, Wrap & Pair';
+      }
+
+      // ---------- Toast Notifications (suppressed when modal <dialog> is open) ----------
+      let toastTimer = null;
+      let toastUndoFn = null;
+
+      function hideToast() {
+        if (toastTimer) {
+          clearTimeout(toastTimer);
+          toastTimer = null;
+        }
+        const toast = document.getElementById('studio-toast');
+        if (!toast) return;
+        try { toast.hidePopover?.(); } catch (_) {}
+        toast.classList.remove(':popover-open');
+      }
+
+      function showToast(text, tone = 'warm', undoFn = null) {
+        if (document.querySelector('dialog[open]')) {
+          hideToast();
+          return;
+        }
+        const toast = document.getElementById('studio-toast');
+        const msg = document.getElementById('toast-message');
+        const dot = document.getElementById('toast-dot');
+        const actBtn = document.getElementById('toast-action-btn');
+        const live = document.getElementById('toast-live-fallback');
+        if (!toast || !msg) return;
+
+        msg.textContent = text;
+        dot.style.background = tone === 'sage' ? '#5E7261' : '#B85D3B';
+        toastUndoFn = undoFn;
+        if (undoFn) {
+          actBtn.textContent = 'Undo';
+          actBtn.hidden = false;
+        } else {
+          actBtn.hidden = true;
+        }
+
+        if (typeof toast.showPopover === 'function') {
+          try { toast.showPopover(); } catch (_) { toast.classList.add(':popover-open'); }
+        } else {
+          toast.classList.add(':popover-open');
+        }
+
+        if (live) live.textContent = text;
+
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          if (toast.contains(document.activeElement)) return;
+          try { toast.hidePopover?.(); } catch (_) {}
+          toast.classList.remove(':popover-open');
+        }, 4500);
+      }
+
+      document.getElementById('toast-action-btn').addEventListener('click', () => {
+        if (toastUndoFn) {
+          const fn = toastUndoFn;
+          toastUndoFn = null;
+          fn();
+        }
+        const toast = document.getElementById('studio-toast');
+        try { toast.hidePopover?.(); } catch (_) {}
+        toast.classList.remove(':popover-open');
+      });
+
+      // ---------- Visual Sub-Renderers ----------
+      function renderCoverThumb(book, compact) {
+        const bg = book.spineColor || '#4A607A';
+        const accent = book.coverAccent || '#FFFDF9';
+        const secondary = (book.paletteSwatches && book.paletteSwatches[2]) || bg;
+        const ink = contrastInk(bg);
+        const titleSize = compact ? '8px' : '11px';
+        return `
+          <div style="position:relative;width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:7px;background:linear-gradient(155deg, ${esc(bg)} 0%, ${esc(secondary)} 100%);color:${ink};overflow:hidden;">
+            <div style="width:100%;height:4px;border-radius:999px;opacity:0.45;background:${esc(accent)};"></div>
+            <div style="margin:auto 0;text-align:center;">
+              <div class="font-serif" style="font-size:${titleSize};font-weight:700;line-height:1.15;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">${esc(book.title)}</div>
+              ${compact ? '' : `<div style="font-size:8px;opacity:0.85;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(book.author)}</div>`}
+            </div>
+            <div style="width:60%;margin:0 auto;height:2px;border-radius:999px;opacity:0.55;background:${esc(accent)};"></div>
+          </div>
+        `;
+      }
+
+      function renderMiniWrapPair(book) {
+        return `
+          <div class="mini-wrap-pair">
+            <div style="width:11px;height:100%;flex-shrink:0;background:${esc(book.spineColor)};"></div>
+            <div style="width:1px;height:100%;background:rgba(255,255,255,0.45);flex-shrink:0;"></div>
+            <div style="flex:1;height:100%;">${renderCoverThumb(book, true)}</div>
+          </div>
+        `;
+      }
+
+      function renderFlatWrapPreview(book) {
+        const spineInk = contrastInk(book.spineColor);
+        const styleKey = book.backCoverStyle || state.defaultBackStyle;
+        const backLabel = BACK_STYLE_LABELS[styleKey] || 'Favorite Quote';
+        let backBody = book.quotes[0] || book.goodreadsReview || 'Saved reading memory';
+        if (styleKey === 'bookplate') backBody = `Ex Libris · ${book.finishYear} Shelf`;
+        if (styleKey === 'minimal') backBody = `${book.genre} · ${book.pageCount} pp`;
+
+        return `
+          <div class="flat-wrap-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--ink-secondary);">
+              <span style="font-weight:600;">Flat Sticker Wrap Preview</span>
+              <span class="font-mono">${esc(blankLabelFor(book))}</span>
+            </div>
+            <div class="flat-wrap-spread">
+              <div style="flex:1;padding:7px;display:flex;flex-direction:column;justify-content:space-between;background:${esc(book.coverAccent)};color:#241F1C;font-size:8px;line-height:1.25;overflow:hidden;">
+                <span class="font-mono" style="text-transform:uppercase;letter-spacing:0.05em;opacity:0.7;font-size:7px;">${esc(backLabel)}</span>
+                <p class="font-serif" style="font-style:italic;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">${esc(backBody)}</p>
+                <span style="opacity:0.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(book.author)}</span>
+              </div>
+              <div style="width:26px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-inline:1px solid rgba(0,0,0,0.12);background:${esc(book.spineColor)};color:${spineInk};overflow:hidden;padding:4px 2px;">
+                <span class="bs-spine-title font-serif" style="font-size:7.5px;font-weight:700;max-height:88px;">${esc(book.title)}</span>
+              </div>
+              <div style="flex:1;overflow:hidden;">${renderCoverThumb(book, false)}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      function render3DBookHero(book) {
+        const spineInk = contrastInk(book.spineColor);
+        const tier = effectiveTier(book);
+        const w = Math.round(TIER_PX[tier] * 0.65);
+        return `
+          <div class="hero-stage">
+            <div class="bs-3d-book">
+              <div class="bs-spine-convex" style="width:${w}px;height:138px;background:${esc(book.spineColor)};color:${spineInk};display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 2px;">
+                <span style="width:65%;height:1px;opacity:0.4;background:${spineInk};"></span>
+                <div style="flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;margin:4px 0;">
+                  <span class="bs-spine-title font-serif" style="font-size:9px;font-weight:700;max-height:100px;">${esc(book.title)}</span>
+                </div>
+                <span class="font-mono" style="font-size:7px;opacity:0.8;">${String(book.finishYear).slice(-2)}</span>
+              </div>
+              <div style="position:relative;height:138px;width:96px;overflow:hidden;border-radius:0 8px 8px 0;box-shadow:0 4px 12px rgba(36,31,28,0.18);">
+                ${renderCoverThumb(book, false)}
+                <div class="bs-3d-pages" aria-hidden="true"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderRecoveryCard() {
+        if (!state.distractionActive) return '';
+        const selected = getSelectedBooks();
+        const printed = getPrintedBooks();
+        const step = state.wizardStep;
+        const stepName = getStepName(step);
+        const targetBooks = step === 4 ? printed : (selected.length ? selected : getQueuedBooks().slice(0, 2));
+        const countLine = step === 4
+          ? `${printed.length} printed cover${printed.length === 1 ? '' : 's'} ready to wrap`
+          : `${selected.length} cover${selected.length === 1 ? '' : 's'} staged for ${esc(getPaper().short)}`;
+        const jarLine = formatJarTally(targetBooks);
+
+        return `
+          <section aria-label="Where you left off" class="recovery-card ${state.distractionPulse ? 'recovery-pulse' : ''}">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+              <div>
+                <div class="recovery-eyebrow">Where You Left Off</div>
+                <h2 class="recovery-title">Step ${step} of 4 · ${esc(stepName)}</h2>
+              </div>
+              <button type="button" data-action="dismiss-recovery" aria-label="Dismiss bookmark" style="min-width:44px;min-height:44px;border:none;border-radius:12px;background:rgba(255,253,249,0.7);font-size:13px;font-weight:700;color:var(--accent-sage);">✕</button>
+            </div>
+            <div class="recovery-meta">
+              <span><strong>Batch:</strong> ${countLine}</span>
+              <span><strong>Grab from your jar:</strong> ${esc(jarLine)}</span>
+            </div>
+            <button type="button" data-action="resume-step" class="btn-calm-sage">
+              Resume Step ${step} →
+            </button>
+          </section>
+        `;
+      }
+
+      // ---------- Bookcase Screen ----------
+      function getFilteredBookcaseBooks() {
+        let list = state.books.slice();
+        if (state.bookcaseYear !== 'all') {
+          const yr = Number(state.bookcaseYear);
+          list = list.filter((b) => b.finishYear === yr);
+        }
+        const q = state.searchQuery.trim().toLowerCase();
+        if (q) {
+          list = list.filter((b) =>
+            b.title.toLowerCase().includes(q) ||
+            b.author.toLowerCase().includes(q) ||
+            b.genre.toLowerCase().includes(q)
+          );
+        }
+        return list;
+      }
+
+      function renderBookcaseTab() {
+        const queuedCount = getQueuedBooks().length;
+        const printedCount = getPrintedBooks().length;
+        const filtered = getFilteredBookcaseBooks();
+
+        let statusClass = 'is-sage';
+        let statusText = 'All books shelved ✓';
+        let statusTargetStep = 1;
+        if (queuedCount > 0) {
+          statusClass = 'is-warm';
+          statusText = `${queuedCount} book${queuedCount === 1 ? '' : 's'} waiting for covers • Start Craft Lane →`;
+          statusTargetStep = 1;
+        } else if (printedCount > 0) {
+          statusClass = 'is-sage';
+          statusText = `${printedCount} printed cover${printedCount === 1 ? '' : 's'} ready to wrap • Finish in Craft Lane →`;
+          statusTargetStep = 4;
+        }
+
+        let shelfContent = '';
+        if (!filtered.length) {
+          shelfContent = `
+            <div class="surface-card" style="text-align:center;padding:24px 16px;">
+              <p class="font-serif" style="font-size:16px;font-weight:600;">No books match this filter</p>
+              <p style="font-size:12.5px;color:var(--ink-secondary);">Try switching the year pill or clearing your search.</p>
+              <button type="button" data-action="clear-bookcase-filters" class="btn-calm-secondary">Show All 2026 Books</button>
+            </div>
+          `;
+        } else if (state.bookcaseView === 'spines') {
+          const rows = [];
+          for (let i = 0; i < filtered.length; i += 6) {
+            rows.push(filtered.slice(i, i + 6));
+          }
+          shelfContent = `
+            <div class="shelf-section">
+              ${rows.map((row) => `
+                <div class="shelf-row-wrap">
+                  <div class="shelf-books-row">
+                    ${row.map((b) => {
+                      const tier = effectiveTier(b);
+                      const w = TIER_PX[tier];
+                      const h = TIER_HEIGHT[tier];
+                      const isShelved = b.status === 'shelved';
+                      const ink = isShelved ? contrastInk(b.spineColor) : 'var(--ink-primary)';
+                      const bgStyle = isShelved
+                        ? `background:${esc(b.spineColor)};`
+                        : `background:rgba(255,253,249,0.75);`;
+                      const dotHtml = b.status === 'queued'
+                        ? `<span class="spine-dot" style="background:var(--accent-primary);" aria-hidden="true"></span>`
+                        : b.status === 'printed'
+                          ? `<span class="spine-dot" style="background:var(--accent-sage);" aria-hidden="true"></span>`
+                          : `<span class="font-mono" style="font-size:7px;opacity:0.75;">${String(b.finishYear).slice(-2)}</span>`;
+
+                      return `
+                        <button type="button" data-open-book="${esc(b.id)}"
+                          aria-label="${esc(b.title)} by ${esc(b.author)}, ${b.status === 'shelved' ? 'Shelved' : b.status === 'printed' ? 'Printed' : 'Waiting for cover'}"
+                          class="spine-btn ${isShelved ? 'bs-spine-convex' : 'bs-spine-ghost'}"
+                          style="width:${w}px;height:${h}px;${bgStyle}color:${ink};">
+                          <span style="width:65%;height:1px;opacity:0.35;background:${ink};"></span>
+                          <span class="bs-spine-title font-serif" style="font-size:10px;font-weight:700;max-height:${h - 38}px;">${esc(b.title)}</span>
+                          ${dotHtml}
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                  <div class="bs-shelf-ledge" aria-hidden="true"></div>
+                </div>
+              `).join('')}
+              <div class="shelf-legend">
+                <span class="legend-item"><span class="spine-dot" style="background:#2B4240;"></span> Shelved</span>
+                <span class="legend-item"><span class="spine-dot" style="background:var(--accent-primary);"></span> Needs Cover</span>
+                <span class="legend-item"><span class="spine-dot" style="background:var(--accent-sage);"></span> Ready to Wrap</span>
+              </div>
+            </div>
+          `;
+        } else if (state.bookcaseView === 'covers') {
+          shelfContent = `
+            <div class="covers-grid">
+              ${filtered.map((b) => {
+                const pillClass = b.status === 'shelved' ? 'is-shelved' : b.status === 'printed' ? 'is-printed' : 'is-queued';
+                const pillLabel = b.status === 'shelved' ? 'Shelved ✓' : b.status === 'printed' ? 'Ready to Pair' : 'Needs Cover';
+                return `
+                  <button type="button" data-open-book="${esc(b.id)}" class="cover-card-btn">
+                    <div class="cover-art-box">${renderCoverThumb(b, false)}</div>
+                    <div class="card-title-2line">${esc(b.title)}</div>
+                    <div class="card-author">${esc(b.author)}</div>
+                    <span class="status-pill ${pillClass}">${pillLabel}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          `;
+        } else {
+          // Calendar view grouped by Month
+          const sorted = filtered.slice().sort((a, b) => (b.finishDate || '').localeCompare(a.finishDate || ''));
+          const groups = new Map();
+          sorted.forEach((b) => {
+            const key = formatMonthLabel(b.finishDate);
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(b);
+          });
+          shelfContent = `
+            <div class="calendar-list">
+              ${Array.from(groups.entries()).map(([month, items]) => `
+                <div class="calendar-month-group">
+                  <div class="calendar-month-label">${esc(month)} (${items.length})</div>
+                  ${items.map((b) => {
+                    const pillClass = b.status === 'shelved' ? 'is-shelved' : b.status === 'printed' ? 'is-printed' : 'is-queued';
+                    const pillLabel = b.status === 'shelved' ? 'Shelved ✓' : b.status === 'printed' ? 'Ready' : 'Waiting';
+                    return `
+                      <button type="button" data-open-book="${esc(b.id)}" class="calendar-row-btn">
+                        ${renderMiniWrapPair(b)}
+                        <div style="flex:1;min-width:0;">
+                          <div class="font-serif" style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(b.title)}</div>
+                          <div style="font-size:12px;color:var(--ink-secondary);">${esc(b.author)} · ${esc(formatStars(b.rating))}</div>
+                        </div>
+                        <span class="status-pill ${pillClass}">${pillLabel}</span>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              `).join('')}
+            </div>
+          `;
+        }
+
+        return `
+          <header class="phone-header">
+            <div class="header-top-row">
+              <div>
+                <h2 class="header-title">My Bookcase</h2>
+                <p style="font-size:12px;color:var(--ink-secondary);margin-top:2px;">Tap any book for journal &amp; craft details</p>
+              </div>
+              <div class="header-actions">
+                <button type="button" data-action="toggle-search" aria-label="Search bookcase" aria-expanded="${state.searchOpen}" class="icon-circle-btn">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                  ${state.searchQuery.trim() ? '<span class="active-dot" aria-hidden="true"></span>' : ''}
+                </button>
+                <button type="button" data-action="open-add-book" class="pill-action-btn is-terracotta">
+                  + Add
+                </button>
+              </div>
+            </div>
+
+            <div class="filter-row">
+              <div role="group" aria-label="Filter by year" class="segmented-group">
+                ${['2026', '2025', 'all'].map((yr) => `
+                  <button type="button" data-year="${yr}" class="seg-btn ${state.bookcaseYear === yr ? 'is-active' : ''}">
+                    ${yr === 'all' ? 'All' : yr}
+                  </button>
+                `).join('')}
+              </div>
+
+              <div role="group" aria-label="Shelf layout" class="segmented-group">
+                ${[
+                  { id: 'spines', label: 'Spines' },
+                  { id: 'covers', label: 'Covers' },
+                  { id: 'calendar', label: 'Calendar' },
+                ].map((v) => `
+                  <button type="button" data-view-mode="${v.id}" class="seg-btn ${state.bookcaseView === v.id ? 'is-sage-active' : ''}">
+                    ${v.label}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            ${state.searchOpen ? `
+              <div class="search-drawer">
+                <input id="bookcase-search-input" type="search" class="search-input" placeholder="Search title, author, or genre..." value="${esc(state.searchQuery)}" aria-label="Search books" />
+                ${state.searchQuery ? `<button type="button" data-action="clear-search" class="pill-action-btn">Clear</button>` : ''}
+              </div>
+            ` : ''}
+          </header>
+
+          <div class="phone-body">
+            ${renderRecoveryCard()}
+            <button type="button" data-jump-craft="${statusTargetStep}" class="quiet-status-strip ${statusClass}">
+              <span>${esc(statusText)}</span>
+            </button>
+            ${shelfContent}
+          </div>
+        `;
+      }
+
+      // ---------- Journal-First Book Card (Full Screen) ----------
+      function renderBookCardScreen(book) {
+        const isShelved = book.status === 'shelved';
+        const isPrinted = book.status === 'printed';
+        const statusText = isShelved ? 'Shelved ✓' : isPrinted ? 'Printed · Ready to Wrap' : 'Waiting for Cover';
+        const statusClass = isShelved ? 'is-shelved' : isPrinted ? 'is-printed' : 'is-queued';
+
+        let ctaLabel = 'Wrap & Print This Book →';
+        let ctaAction = 'card-wrap-print';
+        let ctaClass = 'btn-calm-primary';
+        if (isPrinted) {
+          ctaLabel = 'Peel, Wrap & Pair →';
+          ctaAction = 'card-wrap-pair';
+          ctaClass = 'btn-calm-sage';
+        } else if (isShelved) {
+          ctaLabel = 'Shelved ✓ · Reprint';
+          ctaAction = 'card-reprint';
+          ctaClass = 'btn-calm-secondary';
+        }
+
+        return `
+          <div class="bookcard-topbar">
+            <button type="button" data-action="close-book-card" class="back-link-btn">← Bookcase</button>
+            <span class="status-pill ${statusClass}">${statusText}</span>
+          </div>
+
+          <div class="phone-body" style="padding-bottom:16px;">
+            ${render3DBookHero(book)}
+
+            <div style="text-align:center;display:flex;flex-direction:column;gap:4px;">
+              <h2 class="font-serif" style="font-size:21px;font-weight:600;line-height:1.2;">${esc(book.title)}</h2>
+              <p style="font-size:13.5px;color:var(--ink-secondary);">${esc(book.author)} · ${book.pageCount} pp · ${esc(book.genre)}</p>
+              <p class="font-mono" style="font-size:11.5px;color:var(--ink-secondary);">
+                Finished ${esc(book.finishDate)}${book.isKindleUnlimited ? ' · Kindle Unlimited' : ''} · ${esc(blankLabelFor(book))}
+              </p>
+            </div>
+
+            <!-- Half-Star Rating -->
+            <div class="surface-card">
+              <div class="star-row">
+                <div>
+                  <div style="font-size:12px;font-weight:700;color:var(--ink-secondary);">My Rating</div>
+                  <div class="font-serif" style="font-size:18px;font-weight:600;color:var(--accent-primary);margin-top:2px;">${esc(formatStars(book.rating))}</div>
+                </div>
+                <div class="rating-btn-group">
+                  <button type="button" data-action="rate-down" aria-label="Decrease rating by half star" class="rating-step-btn">−0.5</button>
+                  <button type="button" data-action="rate-up" aria-label="Increase rating by half star" class="rating-step-btn">+0.5</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Goodreads Review -->
+            <div class="surface-card">
+              <div style="font-size:12px;font-weight:700;color:var(--ink-secondary);">Goodreads Reading Note</div>
+              <p class="font-serif" style="font-size:14px;line-height:1.5;color:var(--ink-primary);">
+                ${book.goodreadsReview ? `“${esc(book.goodreadsReview)}”` : 'No reading note saved yet.'}
+              </p>
+            </div>
+
+            <!-- Favorite Quotes -->
+            <div class="surface-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <span style="font-size:12px;font-weight:700;color:var(--ink-secondary);">Favorite Quotes (${book.quotes.length})</span>
+              </div>
+
+              ${book.quotes.length ? `
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                  ${book.quotes.map((q, idx) => `
+                    <div class="quote-item">
+                      <p class="font-serif" style="font-size:13.5px;font-style:italic;">“${esc(q)}”</p>
+                      <button type="button" data-del-quote="${idx}" aria-label="Delete quote" class="quote-del-btn">✕</button>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `<p style="font-size:12.5px;color:var(--ink-secondary);">Save a line you loved — it can print on the back cover.</p>`}
+
+              <form id="quote-add-form" style="display:flex;gap:8px;margin-top:2px;">
+                <input id="quote-new-input" type="text" class="search-input" placeholder="Add a favorite quote..." aria-label="New favorite quote" />
+                <button type="submit" class="pill-action-btn is-terracotta">Save</button>
+              </form>
+            </div>
+
+            <!-- Craft, NFC & Remove Details inside native <details> -->
+            <div class="studio-accordion">
+              <details>
+                <summary>Craft, ${state.nfcEnabled ? 'NFC Tag &amp; ' : ''}Book Details</summary>
+                <div style="padding:0 14px 14px;display:flex;flex-direction:column;gap:12px;font-size:13px;">
+                  <div style="display:flex;justify-content:space-between;gap:8px;">
+                    <span style="color:var(--ink-secondary);">Plastic blank size</span>
+                    <strong>${esc(blankLabelFor(book))}</strong>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;gap:8px;">
+                    <span style="color:var(--ink-secondary);">Back cover style</span>
+                    <strong>${esc(BACK_STYLE_LABELS[book.backCoverStyle || state.defaultBackStyle])}</strong>
+                  </div>
+
+                  ${state.nfcEnabled ? `
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:6px;border-top:1px solid var(--border-hairline);">
+                      <div>
+                        <div style="font-weight:600;">NFC Tag</div>
+                        <div class="font-mono" style="font-size:12px;color:var(--ink-secondary);">
+                          ${book.nfcTagId ? `Paired to Tag #${esc(book.nfcTagId)}` : 'Not paired yet'}
+                        </div>
+                      </div>
+                      <button type="button" data-action="pair-book-nfc" class="pill-action-btn">
+                        ${book.nfcTagId ? 'Re-pair Tag' : 'Pair Tag'}
+                      </button>
+                    </div>
+                  ` : ''}
+
+                  <div style="padding-top:8px;border-top:1px solid var(--border-hairline);">
+                    ${state.confirmRemoveId === book.id ? `
+                      <div style="display:flex;flex-direction:column;gap:8px;">
+                        <p style="font-size:12.5px;color:var(--accent-primary);font-weight:600;">Remove “${esc(book.title)}” from your bookcase?</p>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                          <button type="button" data-action="cancel-remove" class="btn-calm-secondary">Keep Book</button>
+                          <button type="button" data-action="confirm-remove" class="btn-calm-danger">Yes, Remove</button>
+                        </div>
+                      </div>
+                    ` : `
+                      <button type="button" data-action="ask-remove" class="btn-calm-danger">Remove Book from Bookcase</button>
+                    `}
+                  </div>
+                </div>
+              </details>
+            </div>
+          </div>
+
+          <div class="bookcard-bottom-bar">
+            <button type="button" data-action="${ctaAction}" class="${ctaClass}">
+              ${ctaLabel}
+            </button>
+          </div>
+        `;
+      }
+
+      // ---------- Craft Lane 4-Step Wizard ----------
+      function renderCraftLaneTab() {
+        const step = state.wizardStep;
+        const paper = getPaper();
+        const openSpots = getOpenSpots();
+        const queued = getQueuedBooks();
+        const printed = getPrintedBooks();
+        const selected = getSelectedBooks();
+
+        let stepHtml = '';
+
+        if (step === 1) {
+          // Step 1 — Pick Your Sheet
+          stepHtml = `
+            <div class="surface-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <div>
+                  <div style="font-size:12px;font-weight:700;color:var(--ink-secondary);">Active Paper: ${esc(paper.label)}</div>
+                  <div class="font-serif" style="font-size:18px;font-weight:600;margin-top:2px;">
+                    ${selected.length} of ${openSpots} spots picked
+                  </div>
+                </div>
+                <button type="button" data-action="fill-sheet" class="pill-action-btn is-terracotta" ${queued.length === 0 || selected.length >= openSpots ? 'disabled' : ''}>
+                  Fill This Sheet
+                </button>
+              </div>
+              <div class="progress-track" aria-hidden="true">
+                <div class="progress-fill" style="width:${openSpots ? Math.min(100, Math.round((selected.length / openSpots) * 100)) : 0}%;background:var(--accent-sage);"></div>
+              </div>
+              <p style="font-size:12.5px;color:var(--ink-secondary);">
+                Tap <strong>Add</strong> beside any book you want to print on this sheet.
+              </p>
+            </div>
+
+            ${printed.length ? `
+              <button type="button" data-jump-step="4" class="quiet-status-strip is-sage">
+                <span>${printed.length} cover${printed.length === 1 ? '' : 's'} already printed → Jump to Step 4</span>
+              </button>
+            ` : ''}
+
+            ${queued.length ? `
+              <div style="display:flex;flex-direction:column;gap:10px;">
+                ${queued.map((b) => {
+                  const isSelected = state.selectedIds.includes(b.id);
+                  return `
+                    <div class="pick-row ${isSelected ? 'is-selected' : ''}">
+                      <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+                        ${renderMiniWrapPair(b)}
+                        <div style="min-width:0;">
+                          <div class="font-serif" style="font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(b.title)}</div>
+                          <div style="font-size:12px;color:var(--ink-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(b.author)}</div>
+                          <div class="font-mono" style="font-size:11px;color:var(--ink-secondary);margin-top:2px;">${esc(blankLabelFor(b))}</div>
+                        </div>
+                      </div>
+                      <button type="button" data-toggle-pick="${esc(b.id)}" aria-pressed="${isSelected}" class="pick-toggle-btn ${isSelected ? 'is-added' : ''}">
+                        ${isSelected ? 'Added ✓' : 'Add'}
+                      </button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : `
+              <div class="surface-card" style="text-align:center;padding:22px 16px;">
+                <p class="font-serif" style="font-size:17px;font-weight:600;">No books waiting for covers</p>
+                <p style="font-size:13px;color:var(--ink-secondary);">Add a finished book or continue to wrap printed covers.</p>
+                <button type="button" data-action="open-add-book" class="btn-calm-primary">+ Add a Finished Book</button>
+              </div>
+            `}
+
+            <div class="wizard-nav-row">
+              <button type="button" data-action="go-bookcase" class="btn-calm-secondary">← Bookcase</button>
+              <button type="button" data-jump-step="2" class="btn-calm-primary" ${selected.length === 0 ? 'disabled' : ''}>
+                Continue (${selected.length}) →
+              </button>
+            </div>
+          `;
+        } else if (step === 2) {
+          // Step 2 — Quick Peek (One Wrap at a Time)
+          if (!selected.length) {
+            stepHtml = `
+              <div class="surface-card" style="text-align:center;padding:22px 16px;">
+                <p class="font-serif" style="font-size:17px;font-weight:600;">Pick at least 1 book first</p>
+                <button type="button" data-jump-step="1" class="btn-calm-primary">← Back to Step 1</button>
+              </div>
+            `;
+          } else {
+            const idx = Math.max(0, Math.min(selected.length - 1, state.peekIndex));
+            state.peekIndex = idx;
+            const book = selected[idx];
+            const isChecked = state.checkedIds.includes(book.id);
+            const activeBack = book.backCoverStyle || state.defaultBackStyle;
+
+            stepHtml = `
+              <div class="surface-card">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <div>
+                    <div class="font-mono" style="font-size:11.5px;font-weight:600;color:var(--ink-secondary);">BOOK ${idx + 1} OF ${selected.length}</div>
+                    <h3 class="font-serif" style="font-size:18px;font-weight:600;margin-top:2px;">${esc(book.title)}</h3>
+                    <p style="font-size:12.5px;color:var(--ink-secondary);">${esc(book.author)} · ${esc(blankLabelFor(book))}</p>
+                  </div>
+                  ${isChecked ? `<span class="status-pill is-printed">Checked ✓</span>` : `<span class="status-pill is-queued">Inspect</span>`}
+                </div>
+
+                ${renderFlatWrapPreview(book)}
+
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                  <span style="font-size:12.5px;font-weight:700;">Spine Color</span>
+                  <div class="swatch-row">
+                    ${book.paletteSwatches.slice(0, 4).map((sw) => {
+                      const active = book.spineColor.toLowerCase() === sw.toLowerCase();
+                      return `
+                        <button type="button" data-peek-swatch="${esc(sw)}" aria-label="Select spine color ${esc(sw)}" class="swatch-btn ${active ? 'is-active' : ''}" style="background:${esc(sw)};">
+                          ${active ? '<span style="width:22px;height:22px;border-radius:999px;background:#FFFDF9;color:#241F1C;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;">✓</span>' : ''}
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                  <span style="font-size:12.5px;font-weight:700;">Back Cover Style</span>
+                  <div class="back-style-grid">
+                    ${['quote', 'bookplate', 'minimal'].map((key) => `
+                      <button type="button" data-peek-back="${key}" class="style-pill-btn ${activeBack === key ? 'is-active' : ''}">
+                        ${esc(BACK_STYLE_LABELS[key].split(' ')[0])}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <button type="button" data-action="peek-looks-good" class="btn-calm-sage">
+                  ${idx < selected.length - 1 ? 'Looks Good → Next Book' : 'Looks Good → Continue to Paper'}
+                </button>
+
+                <button type="button" data-action="peek-skip-all" class="btn-calm-secondary">
+                  Skip All &amp; Use Auto-Style →
+                </button>
+              </div>
+
+              <div class="wizard-nav-row">
+                <button type="button" data-action="peek-back-btn" class="btn-calm-secondary">← Back</button>
+                <button type="button" data-jump-step="3" class="btn-calm-primary">Continue →</button>
+              </div>
+            `;
+          }
+        } else if (step === 3) {
+          // Step 3 — Paper & Pre-Flight
+          if (state.pendingPrintIds && state.pendingPrintIds.length) {
+            const pBooks = state.pendingPrintIds.map((id) => state.books.find((b) => b.id === id)).filter(Boolean);
+            stepHtml = `
+              <div class="surface-card" style="border-color:var(--accent-sage);background:var(--accent-sage-soft);">
+                <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--accent-sage);">Check Your Output Tray</div>
+                <h3 class="font-serif" style="font-size:19px;font-weight:600;">Did your sheet print cleanly?</h3>
+                <p style="font-size:13px;color:var(--ink-primary);">
+                  Sent <strong>${pBooks.length} cover${pBooks.length === 1 ? '' : 's'}</strong> on ${esc(paper.label)}.
+                  Confirm before peeling so your spot tracker stays accurate.
+                </p>
+                <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
+                  <button type="button" data-action="confirm-print-clean" class="btn-calm-sage">
+                    Yes, Mark Printed → Peel &amp; Wrap
+                  </button>
+                  <button type="button" data-action="print-had-issue" class="btn-calm-secondary">
+                    Didn’t Print Cleanly
+                  </button>
+                </div>
+              </div>
+            `;
+          } else {
+            const slotsHtml = [];
+            let openSeen = 0;
+            for (let i = 0; i < paper.capacity; i++) {
+              const isPeeled = paper.mode !== '4x6' && state.usedSlots.includes(i);
+              if (isPeeled) {
+                slotsHtml.push(`
+                  <button type="button" data-toggle-slot="${i}" class="sheet-slot is-peeled" aria-label="Spot ${i + 1}, already peeled">
+                    <span class="font-mono" style="font-weight:700;">#${i + 1}</span>
+                    <span>Peeled</span>
+                  </button>
+                `);
+              } else {
+                const book = selected[openSeen];
+                openSeen += 1;
+                if (book) {
+                  slotsHtml.push(`
+                    <button type="button" data-toggle-slot="${i}" class="sheet-slot is-filled" aria-label="Spot ${i + 1}, ${esc(book.title)}">
+                      <span style="width:12px;height:30px;border-radius:3px;background:${esc(book.spineColor)};flex-shrink:0;"></span>
+                      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;">#${i + 1} ${esc(book.title)}</span>
+                    </button>
+                  `);
+                } else {
+                  slotsHtml.push(`
+                    <button type="button" data-toggle-slot="${i}" class="sheet-slot" aria-label="Spot ${i + 1}, open">
+                      <span class="font-mono" style="color:var(--ink-secondary);">#${i + 1}</span>
+                      <span style="color:var(--ink-secondary);">Open</span>
+                    </button>
+                  `);
+                }
+              }
+            }
+
+            stepHtml = `
+              ${state.printErrorMsg ? `
+                <div class="surface-card" style="border-color:var(--accent-primary);background:var(--accent-soft);">
+                  <div style="font-size:12px;font-weight:700;color:var(--accent-primary);">Printer Didn’t Respond</div>
+                  <p style="font-size:13px;color:var(--ink-primary);">${esc(state.printErrorMsg)}</p>
+                  <div style="display:flex;flex-direction:column;gap:8px;">
+                    <button type="button" data-action="save-print-file" class="btn-calm-primary">Save Print File Instead</button>
+                    <button type="button" data-action="retry-print" class="btn-calm-secondary">Try Printer Again</button>
+                  </div>
+                </div>
+              ` : ''}
+
+              <div class="surface-card">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <div>
+                    <div style="font-size:12px;font-weight:700;color:var(--ink-secondary);">${esc(paper.label)}</div>
+                    <div class="font-serif" style="font-size:17px;font-weight:600;">Sheet Map (${selected.length} of ${openSpots} open)</div>
+                  </div>
+                  ${paper.mode !== '4x6' ? `
+                    <button type="button" data-action="toggle-peel-mode" aria-pressed="${state.peelMode}" class="pill-action-btn ${state.peelMode ? 'is-terracotta' : ''}">
+                      ${state.peelMode ? 'Done Peeling ✓' : 'Tap Peeled Spots'}
+                    </button>
+                  ` : ''}
+                </div>
+
+                ${state.peelMode ? `
+                  <p style="font-size:12.5px;color:var(--accent-primary);font-weight:600;">
+                    Tap any sticker spot that is already peeled off your physical sheet.
+                  </p>
+                ` : ''}
+
+                <div class="sheet-grid cols-${paper.cols}">
+                  ${slotsHtml.join('')}
+                </div>
+              </div>
+
+              <div class="surface-card">
+                <div style="font-size:12px;font-weight:700;color:var(--ink-secondary);">Grab From Your Jar</div>
+                <div class="font-serif" style="font-size:16.5px;font-weight:600;">${esc(formatJarTally(selected))}</div>
+                <p style="font-size:12.5px;color:var(--accent-primary);font-weight:600;">
+                  ↑ Feed top edge first · Sticky side up
+                </p>
+
+                <button type="button" data-action="toggle-paper-check" aria-pressed="${state.paperLoadedChecked}" class="tactile-check-btn ${state.paperLoadedChecked ? 'is-checked' : ''}">
+                  <span class="tactile-box" aria-hidden="true">${state.paperLoadedChecked ? '✓' : ''}</span>
+                  <span>Yes, my ${esc(paper.short)} paper is loaded sticky side up</span>
+                </button>
+
+                <button type="button" data-action="send-to-printer" class="btn-calm-primary" ${!state.paperLoadedChecked || selected.length === 0 ? 'disabled' : ''}>
+                  Send ${selected.length} Cover${selected.length === 1 ? '' : 's'} to Printer
+                </button>
+              </div>
+
+              <div class="wizard-nav-row">
+                <button type="button" data-jump-step="2" class="btn-calm-secondary">← Back</button>
+                <button type="button" data-jump-step="4" class="btn-calm-secondary" ${printed.length === 0 ? 'disabled' : ''}>
+                  Wrap Ready (${printed.length}) →
+                </button>
+              </div>
+            `;
+          }
+        } else {
+          // Step 4 — Peel, Wrap & Pair
+          if (printed.length > 0) {
+            const currentBook = printed[0];
+            const remainingAfter = printed.length - 1;
+            const tierWord = state.bookSizeMode === 'standard-only' ? '1 Regular (same size) blank' : `1 ${TIER_PLAIN[currentBook.thicknessTier]} blank`;
+
+            stepHtml = `
+              <div class="surface-card">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <span class="font-mono" style="font-size:11.5px;font-weight:600;color:var(--accent-sage);">WRAP 1 OF ${printed.length}</span>
+                  <span class="status-pill is-printed">${printed.length} left in tray</span>
+                </div>
+
+                <div style="display:flex;align-items:center;gap:12px;">
+                  ${renderMiniWrapPair(currentBook)}
+                  <div style="min-width:0;">
+                    <h3 class="font-serif" style="font-size:19px;font-weight:600;line-height:1.2;">${esc(currentBook.title)}</h3>
+                    <p style="font-size:13px;color:var(--ink-secondary);margin-top:2px;">${esc(currentBook.author)}</p>
+                  </div>
+                </div>
+
+                <div style="border-radius:14px;border:1px solid var(--border-hairline);background:var(--bg-canvas);padding:12px;display:flex;flex-direction:column;gap:6px;">
+                  <div style="font-size:13px;"><strong>1. Grab from your jar:</strong> ${esc(tierWord)}</div>
+                  <div style="font-size:13px;color:var(--ink-secondary);"><strong>2. Crease tip:</strong> Line up the spine crease first, smooth the front cover flat, then wrap the back flap.</div>
+                  ${state.nfcEnabled ? `
+                    <div style="font-size:13px;color:var(--accent-sage);"><strong>3. Pair tag:</strong> Stick a blank NFC tag inside the back cover, then tap below.</div>
+                  ` : ''}
+                </div>
+
+                <button type="button" data-wrap-shelve="${esc(currentBook.id)}" class="btn-calm-sage">
+                  ${state.nfcEnabled ? 'Tap NFC / Put on Shelf ✓' : 'Put on Shelf ✓'}
+                </button>
+
+                ${remainingAfter > 0 ? `
+                  <p style="text-align:center;font-size:12px;color:var(--ink-secondary);">
+                    Next up: ${esc(printed[1].title)}
+                  </p>
+                ` : ''}
+              </div>
+
+              <div class="wizard-nav-row">
+                <button type="button" data-jump-step="3" class="btn-calm-secondary">← Back</button>
+                <button type="button" data-action="go-bookcase" class="btn-calm-secondary">View Bookcase</button>
+              </div>
+            `;
+          } else {
+            stepHtml = `
+              <div class="surface-card" style="border-color:var(--accent-sage);background:var(--accent-sage-soft);text-align:center;padding:24px 16px;">
+                <div style="font-size:32px;" aria-hidden="true">✨</div>
+                <h3 class="font-serif" style="font-size:21px;font-weight:600;color:var(--ink-primary);">All Wrapped &amp; Shelved!</h3>
+                <p style="font-size:13.5px;color:var(--ink-primary);">
+                  ${state.craftCelebrationCount > 0
+                    ? `You finished ${state.craftCelebrationCount} miniature book${state.craftCelebrationCount === 1 ? '' : 's'} this session.`
+                    : 'Every printed cover is wrapped and resting on your bookcase.'}
+                </p>
+                <button type="button" data-action="go-bookcase" class="btn-calm-sage">Admire My Bookcase →</button>
+                ${queued.length ? `
+                  <button type="button" data-jump-step="1" class="btn-calm-secondary">Start Another Sheet (${queued.length} waiting)</button>
+                ` : ''}
+              </div>
+            `;
+          }
+        }
+
+        return `
+          <header class="phone-header">
+            <div class="header-top-row">
+              <div>
+                <h2 class="header-title">Craft Lane</h2>
+                <p class="font-mono" style="font-size:11.5px;color:var(--ink-secondary);margin-top:2px;">Step ${step} of 4 · ${esc(getStepName(step))}</p>
+              </div>
+              <button type="button" data-action="open-workshop" class="pill-action-btn">
+                Workshop &amp; 3D Blanks
+              </button>
+            </div>
+
+            <div class="wizard-progress">
+              <div class="step-dots" role="group" aria-label="Wizard progress">
+                ${[1, 2, 3, 4].map((s) => `
+                  <button type="button" data-jump-step="${s}" aria-label="Step ${s}: ${esc(getStepName(s))}"
+                    class="step-dot ${s === step ? 'is-current' : s < step ? 'is-done' : ''}">
+                  </button>
+                `).join('')}
+              </div>
+              <span style="font-size:12px;font-weight:600;color:var(--ink-secondary);">${esc(paper.short)}</span>
+            </div>
+          </header>
+
+          <div class="phone-body">
+            ${renderRecoveryCard()}
+            ${stepHtml}
+          </div>
+        `;
+      }
+
+      // ---------- Main Phone Render ----------
+      function renderBottomNav() {
+        const nav = document.getElementById('phone-bottomnav');
+        const waitingCount = getQueuedBooks().length + getPrintedBooks().length;
+        const isBookcase = state.activeTab === 'bookcase' && !state.activeBookId;
+        const isCraft = state.activeTab === 'craft' && !state.activeBookId;
+
+        const centerBtn = state.nfcEnabled
+          ? `<button type="button" data-action="center-nfc" class="nav-center-btn">
+               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg>
+               <span>Tap Book</span>
+             </button>`
+          : `<button type="button" data-action="open-add-book" class="nav-center-btn is-add-mode">
+               <span>+ Add Book</span>
+             </button>`;
+
+        nav.innerHTML = `
+          <button type="button" data-nav-tab="bookcase" class="nav-tab-btn ${isBookcase ? 'is-active' : ''}" aria-current="${isBookcase ? 'page' : 'false'}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+            <span>Bookcase</span>
+          </button>
+
+          ${centerBtn}
+
+          <button type="button" data-nav-tab="craft" class="nav-tab-btn ${isCraft ? 'is-active' : ''}" aria-current="${isCraft ? 'page' : 'false'}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            <span>Craft Lane</span>
+            ${waitingCount > 0 ? `<span class="nav-badge">${waitingCount}</span>` : ''}
+          </button>
+        `;
+      }
+
+      function syncWorkbenchUI() {
+        const paper = getPaper();
+        const wbPaper = document.getElementById('wb-paper');
+        const wbNfc = document.getElementById('wb-nfc');
+        const wbSizes = document.getElementById('wb-sizes');
+        const wbError = document.getElementById('wb-error');
+        const wbTaps = document.getElementById('wb-taps-badge');
+        const statusPill = document.getElementById('phone-mode-pill');
+
+        wbPaper.textContent = `Paper: ${paper.wbLabel}`;
+
+        wbNfc.textContent = `NFC: ${state.nfcEnabled ? 'On' : 'Off'}`;
+        wbNfc.setAttribute('aria-pressed', String(state.nfcEnabled));
+        wbNfc.classList.toggle('is-sage', state.nfcEnabled);
+
+        wbSizes.textContent = `Sizes: ${state.bookSizeMode === 'standard-only' ? 'Uniform' : 'Assorted'}`;
+        wbSizes.setAttribute('aria-pressed', String(state.bookSizeMode === 'standard-only'));
+        wbSizes.classList.toggle('is-active', state.bookSizeMode === 'standard-only');
+
+        wbError.textContent = `Printer Error Sim: ${state.simulateError ? 'On' : 'Off'}`;
+        wbError.setAttribute('aria-pressed', String(state.simulateError));
+        wbError.classList.toggle('is-active', state.simulateError);
+
+        wbTaps.textContent = `Taps: ${state.taps}`;
+        statusPill.textContent = `${paper.short} · ${state.nfcEnabled ? 'NFC On' : 'NFC Off'}${state.bookSizeMode === 'standard-only' ? ' · Uniform' : ''}`;
+      }
+
+      function renderPhone(preserveScroll = false) {
+        const viewport = document.getElementById('phone-viewport');
+        const prevScroll = viewport.scrollTop;
+
+        const activeBook = state.activeBookId ? state.books.find((b) => b.id === state.activeBookId) : null;
+        if (activeBook) {
+          viewport.innerHTML = renderBookCardScreen(activeBook);
+        } else if (state.activeTab === 'craft') {
+          viewport.innerHTML = renderCraftLaneTab();
+        } else {
+          viewport.innerHTML = renderBookcaseTab();
+        }
+
+        renderBottomNav();
+        syncWorkbenchUI();
+
+        viewport.scrollTop = preserveScroll ? prevScroll : 0;
+        if (state.distractionPulse) state.distractionPulse = false;
+      }
+
+      // ---------- Native Dialogs ----------
+      const workshopDialog = document.getElementById('workshop-dialog');
+      const plateSafetyDialog = document.getElementById('plate-safety-dialog');
+      const nfcDialog = document.getElementById('nfc-dialog');
+      const addbookDialog = document.getElementById('addbook-dialog');
+
+      [workshopDialog, plateSafetyDialog, nfcDialog, addbookDialog].forEach((dlg) => {
+        dlg.addEventListener('close', () => {
+          dlg.returnValue = '';
+        });
+      });
+
+      function openWorkshopDialog() {
+        const body = document.getElementById('workshop-dialog-body');
+        const printer = state.printers[state.selectedPrinterId];
+        const isPrinting = printer.status === 'printing';
+        const missingCovers = Math.max(0, state.books.length - state.coversCached);
+
+        body.innerHTML = `
+          <div class="dialog-scroll">
+            <div class="dialog-head">
+              <div>
+                <h2 id="workshop-dialog-title" class="font-serif" style="font-size:19px;font-weight:600;">Workshop &amp; 3D Blanks</h2>
+                <p style="font-size:12px;color:var(--ink-secondary);margin-top:2px;">Restock plastic blanks, sync covers &amp; set style defaults</p>
+              </div>
+              <button type="button" id="ws-close" aria-label="Close Workshop" style="min-width:44px;min-height:44px;border-radius:999px;border:1px solid var(--border-hairline);background:var(--bg-canvas);font-weight:700;">✕</button>
+            </div>
+
+            <!-- 3D Printer Selector & Status -->
+            <div class="surface-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <span style="font-size:12px;font-weight:700;color:var(--ink-secondary);">3D Printer</span>
+                <div class="segmented-group">
+                  ${['a1-mini', 'p1s'].map((pid) => `
+                    <button type="button" data-ws-printer="${pid}" class="seg-btn ${state.selectedPrinterId === pid ? 'is-active' : ''}">
+                      ${pid === 'a1-mini' ? 'A1 Mini' : 'P1S'}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+
+              ${isPrinting ? `
+                <div style="display:flex;flex-direction:column;gap:8px;padding-top:4px;">
+                  <div style="display:flex;justify-content:space-between;font-size:12.5px;">
+                    <strong style="color:var(--accent-primary);">Printing: ${esc(printer.plateTitle)}</strong>
+                    <span class="font-mono">${printer.progress}%</span>
+                  </div>
+                  <div class="progress-track"><div class="progress-fill" style="width:${printer.progress}%;"></div></div>
+                  <button type="button" id="ws-finish-3d" class="btn-calm-sage">Simulate Finish Print Now ✓</button>
+                </div>
+              ` : `
+                <div style="font-size:13px;">
+                  <strong>${esc(printer.name)}</strong> · <span style="color:var(--accent-sage);font-weight:600;">Ready</span>
+                  <div style="font-size:12px;color:var(--ink-secondary);margin-top:2px;">
+                    ${esc(printer.bed)} · ${esc(printer.filament)} · Jar: ${state.jarStock.thin} Thin, ${state.jarStock.standard} Regular, ${state.jarStock.brick} Thick
+                  </div>
+                </div>
+              `}
+            </div>
+
+            <!-- 1-Tap Restock Plates -->
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <div style="font-size:12.5px;font-weight:700;">1-Tap Restock Plates</div>
+              ${RESTOCK_PLATES.map((plate) => {
+                const spec = plate.counts[state.selectedPrinterId];
+                return `
+                  <div class="surface-card" style="padding:12px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                      <div>
+                        <div class="font-serif" style="font-size:15px;font-weight:600;">${esc(plate.title)}</div>
+                        <div style="font-size:12px;color:var(--ink-secondary);">${spec.total} blanks · ${esc(spec.est)}</div>
+                      </div>
+                      <button type="button" data-ws-restock="${esc(plate.id)}" class="pill-action-btn is-terracotta" ${isPrinting ? 'disabled' : ''}>
+                        Print Plate
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Goodreads & Cover Sync -->
+            <div class="surface-card">
+              <div style="font-size:12.5px;font-weight:700;">Reading Sync</div>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <button type="button" id="ws-goodreads" class="btn-calm-secondary" ${state.goodreadsImported ? 'disabled' : ''}>
+                  ${state.goodreadsImported ? 'Goodreads Shelf Imported ✓' : 'Import 2 Recent Goodreads Reads'}
+                </button>
+                <button type="button" id="ws-sync-covers" class="btn-calm-secondary">
+                  ${state.coverSyncRunning ? 'Syncing Covers...' : missingCovers > 0 ? `Sync ${missingCovers} Missing Covers` : 'All Covers Cached ✓'}
+                </button>
+              </div>
+            </div>
+
+            <!-- My Book Style (Synced with Workbench Toggles) -->
+            <div class="surface-card">
+              <div style="font-size:12.5px;font-weight:700;">My Book Style</div>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <span style="font-size:13px;">Book Sizes</span>
+                  <div class="segmented-group">
+                    <button type="button" data-ws-size="assorted" class="seg-btn ${state.bookSizeMode === 'assorted' ? 'is-active' : ''}">Assorted</button>
+                    <button type="button" data-ws-size="standard-only" class="seg-btn ${state.bookSizeMode === 'standard-only' ? 'is-active' : ''}">Uniform</button>
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <span style="font-size:13px;">NFC Tap Tags</span>
+                  <div class="segmented-group">
+                    <button type="button" data-ws-nfc="on" class="seg-btn ${state.nfcEnabled ? 'is-sage-active' : ''}">On</button>
+                    <button type="button" data-ws-nfc="off" class="seg-btn ${!state.nfcEnabled ? 'is-active' : ''}">Off</button>
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <span style="font-size:13px;">Default Back</span>
+                  <select id="ws-back-select" aria-label="Default back cover style" style="min-height:44px;border-radius:12px;border:1px solid var(--border-hairline);background:var(--bg-canvas);padding:0 10px;font-size:12.5px;font-weight:600;">
+                    <option value="quote" ${state.defaultBackStyle === 'quote' ? 'selected' : ''}>Favorite Quote</option>
+                    <option value="bookplate" ${state.defaultBackStyle === 'bookplate' ? 'selected' : ''}>Library Bookplate</option>
+                    <option value="minimal" ${state.defaultBackStyle === 'minimal' ? 'selected' : ''}>Minimal Back</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('ws-close').addEventListener('click', () => workshopDialog.close());
+
+        body.querySelectorAll('[data-ws-printer]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            state.selectedPrinterId = btn.getAttribute('data-ws-printer');
+            openWorkshopDialog();
+          });
+        });
+
+        body.querySelectorAll('[data-ws-restock]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            const plateId = btn.getAttribute('data-ws-restock');
+            workshopDialog.close();
+            openPlateSafetyDialog(plateId);
+          });
+        });
+
+        const finish3dBtn = document.getElementById('ws-finish-3d');
+        if (finish3dBtn) {
+          finish3dBtn.addEventListener('click', () => {
+            countTap();
+            printer.status = 'ready';
+            printer.progress = 0;
+            state.jarStock.standard += 10;
+            state.jarStock.thin += 4;
+            state.jarStock.brick += 4;
+            openWorkshopDialog();
+          });
+        }
+
+        document.getElementById('ws-goodreads').addEventListener('click', () => {
+          countTap();
+          if (state.goodreadsImported) return;
+          state.goodreadsImported = true;
+          state.books.unshift(
+            {
+              id: 'bk-gr-1', title: 'Funny Story', author: 'Emily Henry', pageCount: 400,
+              thicknessTier: 'standard', spineColor: '#C46A52',
+              paletteSwatches: ['#C46A52', '#5E7261', '#8A4E43', '#3E5E5B'],
+              coverAccent: '#FFF4E6', status: 'queued', rating: 4.5,
+              finishDate: '2026-11-26', finishYear: 2026, isKindleUnlimited: false, genre: 'Romance',
+              goodreadsReview: 'Cozy roommates-to-lovers comfort read imported from Goodreads.',
+              quotes: [], backCoverStyle: state.defaultBackStyle, nfcTagId: null,
+            },
+            {
+              id: 'bk-gr-2', title: 'The God of the Woods', author: 'Liz Moore', pageCount: 496,
+              thicknessTier: 'brick', spineColor: '#2E473B',
+              paletteSwatches: ['#2E473B', '#73573E', '#48686B', '#241F1C'],
+              coverAccent: '#EFE8D8', status: 'queued', rating: 4.5,
+              finishDate: '2026-11-25', finishYear: 2026, isKindleUnlimited: false, genre: 'Mystery',
+              goodreadsReview: 'Atmospheric Adirondack summer camp mystery.',
+              quotes: [], backCoverStyle: state.defaultBackStyle, nfcTagId: null,
+            }
+          );
+          renderPhone(true);
+          openWorkshopDialog();
+        });
+
+        document.getElementById('ws-sync-covers').addEventListener('click', () => {
+          countTap();
+          state.coversCached = state.books.length;
+          state.coverSyncRunning = false;
+          openWorkshopDialog();
+        });
+
+        body.querySelectorAll('[data-ws-size]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            state.bookSizeMode = btn.getAttribute('data-ws-size');
+            renderPhone(true);
+            openWorkshopDialog();
+          });
+        });
+
+        body.querySelectorAll('[data-ws-nfc]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            state.nfcEnabled = btn.getAttribute('data-ws-nfc') === 'on';
+            renderPhone(true);
+            openWorkshopDialog();
+          });
+        });
+
+        document.getElementById('ws-back-select').addEventListener('change', (e) => {
+          countTap();
+          state.defaultBackStyle = e.target.value;
+          renderPhone(true);
+        });
+
+        hideToast();
+        if (!workshopDialog.open) workshopDialog.showModal();
+      }
+
+      function openPlateSafetyDialog(plateId) {
+        const plate = RESTOCK_PLATES.find((p) => p.id === plateId) || RESTOCK_PLATES[0];
+        const printer = state.printers[state.selectedPrinterId];
+        const spec = plate.counts[state.selectedPrinterId];
+        const body = document.getElementById('plate-safety-body');
+
+        body.innerHTML = `
+          <div class="dialog-scroll">
+            <div class="dialog-head">
+              <div>
+                <h2 id="plate-safety-title" class="font-serif" style="font-size:19px;font-weight:600;">Ready to 3D Print?</h2>
+                <p style="font-size:12.5px;color:var(--ink-secondary);">${esc(plate.title)} (${spec.total} blanks) on ${esc(printer.name)}</p>
+              </div>
+              <button type="button" id="ps-close" aria-label="Cancel plate print" style="min-width:44px;min-height:44px;border-radius:999px;border:1px solid var(--border-hairline);background:var(--bg-canvas);font-weight:700;">✕</button>
+            </div>
+
+            <div class="surface-card" style="background:var(--bg-canvas);">
+              <div style="font-size:13px;"><strong>Filament loaded:</strong> ${esc(printer.filament)}</div>
+              <div style="font-size:13px;"><strong>Estimated time:</strong> ${esc(spec.est)}</div>
+              <div style="font-size:12.5px;color:var(--ink-secondary);">
+                Makes ${spec.thin} Thin · ${spec.standard} Regular · ${spec.brick} Thick blanks
+              </div>
+            </div>
+
+            <button type="button" id="ps-clear-check" aria-pressed="false" class="tactile-check-btn">
+              <span id="ps-clear-box" class="tactile-box" aria-hidden="true"></span>
+              <span>Yes, the build plate is clear and clean</span>
+            </button>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <button type="button" id="ps-cancel" autofocus class="btn-calm-secondary">Cancel</button>
+              <button type="button" id="ps-start" disabled class="btn-calm-primary">Start 3D Print</button>
+            </div>
+          </div>
+        `;
+
+        let cleared = false;
+        const clearBtn = document.getElementById('ps-clear-check');
+        const clearBox = document.getElementById('ps-clear-box');
+        const startBtn = document.getElementById('ps-start');
+
+        clearBtn.addEventListener('click', () => {
+          cleared = !cleared;
+          clearBtn.setAttribute('aria-pressed', String(cleared));
+          clearBtn.classList.toggle('is-checked', cleared);
+          clearBox.textContent = cleared ? '✓' : '';
+          startBtn.disabled = !cleared;
+        });
+
+        document.getElementById('ps-close').addEventListener('click', () => {
+          plateSafetyDialog.close();
+          openWorkshopDialog();
+        });
+        document.getElementById('ps-cancel').addEventListener('click', () => {
+          plateSafetyDialog.close();
+          openWorkshopDialog();
+        });
+        startBtn.addEventListener('click', () => {
+          countTap();
+          printer.status = 'printing';
+          printer.progress = 38;
+          printer.plateTitle = plate.title;
+          plateSafetyDialog.close();
+          showToast(`Started ${plate.title} on ${printer.name}`, 'sage');
+        });
+
+        hideToast();
+        plateSafetyDialog.showModal();
+      }
+
+      function openNfcScanDialog(mode = 'picker') {
+        const body = document.getElementById('nfc-dialog-body');
+        if (mode === 'unclaimed-042') {
+          const candidates = state.books.filter((b) => b.status === 'printed' || b.status === 'queued');
+          body.innerHTML = `
+            <div class="dialog-scroll">
+              <div class="dialog-head">
+                <div>
+                  <h2 id="nfc-dialog-title" class="font-serif" style="font-size:19px;font-weight:600;">New Tag #042 Scanned</h2>
+                  <p style="font-size:12.5px;color:var(--ink-secondary);">Which book did you stick Tag #042 inside?</p>
+                </div>
+                <button type="button" id="nfc-close" aria-label="Close NFC pairing" style="min-width:44px;min-height:44px;border-radius:999px;border:1px solid var(--border-hairline);background:var(--bg-canvas);font-weight:700;">✕</button>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                ${candidates.length ? candidates.map((b) => `
+                  <button type="button" data-assign-042="${esc(b.id)}" class="pick-row" style="text-align:left;width:100%;">
+                    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                      ${renderMiniWrapPair(b)}
+                      <div style="min-width:0;">
+                        <div class="font-serif" style="font-size:14px;font-weight:600;">${esc(b.title)}</div>
+                        <div style="font-size:12px;color:var(--ink-secondary);">${b.status === 'printed' ? 'Printed · Ready to Pair' : 'Waiting for Cover'}</div>
+                      </div>
+                    </div>
+                    <span class="status-pill is-printed">Pair #042</span>
+                  </button>
+                `).join('') : `<p style="font-size:13px;color:var(--ink-secondary);">All books are already shelved!</p>`}
+              </div>
+              <button type="button" id="nfc-cancel" autofocus class="btn-calm-secondary">Cancel</button>
+            </div>
+          `;
+          document.getElementById('nfc-close').addEventListener('click', () => nfcDialog.close());
+          document.getElementById('nfc-cancel').addEventListener('click', () => nfcDialog.close());
+          body.querySelectorAll('[data-assign-042]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              countTap();
+              const bid = btn.getAttribute('data-assign-042');
+              const b = state.books.find((x) => x.id === bid);
+              if (b) {
+                b.nfcTagId = '042';
+                b.status = 'shelved';
+                state.selectedIds = state.selectedIds.filter((id) => id !== bid);
+                state.activeTab = 'bookcase';
+                state.activeBookId = bid;
+              }
+              nfcDialog.close();
+              renderPhone();
+              if (b) showToast(`Paired Tag #042 to “${b.title}” & shelved!`, 'sage');
+            });
+          });
+        } else {
+          const shelved = state.books.filter((b) => b.status === 'shelved' && b.nfcTagId).slice(0, 4);
+          body.innerHTML = `
+            <div class="dialog-scroll">
+              <div class="dialog-head">
+                <div>
+                  <h2 id="nfc-dialog-title" class="font-serif" style="font-size:19px;font-weight:600;">Hold Phone Near Book</h2>
+                  <p style="font-size:12.5px;color:var(--ink-secondary);">Tap a miniature spine to open its journal or pair a new tag</p>
+                </div>
+                <button type="button" id="nfc-close" aria-label="Close NFC reader" style="min-width:44px;min-height:44px;border-radius:999px;border:1px solid var(--border-hairline);background:var(--bg-canvas);font-weight:700;">✕</button>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                ${shelved.map((b) => `
+                  <button type="button" data-scan-book="${esc(b.id)}" class="pick-row" style="text-align:left;width:100%;">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                      ${renderMiniWrapPair(b)}
+                      <div>
+                        <div class="font-serif" style="font-size:14px;font-weight:600;">${esc(b.title)}</div>
+                        <div class="font-mono" style="font-size:11.5px;color:var(--ink-secondary);">Tag #${esc(b.nfcTagId)}</div>
+                      </div>
+                    </div>
+                    <span class="status-pill is-shelved">Open ›</span>
+                  </button>
+                `).join('')}
+                <button type="button" id="nfc-sim-042" class="btn-calm-secondary">Simulate Unclaimed Tag #042</button>
+              </div>
+              <button type="button" id="nfc-cancel" autofocus class="btn-calm-secondary">Close</button>
+            </div>
+          `;
+          document.getElementById('nfc-close').addEventListener('click', () => nfcDialog.close());
+          document.getElementById('nfc-cancel').addEventListener('click', () => nfcDialog.close());
+          document.getElementById('nfc-sim-042').addEventListener('click', () => {
+            countTap();
+            openNfcScanDialog('unclaimed-042');
+          });
+          body.querySelectorAll('[data-scan-book]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              countTap();
+              const bid = btn.getAttribute('data-scan-book');
+              const b = state.books.find((x) => x.id === bid);
+              state.activeTab = 'bookcase';
+              state.activeBookId = bid;
+              nfcDialog.close();
+              renderPhone();
+              if (b) showToast(`Scanned #${b.nfcTagId} · ${b.title}`, 'sage');
+            });
+          });
+        }
+        hideToast();
+        if (!nfcDialog.open) nfcDialog.showModal();
+      }
+
+      function openAddBookDialog() {
+        const body = document.getElementById('addbook-dialog-body');
+        const samples = [
+          { title: 'The Wedding People', author: 'Alison Espach', pages: 384, tier: 'standard', color: '#D27D56', accent: '#FFF6E8', genre: 'Fiction' },
+          { title: 'Quicksilver', author: 'Callie Hart', pages: 624, tier: 'brick', color: '#2F3B4C', accent: '#E8EDF2', genre: 'Fantasy' },
+          { title: 'Small Things Like These', author: 'Claire Keegan', pages: 128, tier: 'thin', color: '#4B6358', accent: '#F4EFE2', genre: 'Literary' },
+        ];
+        body.innerHTML = `
+          <div class="dialog-scroll">
+            <div class="dialog-head">
+              <div>
+                <h2 id="addbook-dialog-title" class="font-serif" style="font-size:19px;font-weight:600;">Add a Finished Read</h2>
+                <p style="font-size:12.5px;color:var(--ink-secondary);">Tap a recent read to add it to your bookcase &amp; Craft Lane</p>
+              </div>
+              <button type="button" id="ab-close" aria-label="Close add book" style="min-width:44px;min-height:44px;border-radius:999px;border:1px solid var(--border-hairline);background:var(--bg-canvas);font-weight:700;">✕</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${samples.map((s, idx) => `
+                <button type="button" data-add-sample="${idx}" class="pick-row" style="width:100%;text-align:left;">
+                  <div>
+                    <div class="font-serif" style="font-size:14.5px;font-weight:600;">${esc(s.title)}</div>
+                    <div style="font-size:12px;color:var(--ink-secondary);">${esc(s.author)} · ${s.pages} pp (${state.bookSizeMode === 'standard-only' ? 'Regular' : TIER_PLAIN[s.tier]})</div>
+                  </div>
+                  <span class="status-pill is-queued">+ Add</span>
+                </button>
+              `).join('')}
+            </div>
+            <button type="button" id="ab-cancel" autofocus class="btn-calm-secondary">Cancel</button>
+          </div>
+        `;
+        document.getElementById('ab-close').addEventListener('click', () => addbookDialog.close());
+        document.getElementById('ab-cancel').addEventListener('click', () => addbookDialog.close());
+        body.querySelectorAll('[data-add-sample]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            countTap();
+            const s = samples[Number(btn.getAttribute('data-add-sample'))];
+            const newId = 'bk-new-' + Date.now().toString().slice(-4);
+            state.books.unshift({
+              id: newId, title: s.title, author: s.author, pageCount: s.pages,
+              thicknessTier: s.tier, spineColor: s.color,
+              paletteSwatches: [s.color, '#5E7261', '#B85D3B', '#3E3631'],
+              coverAccent: s.accent, status: 'queued', rating: 5.0,
+              finishDate: '2026-11-28', finishYear: 2026, isKindleUnlimited: false,
+              genre: s.genre, goodreadsReview: 'Just finished!', quotes: [],
+              backCoverStyle: state.defaultBackStyle, nfcTagId: null,
+            });
+            state.bookcaseYear = '2026';
+            state.activeTab = 'bookcase';
+            state.activeBookId = newId;
+            addbookDialog.close();
+            renderPhone();
+            showToast(`Added “${s.title}” to your bookcase!`, 'sage');
+          });
+        });
+        hideToast();
+        addbookDialog.showModal();
+      }
+
+      // ---------- Phone Event Delegation ----------
+      const phoneFrame = document.getElementById('phone-frame');
+
+      phoneFrame.addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+
+        // Navigation & Bookcase
+        const navTab = btn.getAttribute('data-nav-tab');
+        if (navTab) {
+          countTap();
+          state.activeTab = navTab;
+          state.activeBookId = null;
+          renderPhone();
+          return;
+        }
+
+        const year = btn.getAttribute('data-year');
+        if (year) {
+          countTap();
+          state.bookcaseYear = year;
+          renderPhone(true);
+          return;
+        }
+
+        const viewMode = btn.getAttribute('data-view-mode');
+        if (viewMode) {
+          countTap();
+          state.bookcaseView = viewMode;
+          renderPhone(true);
+          return;
+        }
+
+        const openBookId = btn.getAttribute('data-open-book');
+        if (openBookId) {
+          countTap();
+          state.activeBookId = openBookId;
+          state.confirmRemoveId = null;
+          renderPhone();
+          return;
+        }
+
+        const jumpCraft = btn.getAttribute('data-jump-craft');
+        if (jumpCraft) {
+          countTap();
+          state.activeTab = 'craft';
+          state.activeBookId = null;
+          state.wizardStep = Number(jumpCraft);
+          renderPhone();
+          return;
+        }
+
+        const jumpStep = btn.getAttribute('data-jump-step');
+        if (jumpStep) {
+          countTap();
+          state.wizardStep = Number(jumpStep);
+          renderPhone();
+          return;
+        }
+
+        const pickId = btn.getAttribute('data-toggle-pick');
+        if (pickId) {
+          countTap();
+          const idx = state.selectedIds.indexOf(pickId);
+          if (idx >= 0) {
+            state.selectedIds.splice(idx, 1);
+          } else {
+            if (state.selectedIds.length >= getOpenSpots()) {
+              showToast(`This ${getPaper().short} has ${getOpenSpots()} open spots`, 'warm');
+              return;
+            }
+            state.selectedIds.push(pickId);
+          }
+          renderPhone(true);
+          return;
+        }
+
+        const peekSwatch = btn.getAttribute('data-peek-swatch');
+        if (peekSwatch) {
+          countTap();
+          const selected = getSelectedBooks();
+          const book = selected[state.peekIndex];
+          if (book) book.spineColor = peekSwatch;
+          renderPhone(true);
+          return;
+        }
+
+        const peekBack = btn.getAttribute('data-peek-back');
+        if (peekBack) {
+          countTap();
+          const selected = getSelectedBooks();
+          const book = selected[state.peekIndex];
+          if (book) book.backCoverStyle = peekBack;
+          renderPhone(true);
+          return;
+        }
+
+        const toggleSlot = btn.getAttribute('data-toggle-slot');
+        if (toggleSlot !== null) {
+          if (!state.peelMode || getPaper().mode === '4x6') return;
+          countTap();
+          const slotIdx = Number(toggleSlot);
+          const pos = state.usedSlots.indexOf(slotIdx);
+          if (pos >= 0) state.usedSlots.splice(pos, 1);
+          else state.usedSlots.push(slotIdx);
+          // Trim selectedIds if open spots shrank below selected length
+          const open = getOpenSpots();
+          if (state.selectedIds.length > open) {
+            state.selectedIds = state.selectedIds.slice(0, open);
+          }
+          renderPhone(true);
+          return;
+        }
+
+        const delQuoteIdx = btn.getAttribute('data-del-quote');
+        if (delQuoteIdx !== null) {
+          countTap();
+          const book = state.books.find((b) => b.id === state.activeBookId);
+          if (book) {
+            book.quotes.splice(Number(delQuoteIdx), 1);
+            renderPhone(true);
+            showToast('Removed quote', 'warm');
+          }
+          return;
+        }
+
+        const wrapShelveId = btn.getAttribute('data-wrap-shelve');
+        if (wrapShelveId) {
+          countTap();
+          const book = state.books.find((b) => b.id === wrapShelveId);
+          if (book) {
+            const prevStatus = book.status;
+            const prevTag = book.nfcTagId;
+            book.status = 'shelved';
+            if (state.nfcEnabled && !book.nfcTagId) {
+              book.nfcTagId = String(state.nextNfcCounter).padStart(3, '0');
+              state.nextNfcCounter += 1;
+            }
+            state.craftCelebrationCount += 1;
+            renderPhone();
+            showToast(
+              state.nfcEnabled
+                ? `Paired #${book.nfcTagId} & shelved “${book.title}”!`
+                : `Shelved “${book.title}”!`,
+              'sage',
+              () => {
+                book.status = prevStatus;
+                book.nfcTagId = prevTag;
+                state.craftCelebrationCount = Math.max(0, state.craftCelebrationCount - 1);
+                renderPhone();
+              }
+            );
+          }
+          return;
+        }
+
+        const action = btn.getAttribute('data-action');
+        if (!action) return;
+
+        countTap();
+
+        if (action === 'toggle-search') {
+          state.searchOpen = !state.searchOpen;
+          renderPhone(true);
+          if (state.searchOpen) {
+            document.getElementById('bookcase-search-input')?.focus();
+          }
+        } else if (action === 'clear-search') {
+          state.searchQuery = '';
+          renderPhone(true);
+        } else if (action === 'clear-bookcase-filters') {
+          state.bookcaseYear = '2026';
+          state.searchQuery = '';
+          renderPhone();
+        } else if (action === 'open-add-book') {
+          openAddBookDialog();
+        } else if (action === 'center-nfc') {
+          openNfcScanDialog('picker');
+        } else if (action === 'open-workshop') {
+          openWorkshopDialog();
+        } else if (action === 'dismiss-recovery') {
+          state.distractionActive = false;
+          renderPhone(true);
+        } else if (action === 'resume-step') {
+          state.distractionActive = false;
+          state.activeBookId = null;
+          state.activeTab = 'craft';
+          renderPhone();
+        } else if (action === 'close-book-card') {
+          state.activeBookId = null;
+          state.confirmRemoveId = null;
+          renderPhone();
+        } else if (action === 'rate-up' || action === 'rate-down') {
+          const book = state.books.find((b) => b.id === state.activeBookId);
+          if (book) {
+            book.rating = Math.max(0.5, Math.min(5.0, book.rating + (action === 'rate-up' ? 0.5 : -0.5)));
+            renderPhone(true);
+          }
+        } else if (action === 'pair-book-nfc') {
+          const book = state.books.find((b) => b.id === state.activeBookId);
+          if (book) {
+            book.nfcTagId = String(state.nextNfcCounter).padStart(3, '0');
+            state.nextNfcCounter += 1;
+            if (book.status === 'printed') book.status = 'shelved';
+            renderPhone(true);
+            showToast(`Paired Tag #${book.nfcTagId} to “${book.title}”`, 'sage');
+          }
+        } else if (action === 'ask-remove') {
+          state.confirmRemoveId = state.activeBookId;
+          renderPhone(true);
+        } else if (action === 'cancel-remove') {
+          state.confirmRemoveId = null;
+          renderPhone(true);
+        } else if (action === 'confirm-remove') {
+          const removed = state.books.find((b) => b.id === state.activeBookId);
+          state.books = state.books.filter((b) => b.id !== state.activeBookId);
+          state.selectedIds = state.selectedIds.filter((id) => id !== state.activeBookId);
+          state.activeBookId = null;
+          state.confirmRemoveId = null;
+          renderPhone();
+          if (removed) showToast(`Removed “${removed.title}”`, 'warm');
+        } else if (action === 'card-wrap-print' || action === 'card-reprint') {
+          const book = state.books.find((b) => b.id === state.activeBookId);
+          if (book) {
+            if (book.status === 'shelved') book.status = 'queued';
+            if (!state.selectedIds.includes(book.id)) {
+              if (state.selectedIds.length >= getOpenSpots()) {
+                state.selectedIds = [book.id, ...state.selectedIds.slice(0, getOpenSpots() - 1)];
+              } else {
+                state.selectedIds.unshift(book.id);
+              }
+            }
+            state.activeBookId = null;
+            state.activeTab = 'craft';
+            state.wizardStep = 2;
+            state.peekIndex = Math.max(0, getSelectedBooks().findIndex((b) => b.id === book.id));
+            renderPhone();
+          }
+        } else if (action === 'card-wrap-pair') {
+          state.activeBookId = null;
+          state.activeTab = 'craft';
+          state.wizardStep = 4;
+          renderPhone();
+        } else if (action === 'fill-sheet') {
+          const open = getOpenSpots();
+          getQueuedBooks().forEach((b) => {
+            if (state.selectedIds.length < open && !state.selectedIds.includes(b.id)) {
+              state.selectedIds.push(b.id);
+            }
+          });
+          renderPhone(true);
+        } else if (action === 'go-bookcase') {
+          state.activeTab = 'bookcase';
+          state.activeBookId = null;
+          renderPhone();
+        } else if (action === 'peek-looks-good') {
+          const selected = getSelectedBooks();
+          const book = selected[state.peekIndex];
+          if (book && !state.checkedIds.includes(book.id)) state.checkedIds.push(book.id);
+          if (state.peekIndex < selected.length - 1) {
+            state.peekIndex += 1;
+          } else {
+            state.wizardStep = 3;
+          }
+          renderPhone();
+        } else if (action === 'peek-skip-all') {
+          getSelectedBooks().forEach((b) => {
+            if (!state.checkedIds.includes(b.id)) state.checkedIds.push(b.id);
+          });
+          state.wizardStep = 3;
+          renderPhone();
+        } else if (action === 'peek-back-btn') {
+          if (state.peekIndex > 0) {
+            state.peekIndex -= 1;
+            renderPhone();
+          } else {
+            state.wizardStep = 1;
+            renderPhone();
+          }
+        } else if (action === 'toggle-peel-mode') {
+          state.peelMode = !state.peelMode;
+          renderPhone(true);
+        } else if (action === 'toggle-paper-check') {
+          state.paperLoadedChecked = !state.paperLoadedChecked;
+          renderPhone(true);
+        } else if (action === 'send-to-printer') {
+          if (!state.paperLoadedChecked || !state.selectedIds.length) return;
+          if (state.simulateError) {
+            state.printErrorMsg = 'Inkjet printer was asleep or offline. Your sheet spots & books were kept safe.';
+            state.pendingPrintIds = null;
+            renderPhone();
+          } else {
+            state.printErrorMsg = null;
+            state.pendingPrintIds = [...state.selectedIds];
+            renderPhone();
+            showToast(`Sent ${state.pendingPrintIds.length} cover${state.pendingPrintIds.length === 1 ? '' : 's'} to printer`, 'sage');
+          }
+        } else if (action === 'save-print-file') {
+          state.printErrorMsg = null;
+          state.pendingPrintIds = [...state.selectedIds];
+          renderPhone();
+          showToast('Saved print sheet PDF — mark printed once done!', 'sage');
+        } else if (action === 'retry-print') {
+          state.printErrorMsg = null;
+          renderPhone(true);
+        } else if (action === 'confirm-print-clean') {
+          const printedIds = [...(state.pendingPrintIds || [])];
+          const prevUsed = [...state.usedSlots];
+          const paper = getPaper();
+          if (paper.mode !== '4x6') {
+            let need = printedIds.length;
+            for (let i = 0; i < paper.capacity && need > 0; i++) {
+              if (!state.usedSlots.includes(i)) {
+                state.usedSlots.push(i);
+                need -= 1;
+              }
+            }
+          }
+          printedIds.forEach((id) => {
+            const b = state.books.find((x) => x.id === id);
+            if (b) b.status = 'printed';
+          });
+          state.selectedIds = [];
+          state.pendingPrintIds = null;
+          state.paperLoadedChecked = false;
+          state.wizardStep = 4;
+          renderPhone();
+          showToast(`Marked ${printedIds.length} cover${printedIds.length === 1 ? '' : 's'} printed!`, 'sage', () => {
+            printedIds.forEach((id) => {
+              const b = state.books.find((x) => x.id === id);
+              if (b) b.status = 'queued';
+            });
+            state.usedSlots = prevUsed;
+            state.selectedIds = printedIds;
+            state.wizardStep = 3;
+            renderPhone();
+          });
+        } else if (action === 'print-had-issue') {
+          state.pendingPrintIds = null;
+          state.printErrorMsg = 'Sheet did not print cleanly. Your books stayed in Step 3 so you can save a PDF or retry.';
+          renderPhone();
+        }
+      });
+
+      phoneFrame.addEventListener('input', (e) => {
+        if (e.target.id === 'bookcase-search-input') {
+          state.searchQuery = e.target.value;
+          const pos = e.target.selectionStart;
+          renderPhone(true);
+          const inp = document.getElementById('bookcase-search-input');
+          if (inp) {
+            inp.focus();
+            if (pos !== null) inp.setSelectionRange(pos, pos);
+          }
+        }
+      });
+
+      phoneFrame.addEventListener('submit', (e) => {
+        if (e.target.id === 'quote-add-form') {
+          e.preventDefault();
+          const inp = document.getElementById('quote-new-input');
+          const txt = inp ? inp.value.trim() : '';
+          if (!txt) return;
+          countTap();
+          const book = state.books.find((b) => b.id === state.activeBookId);
+          if (book) {
+            book.quotes.push(txt);
+            renderPhone(true);
+            showToast('Saved quote to book card', 'sage');
+          }
+        }
+      });
+
+      // ---------- Workbench Controls ----------
+      document.getElementById('wb-paper').addEventListener('click', () => {
+        state.paperIdx = (state.paperIdx + 1) % PAPER_PRESETS.length;
+        const paper = getPaper();
+        state.usedSlots = [...paper.usedSlots];
+        const open = getOpenSpots();
+        if (state.selectedIds.length > open) {
+          state.selectedIds = state.selectedIds.slice(0, open);
+        }
+        renderPhone(true);
+        showToast(`Switched paper to ${paper.wbLabel}`, 'warm');
+      });
+
+      document.getElementById('wb-nfc').addEventListener('click', () => {
+        state.nfcEnabled = !state.nfcEnabled;
+        renderPhone(true);
+        showToast(`NFC Tag Pairing: ${state.nfcEnabled ? 'On' : 'Off'}`, state.nfcEnabled ? 'sage' : 'warm');
+      });
+
+      document.getElementById('wb-sizes').addEventListener('click', () => {
+        state.bookSizeMode = state.bookSizeMode === 'assorted' ? 'standard-only' : 'assorted';
+        renderPhone(true);
+        showToast(`Book Sizes: ${state.bookSizeMode === 'standard-only' ? 'Uniform Regular' : 'Assorted'}`, 'warm');
+      });
+
+      document.getElementById('wb-error').addEventListener('click', () => {
+        state.simulateError = !state.simulateError;
+        renderPhone(true);
+        showToast(`Printer Error Sim: ${state.simulateError ? 'On' : 'Off'}`, 'warm');
+      });
+
+      document.getElementById('wb-distraction').addEventListener('click', () => {
+        state.distractionActive = true;
+        state.distractionPulse = true;
+        state.peelMode = false;
+        renderPhone(false);
+        showToast('2-min interruption simulated — bookmark surfaced!', 'sage');
+      });
+
+      document.getElementById('wb-tap-007').addEventListener('click', () => {
+        if (!state.nfcEnabled) {
+          showToast('NFC is Off — toggle NFC: On to test Tag #007', 'warm');
+          return;
+        }
+        [workshopDialog, plateSafetyDialog, nfcDialog, addbookDialog].forEach((d) => { if (d.open) d.close(); });
+        state.activeTab = 'bookcase';
+        state.activeBookId = 'bk-01';
+        renderPhone();
+        showToast('Scanned NFC #007 · Piranesi', 'sage');
+      });
+
+      document.getElementById('wb-tap-042').addEventListener('click', () => {
+        if (!state.nfcEnabled) {
+          showToast('NFC is Off — toggle NFC: On to test Tag #042', 'warm');
+          return;
+        }
+        [workshopDialog, plateSafetyDialog, nfcDialog, addbookDialog].forEach((d) => { if (d.open) d.close(); });
+        openNfcScanDialog('unclaimed-042');
+      });
+
+      document.getElementById('wb-reset').addEventListener('click', () => {
+        [workshopDialog, plateSafetyDialog, nfcDialog, addbookDialog].forEach((d) => { if (d.open) d.close(); });
+        resetState();
+        renderPhone();
+        showToast('Prototype reset to initial state', 'sage');
+      });
+
+      // ---------- Boot ----------
+      resetState();
+      renderPhone();
+    })();
+  </script>
+</body>
+</html>
