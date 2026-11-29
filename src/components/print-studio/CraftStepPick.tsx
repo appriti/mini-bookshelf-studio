@@ -93,44 +93,41 @@ export const CraftStepPick: React.FC<CraftStepPickProps> = ({
           borderColor: 'var(--border-hairline)',
         }}
       >
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-              Active paper: {sheetCfg.plainLabel}
-            </p>
-            <h2
-              className="font-serif-editorial mt-0.5 text-[18px] font-semibold leading-snug"
-              style={{ color: 'var(--ink-primary)' }}
-            >
-              {sheetBooks.length} of {openSlotCount} spots picked
-            </h2>
-          </div>
+        <div className="min-w-0 space-y-0.5">
+          <p className="truncate text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+            Active paper: {sheetCfg.plainLabel}
+          </p>
+          <h2
+            className="font-serif-editorial truncate text-[18px] font-semibold leading-snug"
+            style={{ color: 'var(--ink-primary)' }}
+          >
+            {sheetBooks.length} of {openSlotCount} spots picked
+          </h2>
+        </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            {selectedBooks.length > 0 && (
-              <button
-                type="button"
-                onClick={clearPrintSelection}
-                className="min-h-[44px] rounded-full border px-3 text-xs font-semibold transition-colors hover:bg-[#F6F2E9] active:scale-[0.98]"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-hairline)',
-                  color: 'var(--ink-secondary)',
-                }}
-              >
-                Clear
-              </button>
-            )}
-            <button
-              type="button"
-              disabled={queuedBooks.length === 0 || sheetBooks.length >= openSlotCount}
-              onClick={() => fillOpenSlots(queuedBooks.map((b) => b.id))}
-              className="min-h-[44px] rounded-full px-3.5 text-xs font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-45"
-              style={{ backgroundColor: 'var(--accent-primary)' }}
-            >
-              Fill This Sheet
-            </button>
-          </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={queuedBooks.length === 0 || sheetBooks.length >= openSlotCount}
+            onClick={() => fillOpenSlots(queuedBooks.map((b) => b.id))}
+            className="min-h-[44px] flex-1 rounded-full px-3.5 text-xs font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-45"
+            style={{ backgroundColor: 'var(--accent-primary)' }}
+          >
+            Fill This Sheet
+          </button>
+          <button
+            type="button"
+            disabled={selectedBooks.length === 0}
+            onClick={clearPrintSelection}
+            className="min-h-[44px] shrink-0 rounded-full border px-4 text-xs font-semibold transition-colors hover:bg-[#F6F2E9] active:scale-[0.98] disabled:opacity-40"
+            style={{
+              backgroundColor: 'var(--bg-canvas)',
+              borderColor: 'var(--border-hairline)',
+              color: 'var(--ink-secondary)',
+            }}
+          >
+            Clear
+          </button>
         </div>
 
         <div
@@ -151,15 +148,18 @@ export const CraftStepPick: React.FC<CraftStepPickProps> = ({
           />
         </div>
 
-        <p className="text-xs leading-snug" style={{ color: 'var(--ink-secondary)' }}>
+        <p
+          className="min-h-[18px] truncate text-xs leading-[18px]"
+          style={{ color: 'var(--ink-secondary)' }}
+        >
           {overflowCount > 0 ? (
             <span style={{ color: 'var(--accent-primary)', fontWeight: 600 }}>
-              {overflowCount} extra book{overflowCount === 1 ? '' : 's'} will wait for your next
+              {overflowCount} extra book{overflowCount === 1 ? '' : 's'} waiting for your next
               sheet.
             </span>
           ) : (
             <>
-              Tap <strong>Add</strong> beside any book you want to print on this sheet.
+              Tap <strong>Add</strong> beside any book to place on this sheet.
             </>
           )}
         </p>

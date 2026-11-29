@@ -52,8 +52,8 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
           >
             My Bookcase
           </h1>
-          <p className="mt-1 text-xs" style={{ color: 'var(--ink-secondary)' }}>
-            Tap any book for journal &amp; craft details
+          <p className="mt-1 text-xs truncate" style={{ color: 'var(--ink-secondary)' }}>
+            Tap any book for journal &amp; craft
           </p>
         </div>
 
@@ -101,9 +101,9 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
       </div>
 
       {/* Filter Row: Year Segmented Group + View Switcher */}
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5">
+      <div className="mt-2.5 flex items-center justify-between gap-1">
         <div
-          className="inline-flex items-center rounded-2xl p-0.5 border"
+          className="inline-flex shrink-0 items-center rounded-2xl p-0.5 border"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-hairline)',
@@ -119,7 +119,7 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
                 type="button"
                 onClick={() => onSelectYear(yr)}
                 aria-pressed={active}
-                className="min-h-[44px] rounded-xl px-2 text-[11px] font-semibold transition-colors"
+                className="min-h-[44px] rounded-xl px-1.5 text-[11px] font-semibold transition-colors whitespace-nowrap"
                 style={{
                   backgroundColor: active ? 'var(--bg-canvas)' : 'transparent',
                   color: active ? 'var(--ink-primary)' : 'var(--ink-secondary)',
@@ -138,7 +138,7 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
               onChange={(e) => {
                 if (e.target.value) onSelectYear(Number(e.target.value));
               }}
-              className="min-h-[44px] rounded-xl px-1.5 text-[11px] font-semibold bg-transparent focus:outline-none"
+              className="min-h-[44px] max-w-[60px] rounded-xl px-1 text-[11px] font-semibold bg-transparent focus:outline-none"
               style={{
                 backgroundColor: isOlderSelected ? 'var(--bg-canvas)' : 'transparent',
                 color: isOlderSelected ? 'var(--ink-primary)' : 'var(--ink-secondary)',
@@ -157,7 +157,7 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
             type="button"
             onClick={() => onSelectYear('all')}
             aria-pressed={selectedYear === 'all'}
-            className="min-h-[44px] rounded-xl px-2 text-[11px] font-semibold transition-colors"
+            className="min-h-[44px] rounded-xl px-1.5 text-[11px] font-semibold transition-colors whitespace-nowrap"
             style={{
               backgroundColor: selectedYear === 'all' ? 'var(--bg-canvas)' : 'transparent',
               color: selectedYear === 'all' ? 'var(--ink-primary)' : 'var(--ink-secondary)',
@@ -169,7 +169,7 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
         </div>
 
         <div
-          className="inline-flex items-center rounded-2xl p-0.5 border"
+          className="inline-flex shrink-0 items-center rounded-2xl p-0.5 border"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-hairline)',
@@ -190,7 +190,7 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onChangeView(tab.id)}
-                className="min-h-[44px] rounded-xl px-2.5 text-[11px] font-semibold transition-colors"
+                className="min-h-[44px] rounded-xl px-1.5 text-[11px] font-semibold transition-colors whitespace-nowrap"
                 style={{
                   backgroundColor: active ? 'var(--accent-sage-soft)' : 'transparent',
                   color: active ? 'var(--accent-sage-ink)' : 'var(--ink-secondary)',

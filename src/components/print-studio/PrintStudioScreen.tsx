@@ -79,7 +79,7 @@ export const PrintStudioScreen: React.FC = () => {
               Craft Lane
             </h1>
             <p
-              className="font-mono-stamp mt-1 text-[11.5px] leading-none"
+              className="font-mono-stamp mt-1 truncate text-[11px] leading-none"
               style={{ color: 'var(--ink-secondary)' }}
             >
               Step {craftStep} of 4 · {STEP_LABELS[craftStep]}

@@ -168,6 +168,7 @@ dialog[open].center-dialog {
   --scrollbar-track: #EDE6D8;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   scrollbar-width: thin;
+  scrollbar-gutter: stable;
   scroll-padding-top: 4.5rem;
   scroll-padding-bottom: 5.5rem;
 }
