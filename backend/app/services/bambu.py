@@ -1064,8 +1064,8 @@ class BambuWorkshopManager:
                                 )
                                 existing["statusLabel"] = f"Printing • {existing['progressPercent']}%"
                             else:
-                                # Allow 25s transition while printer heats/homes after MQTT project_file
-                                if not existing.get("_startedAt") or (now - float(existing["_startedAt"])) > 25.0:
+                                # Allow 45s transition while printer unzips, heats & homes after MQTT project_file
+                                if not existing.get("_startedAt") or (now - float(existing["_startedAt"])) > 45.0:
                                     existing["status"] = "ready"
                                     existing["progressPercent"] = None
                                     existing["etaMinutes"] = None
@@ -1352,6 +1352,10 @@ class BambuWorkshopManager:
         )
 
         connect_rc: list[int] = []
+        report_state: dict[str, Any] = {"ack": False, "started": False, "error": None}
+        report_topic = f"device/{serial}/report"
+        request_topic = f"device/{serial}/request"
+
         client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
         client.username_pw_set("bblp", access_code)
         client.tls_set_context(ctx)
@@ -1359,11 +1363,49 @@ class BambuWorkshopManager:
         def _on_connect(cl, userdata, flags, reason_code, properties=None):
             val = getattr(reason_code, "value", reason_code)
             try:
-                connect_rc.append(int(val))
+                rc_val = int(val)
             except Exception:
-                connect_rc.append(0 if str(reason_code) == "Success" else 1)
+                rc_val = 0 if str(reason_code) == "Success" else 1
+            connect_rc.append(rc_val)
+            if rc_val == 0:
+                cl.subscribe(report_topic)
+
+        def _on_message(cl, userdata, msg):
+            try:
+                payload = json.loads(msg.payload.decode("utf-8", errors="ignore"))
+            except Exception:
+                return
+            if not isinstance(payload, dict):
+                return
+            print_payload = payload.get("print")
+            if not isinstance(print_payload, dict):
+                return
+
+            gcode_state = str(print_payload.get("gcode_state") or "").upper()
+            if gcode_state in ("PREPARE", "RUNNING"):
+                report_state["started"] = True
+
+            if print_payload.get("command") == "project_file":
+                result_str = str(print_payload.get("result") or "").strip().lower()
+                err_code = print_payload.get("err_code")
+                has_nonzero_err = False
+                if err_code is not None and err_code != "":
+                    try:
+                        has_nonzero_err = int(err_code) != 0
+                    except (TypeError, ValueError):
+                        has_nonzero_err = True
+                if result_str in ("failed", "fail") or has_nonzero_err:
+                    reason = (
+                        print_payload.get("reason")
+                        or print_payload.get("result")
+                        or f"err_code={err_code}"
+                    )
+                    report_state["error"] = f"Printer rejected project_file ({reason})."
+                else:
+                    report_state["ack"] = True
 
         client.on_connect = _on_connect
+        client.on_message = _on_message
         client.connect(ip, 8883, keepalive=15)
 
         conn_deadline = time.time() + 3.0
@@ -1377,9 +1419,32 @@ class BambuWorkshopManager:
                 pass
             raise RuntimeError("Could not connect to printer MQTT to start the uploaded plate.")
 
-        pub_info = client.publish(f"device/{serial}/request", json.dumps({"print": print_block}), qos=1)
-        pub_deadline = time.time() + 3.5
+        pub_info = client.publish(request_topic, json.dumps({"print": print_block}), qos=0)
+        if pub_info.rc != mqtt.MQTT_ERR_SUCCESS:
+            try:
+                client.disconnect()
+            except Exception:
+                pass
+            raise RuntimeError(f"MQTT publish failed (rc={pub_info.rc}).")
+
+        pub_deadline = time.time() + 3.0
         while time.time() < pub_deadline and not pub_info.is_published():
+            client.loop(timeout=0.1)
+
+        if not pub_info.is_published():
+            try:
+                client.disconnect()
+            except Exception:
+                pass
+            raise RuntimeError("Uploaded plate to printer, but MQTT start command timed out.")
+
+        ack_deadline = time.time() + 0.8
+        while (
+            time.time() < ack_deadline
+            and not report_state["error"]
+            and not report_state["ack"]
+            and not report_state["started"]
+        ):
             client.loop(timeout=0.1)
 
         try:
@@ -1387,8 +1452,10 @@ class BambuWorkshopManager:
         except Exception:
             pass
 
-        if not pub_info.is_published():
-            raise RuntimeError("Uploaded plate to printer, but MQTT start command timed out.")
+        if report_state["error"]:
+            raise RuntimeError(report_state["error"])
+
+        self._telemetry_cache.pop((ip.strip(), serial.strip()), None)
         print(f"[bambu] MQTT start published cleanly ({time.time() - t0:.1f}s total)", flush=True)
 
     def execute_dispatch(self, printer_id: str, dispatch_args: dict[str, Any]) -> None:
@@ -1414,8 +1481,8 @@ class BambuWorkshopManager:
             printer["_dispatching"] = False
             printer["_startedAt"] = time.time()
             printer["status"] = "printing"
-            printer["progressPercent"] = 95
-            printer["statusLabel"] = "Starting print on printer..."
+            printer["progressPercent"] = 5
+            printer["statusLabel"] = "Unzipping & starting print..."
             printer["lastError"] = None
         except Exception as exc:
             traceback.print_exc()

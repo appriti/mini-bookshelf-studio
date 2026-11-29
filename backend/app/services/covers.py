@@ -14,6 +14,8 @@ from ..config import COVERS_DIR, ensure_data_dirs
 from ..database import db_session
 from .colors import extract_palette_from_bytes
 
+USER_AGENT = "MiniBookshelfStudio/1.0 (https://github.com/appriti/mini-bookshelf-studio)"
+
 
 def get_cached_cover_path(book_id: str, kind: str) -> Path:
     ensure_data_dirs()
@@ -67,6 +69,7 @@ async def fetch_and_cache_publisher_cover(
     isbn: str,
     title: str,
     author: str,
+    publisher_cover_url: str | None = None,
 ) -> tuple[Path | None, list[str] | None, str | None]:
     ensure_data_dirs()
     dest = get_cached_cover_path(book_id, "publisher")
@@ -79,7 +82,23 @@ async def fetch_and_cache_publisher_cover(
     clean_title = _clean_title(title)
     short_title = clean_title.split(":")[0].strip()
 
-    async with httpx.AsyncClient(timeout=7.0, follow_redirects=True) as client:
+    async with httpx.AsyncClient(
+        timeout=10.0,
+        follow_redirects=True,
+        headers={"User-Agent": USER_AGENT},
+    ) as client:
+        # Tier 0: Direct publisherCoverUrl supplied by intake search
+        if publisher_cover_url and publisher_cover_url.startswith("http"):
+            direct_url = (
+                publisher_cover_url.replace("-M.jpg", "-L.jpg")
+                if "covers.openlibrary.org" in publisher_cover_url
+                else publisher_cover_url
+            )
+            raw = await _download_valid_cover(client, direct_url)
+            if raw:
+                dest.write_bytes(raw)
+                return dest, extract_palette_from_bytes(raw), f"/api/books/{book_id}/cover-image?kind=publisher"
+
         # Tier 1: Direct Open Library ISBN lookup
         if clean_isbn:
             raw = await _download_valid_cover(
@@ -100,7 +119,7 @@ async def fetch_and_cache_publisher_cover(
                         "title": query_title,
                         "author": author,
                         "limit": 3,
-                        "fields": "cover_i,isbn",
+                        "fields": "cover_i",
                     },
                 )
                 if sr.status_code == 200:
@@ -121,7 +140,33 @@ async def fetch_and_cache_publisher_cover(
             except Exception:
                 pass
 
-        # Tier 3: Google Books API fallback
+        # Tier 3: Apple iTunes Books fallback (600x600bb artwork)
+        for query_title in dict.fromkeys([clean_title, short_title]):
+            if not query_title:
+                continue
+            try:
+                it_term = f"{query_title} {author}".strip()
+                it = await client.get(
+                    "https://itunes.apple.com/search",
+                    params={"term": it_term, "media": "ebook", "limit": 3},
+                )
+                if it.status_code == 200:
+                    for item in it.json().get("results") or []:
+                        art = item.get("artworkUrl100") or item.get("artworkUrl60") or ""
+                        if art:
+                            art_url = art.replace("100x100bb", "600x600bb").replace("60x60bb", "600x600bb")
+                            raw = await _download_valid_cover(client, art_url)
+                            if raw:
+                                dest.write_bytes(raw)
+                                return (
+                                    dest,
+                                    extract_palette_from_bytes(raw),
+                                    f"/api/books/{book_id}/cover-image?kind=publisher",
+                                )
+            except Exception:
+                pass
+
+        # Tier 4: Google Books API fallback
         try:
             q = f"intitle:{clean_title}+inauthor:{author}"
             gb = await client.get(
@@ -226,6 +271,7 @@ class CoverFetchJobManager:
                     "isbn": r["isbn"] or "",
                     "title": r["title"] or "",
                     "author": r["author"] or "",
+                    "publisher_cover_url": r["publisher_cover_url"] or "",
                 }
             )
 
@@ -259,7 +305,11 @@ class CoverFetchJobManager:
             async with sem:
                 try:
                     dest, palette, local_url = await fetch_and_cache_publisher_cover(
-                        item["id"], item["isbn"], item["title"], item["author"]
+                        item["id"],
+                        item["isbn"],
+                        item["title"],
+                        item["author"],
+                        publisher_cover_url=item.get("publisher_cover_url") or None,
                     )
                     if dest and local_url:
                         with db_session() as conn:

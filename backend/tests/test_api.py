@@ -846,3 +846,225 @@ def test_bundled_default_plates_and_nfc_auto_match():
     assert r_p1s_solid["mixed-jar"]["matchedPlateFilename"] == "plate_mixed-jar_p1s_solid.gcode.3mf"
 
 
+def test_search_books_live_itunes_fallback(monkeypatch: pytest.MonkeyPatch):
+    import asyncio
+    import app.services.intake as intake
+
+    class FakeResp:
+        def __init__(self, status_code: int, payload: dict):
+            self.status_code = status_code
+            self._payload = payload
+
+        def json(self) -> dict:
+            return self._payload
+
+    class FakeAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url: str, params=None, **kwargs):
+            if "openlibrary.org" in url:
+                raise intake.httpx.ReadTimeout("Open Library timed out")
+            if "googleapis.com" in url:
+                return FakeResp(429, {"error": {"code": 429, "message": "Rate Limit Exceeded"}})
+            if "itunes.apple.com" in url:
+                return FakeResp(
+                    200,
+                    {
+                        "resultCount": 1,
+                        "results": [
+                            {
+                                "trackName": "1984",
+                                "artistName": "George Orwell",
+                                "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Publication114/v4/1984/100x100bb.jpg",
+                                "primaryGenreName": "Classics",
+                                "trackViewUrl": "https://books.apple.com/us/book/1984/id123456",
+                            }
+                        ],
+                    },
+                )
+            return FakeResp(404, {})
+
+    monkeypatch.setattr(intake.httpx, "AsyncClient", FakeAsyncClient)
+
+    results = asyncio.run(intake.search_books_live("1984"))
+    assert len(results) >= 1
+    assert results[0]["title"] == "1984"
+    assert results[0]["author"] == "George Orwell"
+    assert results[0]["author"] != "Added by Hand"
+    assert results[0]["coverUrl"]
+
+
+def test_bambu_mqtt_qos0_dispatch_and_rejection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import json
+    import sys
+    import types
+    import app.services.bambu as bambu
+
+    plate_name = "test_mixed.gcode.3mf"
+    plate_data = b"mock-gcode-3mf-bytes"
+    (tmp_path / plate_name).write_bytes(plate_data)
+    monkeypatch.setattr(bambu, "PLATES_DIR", tmp_path)
+    monkeypatch.setattr(bambu, "ensure_data_dirs", lambda: None)
+
+    class FakeFTP:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def connect(self, ip: str, port: int, timeout: int = 25):
+            return "220 Ready"
+
+        def login(self, user: str, passwd: str):
+            return "230 Logged in"
+
+        def prot_p(self):
+            return "200 PROT P"
+
+        def voidcmd(self, cmd: str):
+            return "200 OK"
+
+        def size(self, path: str) -> int:
+            return len(plate_data)
+
+        def storbinary(self, cmd: str, fh, blocksize: int = 65536, callback=None):
+            if callback:
+                callback(fh.read())
+            return "226 Transfer complete"
+
+    monkeypatch.setattr(bambu, "ImplicitFTP_TLS", FakeFTP)
+
+    scenario = {"mode": "success"}
+    published_calls: list[dict] = []
+    subscribed_topics: list[str] = []
+
+    class FakePubInfo:
+        def __init__(self, rc: int = 0, published: bool = True):
+            self.rc = rc
+            self._published = published
+
+        def is_published(self) -> bool:
+            return self._published
+
+    class FakeMsg:
+        def __init__(self, topic: str, payload: bytes):
+            self.topic = topic
+            self.payload = payload
+
+    class FakeMqttClient:
+        def __init__(self, *args, **kwargs):
+            self.on_connect = None
+            self.on_message = None
+            self._connected = False
+            self._published_sent = False
+            self._report_sent = False
+
+        def username_pw_set(self, user: str, passwd: str):
+            pass
+
+        def tls_set_context(self, ctx):
+            pass
+
+        def connect(self, host: str, port: int = 8883, keepalive: int = 15):
+            return 0
+
+        def subscribe(self, topic: str, qos: int = 0):
+            subscribed_topics.append(topic)
+            return (0, 1)
+
+        def publish(self, topic: str, payload: str, qos: int = 0):
+            published_calls.append(
+                {
+                    "topic": topic,
+                    "payload": json.loads(payload),
+                    "qos": qos,
+                }
+            )
+            self._published_sent = True
+            return FakePubInfo(rc=0, published=True)
+
+        def loop(self, timeout: float = 0.1):
+            if not self._connected and self.on_connect:
+                self._connected = True
+                self.on_connect(self, None, None, 0, None)
+                return 0
+            if self._published_sent and not self._report_sent and self.on_message:
+                self._report_sent = True
+                if scenario["mode"] == "reject":
+                    msg_payload = {
+                        "print": {
+                            "command": "project_file",
+                            "result": "failed",
+                            "err_code": 83935240,
+                        }
+                    }
+                else:
+                    msg_payload = {"print": {"gcode_state": "PREPARE"}}
+                self.on_message(
+                    self,
+                    None,
+                    FakeMsg("device/0309CA3A1900698/report", json.dumps(msg_payload).encode("utf-8")),
+                )
+            return 0
+
+        def disconnect(self):
+            return 0
+
+    fake_mqtt_mod = types.ModuleType("paho.mqtt.client")
+    fake_mqtt_mod.CallbackAPIVersion = types.SimpleNamespace(VERSION2=2)
+    fake_mqtt_mod.MQTT_ERR_SUCCESS = 0
+    fake_mqtt_mod.Client = FakeMqttClient
+    fake_paho_mqtt = types.ModuleType("paho.mqtt")
+    fake_paho_mqtt.client = fake_mqtt_mod
+    fake_paho = types.ModuleType("paho")
+    fake_paho.mqtt = fake_paho_mqtt
+
+    monkeypatch.setitem(sys.modules, "paho", fake_paho)
+    monkeypatch.setitem(sys.modules, "paho.mqtt", fake_paho_mqtt)
+    monkeypatch.setitem(sys.modules, "paho.mqtt.client", fake_mqtt_mod)
+
+    manager = bambu.BambuWorkshopManager()
+    manager._telemetry_cache[("192.168.2.12", "0309CA3A1900698")] = (0.0, {"status": "ready"})
+
+    # 1) QoS 0 dispatch succeeds cleanly without waiting for PUBACK and clears telemetry cache
+    manager._dispatch_real_lan_job(
+        "192.168.2.12",
+        "759ac8b0",
+        "0309CA3A1900698",
+        plate_name,
+        ams_tray_index=0,
+        printer_model="a1-mini",
+    )
+    assert "device/0309CA3A1900698/report" in subscribed_topics
+    assert len(published_calls) == 1
+    assert published_calls[0]["topic"] == "device/0309CA3A1900698/request"
+    assert published_calls[0]["qos"] == 0
+    assert ("192.168.2.12", "0309CA3A1900698") not in manager._telemetry_cache
+
+    # 2) Explicit project_file failure on device/{serial}/report raises RuntimeError
+    scenario["mode"] = "reject"
+    with pytest.raises(RuntimeError):
+        manager._dispatch_real_lan_job(
+            "192.168.2.12",
+            "759ac8b0",
+            "0309CA3A1900698",
+            plate_name,
+            ams_tray_index=0,
+            printer_model="a1-mini",
+        )
+
+
+

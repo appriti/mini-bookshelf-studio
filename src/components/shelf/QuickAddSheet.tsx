@@ -105,6 +105,7 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({
     }
 
     let active = true;
+    setResults([]);
     setSearching(true);
     const timer = window.setTimeout(() => {
       apiIntakeAdapter
