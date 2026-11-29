@@ -78,7 +78,8 @@ export const LetterSlotGrid: React.FC<LetterSlotGridProps> = ({
     return map;
   }, [selectedBooks, slots, usedSlots]);
 
-  const openSlotsCount = slots.filter((i) => !usedSlots.includes(i)).length;
+  const activeUsedCount = slots.filter((i) => usedSlots.includes(i)).length;
+  const openSlotsCount = cfg.capacity - activeUsedCount;
   const filledCount = assignedMap.size;
   const overflowCount = Math.max(0, selectedBooks.length - openSlotsCount);
 
@@ -103,7 +104,7 @@ export const LetterSlotGrid: React.FC<LetterSlotGridProps> = ({
           <p className="mt-0.5 text-[11.5px]" style={{ color: 'var(--ink-secondary)' }}>
             <strong style={{ color: 'var(--ink-primary)' }}>{filledCount}</strong> of{' '}
             {openSlotsCount} open filled
-            {usedSlots.length > 0 ? ` • ${usedSlots.length} peeled` : ''}
+            {activeUsedCount > 0 ? ` • ${activeUsedCount} peeled` : ''}
           </p>
         </div>
 
@@ -365,7 +366,7 @@ export const LetterSlotGrid: React.FC<LetterSlotGridProps> = ({
           </span>
         )}
 
-        {usedSlots.length === 0 ? (
+        {activeUsedCount === 0 ? (
           <span
             className="inline-flex min-h-[32px] items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium"
             style={{

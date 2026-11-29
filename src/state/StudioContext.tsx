@@ -354,8 +354,9 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const openSlotCount = useMemo(() => {
     if (sheetMode === '4x6') return 2;
     const cap = sheetMode === 'letter-10up' ? 10 : 8;
-    return Math.max(0, cap - usedSlots.length);
-  }, [sheetMode, usedSlots.length]);
+    const activeUsedCount = usedSlots.filter((idx) => idx >= 0 && idx < cap).length;
+    return Math.max(0, cap - activeUsedCount);
+  }, [sheetMode, usedSlots]);
 
   const setSheetMode = useCallback(
     (mode: SheetMode) => {
