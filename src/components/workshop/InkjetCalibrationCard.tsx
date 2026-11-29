@@ -3,7 +3,11 @@ import { Download, Ruler, SlidersHorizontal } from 'lucide-react';
 import { apiRequest } from '../../adapters/api/apiClient';
 import { useStudio } from '../../state/StudioContext';
 
-export const InkjetCalibrationCard: React.FC = () => {
+interface InkjetCalibrationCardProps {
+  variant?: 'card' | 'sheet';
+}
+
+export const InkjetCalibrationCard: React.FC<InkjetCalibrationCardProps> = ({ variant = 'card' }) => {
   const { backendConnected, adminConfig, updateAdminConfig, sheetMode, pushToast } = useStudio();
   const [tuningOpen, setTuningOpen] = useState(false);
   const [topMm, setTopMm] = useState(String(adminConfig.plsTopMarginMm ?? 6.35));
@@ -97,43 +101,44 @@ export const InkjetCalibrationCard: React.FC = () => {
     pushToast('Saved PLS504 sheet margins', 'sage');
   };
 
-  return (
-    <section
-      className="rounded-2xl border p-4 space-y-3"
-      style={{
-        backgroundColor: 'var(--bg-surface)',
-        borderColor: 'var(--border-hairline)',
-      }}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h2 className="font-serif-editorial text-base font-semibold">Inkjet Alignment Check</h2>
-          <p className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-            Prints full-sheet outlines ({activeGridLabel}) — hold behind a blank sheet to verify fit
-          </p>
+  const body = (
+    <>
+      {variant === 'sheet' ? (
+        <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+          Print an outline page on plain paper, then hold it behind a blank <strong>{activeGridLabel}</strong> sticker sheet in front of a window to check fit.
+        </p>
+      ) : (
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h2 className="font-serif-editorial text-base font-semibold">Inkjet Alignment Check</h2>
+            <p className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
+              Prints full-sheet outlines ({activeGridLabel}) — hold behind a blank sheet to verify fit
+            </p>
+          </div>
+          <Ruler className="h-5 w-5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
         </div>
-        <Ruler className="h-5 w-5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
-      </div>
+      )}
 
       <div className="flex gap-2">
         <button
           type="button"
           onClick={handleRunCalibration}
-          className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border text-xs font-semibold transition-colors hover:bg-[#F6F2E9]"
+          className="flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl border text-[13px] font-semibold transition-colors"
           style={{
-            borderColor: 'var(--border-hairline)',
-            color: 'var(--ink-primary)',
+            backgroundColor: variant === 'sheet' ? 'var(--accent-primary)' : undefined,
+            borderColor: variant === 'sheet' ? 'var(--accent-primary)' : 'var(--border-hairline)',
+            color: variant === 'sheet' ? '#FFFDF9' : 'var(--ink-primary)',
           }}
         >
-          <Ruler className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} />
-          <span>Print Sheet Alignment Grid</span>
+          <Ruler className="h-4 w-4" />
+          <span>Print Test Page</span>
         </button>
 
         <button
           type="button"
           onClick={handleDownloadPdf}
           aria-label="Download calibration PDF"
-          className="flex min-h-[44px] items-center justify-center gap-1 rounded-xl border px-3 text-xs font-semibold transition-colors hover:bg-[#F6F2E9]"
+          className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-colors hover:bg-[#F6F2E9]"
           style={{
             borderColor: 'var(--border-hairline)',
             color: 'var(--ink-secondary)',
@@ -145,57 +150,58 @@ export const InkjetCalibrationCard: React.FC = () => {
       </div>
 
       {/* Collapsible PLS504 Margin Presets & Fine-Tune */}
-      <div className="pt-1 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
+      <div className="pt-2 border-t space-y-2.5" style={{ borderColor: 'var(--border-hairline)' }}>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => applyPreset('ol996')}
+            className="min-h-[44px] rounded-xl border px-3 py-1.5 text-left"
+            style={{
+              backgroundColor: 'var(--bg-canvas)',
+              borderColor: 'var(--border-hairline)',
+            }}
+          >
+            <p className="text-xs font-semibold" style={{ color: 'var(--ink-primary)' }}>
+              1/8&quot; Gaps (OL996)
+            </p>
+            <p className="font-mono-stamp text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
+              Standard PLS504
+            </p>
+          </button>
+          <button
+            type="button"
+            onClick={() => applyPreset('butt-cut')}
+            className="min-h-[44px] rounded-xl border px-3 py-1.5 text-left"
+            style={{
+              backgroundColor: 'var(--bg-canvas)',
+              borderColor: 'var(--border-hairline)',
+            }}
+          >
+            <p className="text-xs font-semibold" style={{ color: 'var(--ink-primary)' }}>
+              Butt-Cut (0 mm Gap)
+            </p>
+            <p className="font-mono-stamp text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
+              No gap between labels
+            </p>
+          </button>
+        </div>
+
         <button
           type="button"
+          aria-expanded={tuningOpen}
           onClick={() => setTuningOpen((v) => !v)}
-          className="inline-flex min-h-[30px] items-center gap-1.5 text-[11px] font-medium"
+          className="inline-flex min-h-[34px] items-center gap-1.5 text-xs font-medium"
           style={{ color: 'var(--accent-primary)' }}
         >
           <SlidersHorizontal className="h-3.5 w-3.5" />
-          <span>{tuningOpen ? 'Hide PLS504 Grid Margins' : 'PLS504 Grid Margins (Fine-Tune)'}</span>
+          <span>{tuningOpen ? 'Hide fine-tune numbers' : 'Fine-tune exact millimeters'}</span>
         </button>
 
         {tuningOpen && (
-          <form onSubmit={handleSaveMargins} className="mt-2.5 space-y-2.5 text-xs">
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => applyPreset('ol996')}
-                className="min-h-[40px] rounded-xl border px-2 py-1 text-left"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-hairline)',
-                }}
-              >
-                <p className="text-[11px] font-semibold" style={{ color: 'var(--ink-primary)' }}>
-                  1/8&quot; Gaps (OL996)
-                </p>
-                <p className="font-mono-stamp text-[9px]" style={{ color: 'var(--ink-secondary)' }}>
-                  6.35 / 30.16 / 3.18 mm
-                </p>
-              </button>
-              <button
-                type="button"
-                onClick={() => applyPreset('butt-cut')}
-                className="min-h-[40px] rounded-xl border px-2 py-1 text-left"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-hairline)',
-                }}
-              >
-                <p className="text-[11px] font-semibold" style={{ color: 'var(--ink-primary)' }}>
-                  Butt-Cut (0 mm Gap)
-                </p>
-                <p className="font-mono-stamp text-[9px]" style={{ color: 'var(--ink-secondary)' }}>
-                  12.70 / 31.75 / 0 mm
-                </p>
-              </button>
-            </div>
-
+          <form onSubmit={handleSaveMargins} className="space-y-2.5 text-xs">
             <div className="grid grid-cols-2 gap-2">
               <label className="space-y-1">
-                <span className="text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
+                <span className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
                   Top Margin (mm)
                 </span>
                 <input
@@ -204,12 +210,12 @@ export const InkjetCalibrationCard: React.FC = () => {
                   min="0"
                   value={topMm}
                   onChange={(e) => setTopMm(e.target.value)}
-                  className="font-mono-stamp min-h-[36px] w-full rounded-lg border px-2.5 text-[11px]"
+                  className="font-mono-stamp min-h-[40px] w-full rounded-lg border px-2.5 text-xs"
                   style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-hairline)' }}
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
+                <span className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
                   Left Margin (mm)
                 </span>
                 <input
@@ -218,12 +224,12 @@ export const InkjetCalibrationCard: React.FC = () => {
                   min="0"
                   value={leftMm}
                   onChange={(e) => setLeftMm(e.target.value)}
-                  className="font-mono-stamp min-h-[36px] w-full rounded-lg border px-2.5 text-[11px]"
+                  className="font-mono-stamp min-h-[40px] w-full rounded-lg border px-2.5 text-xs"
                   style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-hairline)' }}
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
+                <span className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
                   Col Gap (mm)
                 </span>
                 <input
@@ -232,12 +238,12 @@ export const InkjetCalibrationCard: React.FC = () => {
                   min="0"
                   value={colGapMm}
                   onChange={(e) => setColGapMm(e.target.value)}
-                  className="font-mono-stamp min-h-[36px] w-full rounded-lg border px-2.5 text-[11px]"
+                  className="font-mono-stamp min-h-[40px] w-full rounded-lg border px-2.5 text-xs"
                   style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-hairline)' }}
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
+                <span className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
                   Row Gap (mm)
                 </span>
                 <input
@@ -246,7 +252,7 @@ export const InkjetCalibrationCard: React.FC = () => {
                   min="0"
                   value={rowGapMm}
                   onChange={(e) => setRowGapMm(e.target.value)}
-                  className="font-mono-stamp min-h-[36px] w-full rounded-lg border px-2.5 text-[11px]"
+                  className="font-mono-stamp min-h-[40px] w-full rounded-lg border px-2.5 text-xs"
                   style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-hairline)' }}
                 />
               </label>
@@ -254,7 +260,7 @@ export const InkjetCalibrationCard: React.FC = () => {
 
             <button
               type="submit"
-              className="min-h-[38px] w-full rounded-xl text-xs font-semibold text-white"
+              className="min-h-[42px] w-full rounded-xl text-xs font-semibold text-white"
               style={{ backgroundColor: 'var(--accent-sage)' }}
             >
               Save Sheet Grid
@@ -262,6 +268,22 @@ export const InkjetCalibrationCard: React.FC = () => {
           </form>
         )}
       </div>
+    </>
+  );
+
+  if (variant === 'sheet') {
+    return <div className="space-y-3.5">{body}</div>;
+  }
+
+  return (
+    <section
+      className="rounded-2xl border p-4 space-y-3"
+      style={{
+        backgroundColor: 'var(--bg-surface)',
+        borderColor: 'var(--border-hairline)',
+      }}
+    >
+      {body}
     </section>
   );
 };

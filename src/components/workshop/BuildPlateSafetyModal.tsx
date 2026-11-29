@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Check, ShieldCheck } from 'lucide-react';
 import type { BambuPrinterId, BambuPrinterState, RestockPlate } from '../../types/workshop';
+import { getFriendlyBatchTitle } from './RestockPlateGrid';
 
 interface BuildPlateSafetyModalProps {
   open: boolean;
@@ -86,46 +87,46 @@ export const BuildPlateSafetyModal: React.FC<BuildPlateSafetyModalProps> = ({
           <div className="min-w-0">
             <h1
               id={titleId}
-              className="font-serif-editorial text-lg font-semibold leading-snug"
+              className="font-serif-editorial text-[19px] font-semibold leading-snug"
               style={{ color: 'var(--ink-primary)' }}
             >
-              Quick Safety Check
+              Ready to Print?
             </h1>
             <p className="text-xs truncate" style={{ color: 'var(--ink-secondary)' }}>
-              {printer.name} • {plate.title} ({spec.total} blanks)
+              {getFriendlyBatchTitle(plate)} ({spec.total} mini books) on {printer.name}
             </p>
           </div>
         </div>
 
-        {/* Compatible AMS Filament Selector */}
+        {/* Visual Filament Color Picker */}
         {compatibleTrays.length > 0 && (
           <div
-            className="rounded-2xl border p-3 space-y-2"
+            className="rounded-2xl border p-3.5 space-y-2.5"
             style={{
               backgroundColor: 'var(--bg-canvas)',
               borderColor: 'var(--border-hairline)',
             }}
           >
-            <div className="flex items-center justify-between text-[11px]">
+            <div className="flex items-center justify-between text-xs">
               <span className="font-semibold" style={{ color: 'var(--ink-primary)' }}>
-                Matched {readiness?.matchedMaterial ?? 'PLA'} Spool (
-                {readiness?.matchedNozzle ?? printer.nozzleDiameter ?? '0.4'} mm)
+                Pick a Plastic Color
               </span>
               {selectedTray && (
-                <span className="font-mono-stamp text-[10px]" style={{ color: 'var(--accent-sage)' }}>
+                <span className="font-mono-stamp text-[11px]" style={{ color: 'var(--accent-sage)' }}>
                   Auto: {selectedTray.label}
                 </span>
               )}
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {compatibleTrays.map((tray) => {
                 const active = tray.trayIndex === selectedTrayIndex;
                 return (
                   <button
                     key={tray.trayIndex}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setSelectedTrayIndex(tray.trayIndex)}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-medium transition-all"
+                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-medium transition-all"
                     style={{
                       backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
                       borderColor: active ? 'var(--accent-sage)' : 'var(--border-hairline)',
@@ -134,12 +135,12 @@ export const BuildPlateSafetyModal: React.FC<BuildPlateSafetyModalProps> = ({
                     }}
                   >
                     <span
-                      className="h-3 w-3 rounded-full border border-black/15 shrink-0"
+                      className="h-3.5 w-3.5 rounded-full border border-black/15 shrink-0"
                       style={{ backgroundColor: tray.colorHex }}
                       aria-hidden="true"
                     />
-                    <span className="font-mono-stamp font-semibold">{tray.label}</span>
                     <span>{tray.subBrand || tray.material}</span>
+                    <span className="font-mono-stamp text-[10px] opacity-75">{tray.label}</span>
                   </button>
                 );
               })}
@@ -149,8 +150,9 @@ export const BuildPlateSafetyModal: React.FC<BuildPlateSafetyModalProps> = ({
 
         <button
           type="button"
+          aria-pressed={plateClearChecked}
           onClick={() => setPlateClearChecked((v) => !v)}
-          className="w-full flex min-h-[48px] items-center gap-3 rounded-xl border px-3.5 py-2 text-left text-xs font-medium transition-colors"
+          className="w-full flex min-h-[48px] items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left text-[13px] font-medium transition-colors"
           style={{
             backgroundColor: plateClearChecked ? 'rgba(94, 114, 97, 0.12)' : 'var(--bg-surface)',
             borderColor: plateClearChecked ? 'var(--accent-sage)' : 'var(--border-hairline)',
@@ -166,7 +168,7 @@ export const BuildPlateSafetyModal: React.FC<BuildPlateSafetyModalProps> = ({
           >
             {plateClearChecked && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
           </span>
-          <span>Yes, the build plate is empty and clean</span>
+          <span>Yes, the print plate is empty and clean</span>
         </button>
 
         <div className="flex items-center gap-2.5 pt-1">
@@ -174,7 +176,7 @@ export const BuildPlateSafetyModal: React.FC<BuildPlateSafetyModalProps> = ({
             type="button"
             autoFocus
             onClick={() => dialogRef.current?.close()}
-            className="min-h-[46px] flex-1 rounded-xl border text-xs font-semibold"
+            className="min-h-[46px] flex-1 rounded-xl border text-[13px] font-semibold"
             style={{
               borderColor: 'var(--border-hairline)',
               color: 'var(--ink-primary)',
@@ -197,10 +199,10 @@ export const BuildPlateSafetyModal: React.FC<BuildPlateSafetyModalProps> = ({
                 setSubmitting(false);
               }
             }}
-            className="min-h-[46px] flex-1 rounded-xl text-xs font-semibold text-white transition-opacity disabled:opacity-40"
+            className="min-h-[46px] flex-1 rounded-xl text-[13px] font-semibold text-white transition-opacity disabled:opacity-40"
             style={{ backgroundColor: 'var(--accent-primary)' }}
           >
-            {submitting ? 'Starting...' : 'Start Printing'}
+            {submitting ? 'Starting...' : 'Start Printing Now'}
           </button>
         </div>
       </div>

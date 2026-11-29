@@ -25,6 +25,11 @@
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--ink-primary);
+    outline-offset: 2px;
+  }
 }
 
 .font-serif-editorial {
