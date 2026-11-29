@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { apiBambuAdapter } from '../adapters/api/apiBambuAdapter';
 import { apiRequest, checkBackendOnline } from '../adapters/api/apiClient';
 import { apiNfcAdapter } from '../adapters/api/apiNfcAdapter';
@@ -28,10 +28,23 @@ import type {
 } from '../types/workshop';
 import { inferThicknessTier } from '../utils/bookGeometry';
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void | Promise<void>;
+}
+
 export interface ToastMessage {
   id: string;
   text: string;
   tone?: 'warm' | 'sage';
+  action?: ToastAction;
+  durationMs?: number;
+}
+
+export interface PushToastOptions {
+  tone?: 'warm' | 'sage';
+  action?: ToastAction;
+  durationMs?: number;
 }
 
 export interface CoverFetchStatus {
@@ -139,8 +152,10 @@ interface StudioContextValue {
   resetLibrary: (mode: 'empty' | 'starter') => Promise<void>;
   toasts: ToastMessage[];
   liveAnnouncement: string;
-  pushToast: (text: string, tone?: 'warm' | 'sage') => void;
+  pushToast: (text: string, toneOrOptions?: 'warm' | 'sage' | PushToastOptions) => void;
   dismissToast: (id: string) => void;
+  checkedBookIds: string[];
+  markBookChecked: (bookId: string) => void;
 }
 
 const StudioContext = createContext<StudioContextValue | null>(null);
@@ -167,6 +182,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [selectedPrinterId, setSelectedPrinterId] = useState<BambuPrinterId>('a1-mini');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [liveAnnouncement, setLiveAnnouncement] = useState<string>('');
+  const [checkedBookIds, setCheckedBookIds] = useState<string[]>([]);
   const [pendingPrintSheet, setPendingPrintSheet] = useState<PendingPrintSheet | null>(null);
   const [printError, setPrintError] = useState<string | null>(null);
   const [adminConfig, setAdminConfig] = useState<AdminConfig>({
@@ -190,8 +206,6 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     plsRowGapMm: 3.18,
     configured3dPrinters: [],
   });
-
-  const toastTimersRef = useRef<Record<string, number>>({});
 
   useEffect(() => {
     let active = true;
@@ -298,19 +312,21 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [backendConnected, printers]);
 
   const dismissToast = useCallback((id: string) => {
-    if (toastTimersRef.current[id]) {
-      window.clearTimeout(toastTimersRef.current[id]);
-      delete toastTimersRef.current[id];
-    }
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
   const pushToast = useCallback(
-    (text: string, tone: 'warm' | 'sage' = 'warm') => {
-      setLiveAnnouncement(text);
+    (text: string, toneOrOptions?: 'warm' | 'sage' | PushToastOptions) => {
+      const opts: PushToastOptions =
+        typeof toneOrOptions === 'string'
+          ? { tone: toneOrOptions }
+          : toneOrOptions ?? {};
+      const tone = opts.tone ?? 'warm';
+      const announcement = opts.action ? `${text}. Actions available` : text;
+      setLiveAnnouncement(announcement);
       const navWithNotify = navigator as Navigator & { ariaNotify?: (msg: string) => void };
       if (typeof navWithNotify.ariaNotify === 'function') {
-        navWithNotify.ariaNotify(text);
+        navWithNotify.ariaNotify(announcement);
       }
 
       if (document.querySelector('dialog:modal')) {
@@ -318,13 +334,17 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
 
       const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      setToasts((prev) => [...prev.slice(-2), { id, text, tone }]);
-      toastTimersRef.current[id] = window.setTimeout(() => {
-        dismissToast(id);
-      }, 4600);
+      setToasts((prev) => [
+        ...prev.slice(-2),
+        { id, text, tone, action: opts.action, durationMs: opts.durationMs },
+      ]);
     },
-    [dismissToast]
+    []
   );
+
+  const markBookChecked = useCallback((bookId: string) => {
+    setCheckedBookIds((prev) => (prev.includes(bookId) ? prev : [...prev, bookId]));
+  }, []);
 
   const queuedCount = useMemo(
     () => books.filter((b) => b.status === 'queued').length,
@@ -357,7 +377,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         return;
       }
       if (openSlotCount === 0) {
-        pushToast('This sheet is full — tap "Loaded Fresh Sheet" to start a new one');
+        pushToast('This sheet is full — tap "Fresh Sheet" to start a new one');
         return;
       }
       if (selectedPrintIds.length >= openSlotCount) {
@@ -374,7 +394,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const fillOpenSlots = useCallback(
     (candidateIds: string[]) => {
       if (openSlotCount === 0) {
-        pushToast('No open slots left — tap "Loaded Fresh Sheet" first');
+        pushToast('No open spots left — tap "Fresh Sheet" first');
         return;
       }
       setSelectedPrintIds(candidateIds.slice(0, openSlotCount));
@@ -402,6 +422,8 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             method: 'PUT',
             body: JSON.stringify({ usedSlots: next, mode: sheetMode }),
           }).catch(() => {});
+        } else {
+          mockPrintAdapter.setLetterUsedSlots?.(next).catch(() => {});
         }
         return next;
       });
@@ -410,14 +432,37 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const resetLetterSheet = useCallback(async () => {
+    const previousSlots = [...usedSlots];
     if (backendConnected) {
       await apiPrintAdapter.resetLetterSheet();
     } else {
       await mockPrintAdapter.resetLetterSheet();
     }
     setUsedSlots([]);
-    pushToast('Loaded fresh label sheet — all slots open', 'sage');
-  }, [backendConnected, pushToast]);
+    if (previousSlots.length > 0) {
+      pushToast('Loaded fresh sheet — all spots open', {
+        tone: 'sage',
+        durationMs: 5000,
+        action: {
+          label: 'Undo',
+          onClick: async () => {
+            setUsedSlots(previousSlots);
+            if (backendConnected) {
+              await apiRequest('/api/print/slots', {
+                method: 'PUT',
+                body: JSON.stringify({ usedSlots: previousSlots, mode: sheetMode }),
+              }).catch(() => {});
+            } else {
+              await mockPrintAdapter.setLetterUsedSlots?.(previousSlots);
+            }
+            pushToast('Restored your peeled sticker spots');
+          },
+        },
+      });
+    } else {
+      pushToast('Sheet is fresh — all spots open', 'sage');
+    }
+  }, [backendConnected, pushToast, sheetMode, usedSlots]);
 
   const clearPrintError = useCallback(() => {
     setPrintError(null);
@@ -425,12 +470,23 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const dismissPendingPrint = useCallback(() => {
     setPendingPrintSheet(null);
-    pushToast('Kept sheet & books in To Print — ready to retry');
+    pushToast('Kept sheet & books in Waiting to Print — ready to retry');
   }, [pushToast]);
 
   const confirmPendingPrint = useCallback(async () => {
     if (!pendingPrintSheet) return;
+    const prevPending = pendingPrintSheet;
     const { bookIds, mode, jobId } = pendingPrintSheet;
+    const prevSlots = [...usedSlots];
+    const prevSelectedIds = [...selectedPrintIds];
+    const prevBookSnapshots = books
+      .filter((b) => bookIds.includes(b.id))
+      .map((b) => ({
+        id: b.id,
+        status: b.status,
+        shelfLocation: b.shelfLocation,
+        printedAt: b.printedAt,
+      }));
 
     let committedIds = bookIds;
     if (backendConnected && apiPrintAdapter.confirmPrintedSheet) {
@@ -474,8 +530,64 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setPrintError(null);
 
     const count = committedIds.length;
-    pushToast(`Marked ${count} cover${count === 1 ? '' : 's'} printed & updated sheet map`, 'sage');
-  }, [adminConfig.nfcEnabled, backendConnected, pendingPrintSheet, pushToast]);
+    pushToast(`Marked ${count} cover${count === 1 ? '' : 's'} printed & updated sheet`, {
+      tone: 'sage',
+      durationMs: 5000,
+      action: {
+        label: 'Undo',
+        onClick: async () => {
+          setUsedSlots(prevSlots);
+          if (backendConnected) {
+            await apiRequest('/api/print/slots', {
+              method: 'PUT',
+              body: JSON.stringify({ usedSlots: prevSlots, mode: prevPending.mode }),
+            }).catch(() => {});
+          } else {
+            await mockPrintAdapter.setLetterUsedSlots?.(prevSlots);
+          }
+          const snapshotById = new Map(prevBookSnapshots.map((s) => [s.id, s]));
+          setBooks((curr) =>
+            curr.map((b) => {
+              const snap = snapshotById.get(b.id);
+              return snap
+                ? {
+                    ...b,
+                    status: snap.status,
+                    shelfLocation: snap.shelfLocation,
+                    printedAt: snap.printedAt,
+                  }
+                : b;
+            })
+          );
+          if (backendConnected) {
+            const byStatus = new Map<string, string[]>();
+            for (const snap of prevBookSnapshots) {
+              const arr = byStatus.get(snap.status) ?? [];
+              arr.push(snap.id);
+              byStatus.set(snap.status, arr);
+            }
+            for (const [st, ids] of byStatus) {
+              await apiRequest('/api/books/bulk-status', {
+                method: 'POST',
+                body: JSON.stringify({ bookIds: ids, status: st }),
+              }).catch(() => {});
+            }
+          }
+          setSelectedPrintIds(prevSelectedIds);
+          setPendingPrintSheet(prevPending);
+          pushToast('Undid print confirmation — sheet & books restored');
+        },
+      },
+    });
+  }, [
+    adminConfig.nfcEnabled,
+    backendConnected,
+    books,
+    pendingPrintSheet,
+    pushToast,
+    selectedPrintIds,
+    usedSlots,
+  ]);
 
   const openWrapPdfBlob = useCallback((pdfBlob: Blob, mode: SheetMode, preferNewTab: boolean) => {
     const url = URL.createObjectURL(pdfBlob);
@@ -797,6 +909,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         backCoverText?: string | null;
       }
     ) => {
+      markBookChecked(bookId);
       setBooks((prev) => prev.map((b) => (b.id === bookId ? { ...b, ...patch } : b)));
       if (backendConnected) {
         try {
@@ -815,7 +928,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
       }
     },
-    [backendConnected]
+    [backendConnected, markBookChecked]
   );
 
   const uploadCoverFile = useCallback(
@@ -1264,6 +1377,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
 
       setSelectedPrintIds([]);
+      setCheckedBookIds([]);
       setPendingPrintSheet(null);
       setPrintError(null);
       pushToast(
@@ -1448,6 +1562,8 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     liveAnnouncement,
     pushToast,
     dismissToast,
+    checkedBookIds,
+    markBookChecked,
   };
 
   return <StudioContext.Provider value={value}>{children}</StudioContext.Provider>;

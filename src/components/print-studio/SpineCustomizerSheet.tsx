@@ -1,5 +1,16 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { BookImage, Check, Link2, Palette, Sparkles, Trash2, Upload } from 'lucide-react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import {
+  BookImage,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Link2,
+  Palette,
+  RefreshCw,
+  Sparkles,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { useStudio } from '../../state/StudioContext';
 import type {
   BackCoverStyle,
@@ -11,15 +22,21 @@ import type {
   ThicknessTier,
 } from '../../types/book';
 import { BACK_COVER_STYLE_LABELS, resolveBackCover } from '../../utils/backCover';
-import { getEffectiveTier, TIER_DIMENSIONS } from '../../utils/bookGeometry';
+import { getEffectiveTier, PLAIN_TIER_LABELS, TIER_DIMENSIONS } from '../../utils/bookGeometry';
 import { extractPaletteFromImageUrl } from '../../utils/extractPalette';
 import { BottomSheet } from '../layout/BottomSheet';
 import { FlatWrapPreview } from './FlatWrapPreview';
+
+type CustomizerTab = 'spine' | 'back' | 'front';
 
 interface SpineCustomizerSheetProps {
   book: Book | null;
   open: boolean;
   onClose: () => void;
+  sheetBooks?: Book[];
+  onSelectBook?: (bookId: string) => void;
+  onRemoveFromSheet?: (bookId: string) => void;
+  onBookInspected?: (bookId: string) => void;
 }
 
 const SPINE_STYLES: Array<{ id: SpineStyle; label: string; sample: string }> = [
@@ -36,7 +53,7 @@ const SPINE_LAYOUTS: Array<{ id: SpineLayout; label: string; sample: string }> =
 
 const COVER_MODES: Array<{ id: CoverMode; label: string; icon: typeof BookImage }> = [
   { id: 'publisher', label: 'Publisher', icon: BookImage },
-  { id: 'custom', label: 'Upload', icon: Upload },
+  { id: 'custom', label: 'Upload Photo', icon: Upload },
   { id: 'studio', label: 'Studio Cloth', icon: Sparkles },
 ];
 
@@ -49,37 +66,96 @@ const STUDIO_MOTIFS: Array<{ id: CoverPattern; label: string }> = [
   { id: 'emblem', label: 'Emblem' },
 ];
 
+const EDITOR_TABS: Array<{ id: CustomizerTab; label: string }> = [
+  { id: 'spine', label: 'Spine & Size' },
+  { id: 'back', label: 'Back Cover' },
+  { id: 'front', label: 'Front Cover' },
+];
+
 export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
   book,
   open,
   onClose,
+  sheetBooks,
+  onSelectBook,
+  onRemoveFromSheet,
+  onBookInspected,
 }) => {
   const {
     customizeSpine,
     uploadCoverFile,
     fetchPublisherCover,
     pushToast,
+    markBookChecked,
+    checkedBookIds,
     bookSizeMode,
     defaultBackCoverStyle,
   } = useStudio();
+
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const baseTabId = useId();
+  const noteInputId = useId();
+
+  const [activeTab, setActiveTab] = useState<CustomizerTab>('spine');
   const [urlDraft, setUrlDraft] = useState('');
   const [backTextDraft, setBackTextDraft] = useState('');
   const [isSampling, setIsSampling] = useState(false);
 
+  // Reset tab to Spine & Size whenever sheet newly opens
   useEffect(() => {
-    setBackTextDraft(book?.backCoverText ?? '');
-  }, [book?.id, book?.backCoverText]);
+    if (open) {
+      setActiveTab('spine');
+    }
+  }, [open]);
 
-  if (!book) return null;
+  // Sync draft note & mark book Checked when viewing/stepping onto a book
+  useEffect(() => {
+    if (!open || !book) return;
+    setBackTextDraft(book.backCoverText ?? '');
+    markBookChecked(book.id);
+    onBookInspected?.(book.id);
+  }, [book?.id, book?.backCoverText, markBookChecked, onBookInspected, open]);
 
-  const activeRequestedBack = book.backCoverStyle ?? defaultBackCoverStyle;
-  const resolvedBack = resolveBackCover(book, defaultBackCoverStyle);
+  const commitDirtyBackText = async () => {
+    if (!book) return;
+    const trimmed = backTextDraft.trim();
+    const saved = (book.backCoverText ?? '').trim();
+    if (trimmed !== saved) {
+      await customizeSpine(book.id, { backCoverText: trimmed || null });
+    }
+  };
 
-  const activeCoverMode: CoverMode = book.coverMode ?? 'studio';
-  const tiers: ThicknessTier[] = ['thin', 'standard', 'brick'];
+  const handleDone = async () => {
+    await commitDirtyBackText();
+    onClose();
+  };
+
+  const sheetList = sheetBooks ?? [];
+  const currentSheetIdx = book ? sheetList.findIndex((b) => b.id === book.id) : -1;
+  const canStepSheet = sheetList.length > 1 && currentSheetIdx >= 0 && Boolean(onSelectBook);
+
+  const handleStep = async (delta: -1 | 1) => {
+    if (!canStepSheet || !onSelectBook) return;
+    await commitDirtyBackText();
+    const nextIdx = (currentSheetIdx + delta + sheetList.length) % sheetList.length;
+    onSelectBook(sheetList[nextIdx].id);
+  };
+
+  const handleTabKeyDown = (e: React.KeyboardEvent, idx: number) => {
+    let nextIdx: number | null = null;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % EDITOR_TABS.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + EDITOR_TABS.length) % EDITOR_TABS.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = EDITOR_TABS.length - 1;
+    if (nextIdx === null) return;
+    e.preventDefault();
+    setActiveTab(EDITOR_TABS[nextIdx].id);
+    tabRefs.current[nextIdx]?.focus();
+  };
 
   const applyExtractedPalette = async (imageUrl: string, successText: string) => {
+    if (!book) return;
     setIsSampling(true);
     try {
       const extracted = await extractPaletteFromImageUrl(imageUrl);
@@ -96,10 +172,12 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
   };
 
   const handleSelectCoverMode = async (mode: CoverMode) => {
+    if (!book) return;
     if (mode === 'publisher') {
       setIsSampling(true);
       try {
         await fetchPublisherCover(book.id);
+        markBookChecked(book.id);
       } finally {
         setIsSampling(false);
       }
@@ -109,11 +187,13 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!book) return;
     const file = e.target.files?.[0];
     if (!file) return;
     setIsSampling(true);
     try {
       await uploadCoverFile(book.id, file);
+      markBookChecked(book.id);
     } finally {
       setIsSampling(false);
     }
@@ -122,6 +202,7 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
 
   const handleApplyUrl = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!book) return;
     const trimmed = urlDraft.trim();
     if (!trimmed) return;
     await customizeSpine(book.id, {
@@ -133,6 +214,7 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
   };
 
   const handleClearUpload = async () => {
+    if (!book) return;
     await customizeSpine(book.id, {
       coverMode: 'studio',
       customCoverUrl: undefined,
@@ -140,493 +222,731 @@ export const SpineCustomizerSheet: React.FC<SpineCustomizerSheetProps> = ({
     pushToast('Switched back to Studio Cloth cover');
   };
 
-  return (
-    <BottomSheet
-      open={open}
-      onClose={onClose}
-      title="Customize Wrap & Spine"
-      subtitle={`${book.title} — ${book.author}`}
-    >
-      <div className="space-y-5">
-        {/* Live 1:1 Flat Wrap Preview */}
-        <FlatWrapPreview book={book} showBleedGuide />
+  const effectiveTier = book ? getEffectiveTier(book.thicknessTier, bookSizeMode) : 'standard';
+  const activeRequestedBack = book ? (book.backCoverStyle ?? defaultBackCoverStyle) : defaultBackCoverStyle;
+  const resolvedBack = book ? resolveBackCover(book, defaultBackCoverStyle) : null;
+  const activeCoverMode: CoverMode = book?.coverMode ?? 'studio';
+  const tiers: ThicknessTier[] = ['thin', 'standard', 'brick'];
+  const isOnSheet = Boolean(book && sheetList.some((b) => b.id === book.id) && onRemoveFromSheet);
 
-        {/* Front Cover Artwork Switcher */}
-        <section className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <h2
-              className="text-xs font-semibold uppercase tracking-wider"
-              style={{ color: 'var(--ink-secondary)' }}
-            >
-              Front Cover Artwork
-            </h2>
-            {isSampling && (
-              <span className="font-mono-stamp text-[10px]" style={{ color: 'var(--accent-primary)' }}>
-                Matching spine colors...
+  const pinnedTop = book ? (
+    <div className="space-y-2.5">
+      {canStepSheet && (
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => handleStep(-1)}
+            aria-label="Previous book on sheet"
+            className="inline-flex min-h-[34px] items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition-colors hover:bg-[#F2E2DA]/50 active:scale-[0.98]"
+            style={{
+              backgroundColor: 'var(--bg-canvas)',
+              borderColor: 'var(--border-hairline)',
+              color: 'var(--ink-primary)',
+            }}
+          >
+            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Prev</span>
+          </button>
+
+          <div className="flex items-center gap-1.5 text-xs">
+            <span className="font-semibold" style={{ color: 'var(--ink-primary)' }}>
+              Book {currentSheetIdx + 1} of {sheetList.length}
+            </span>
+            {checkedBookIds.includes(book.id) && (
+              <span
+                className="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                style={{ backgroundColor: '#EDF3EE', color: '#435747' }}
+              >
+                <Check className="h-2.5 w-2.5" strokeWidth={2.8} aria-hidden="true" />
+                <span>Checked</span>
               </span>
             )}
           </div>
 
+          <button
+            type="button"
+            onClick={() => handleStep(1)}
+            aria-label="Next book on sheet"
+            className="inline-flex min-h-[34px] items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition-colors hover:bg-[#F2E2DA]/50 active:scale-[0.98]"
+            style={{
+              backgroundColor: 'var(--bg-canvas)',
+              borderColor: 'var(--border-hairline)',
+              color: 'var(--ink-primary)',
+            }}
+          >
+            <span>Next</span>
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      <FlatWrapPreview book={book} showBleedGuide compact />
+
+      {/* Instant Spine Color Swatches + Custom Color Picker */}
+      <div className="flex items-center justify-between gap-2 pt-0.5">
+        <span className="text-xs font-semibold shrink-0" style={{ color: 'var(--ink-primary)' }}>
+          Spine Color
+        </span>
+        <div className="flex items-center gap-2">
+          {book.paletteSwatches.map((swatch) => {
+            const active = book.spineColor.toLowerCase() === swatch.toLowerCase();
+            return (
+              <button
+                key={swatch}
+                type="button"
+                onClick={() => customizeSpine(book.id, { spineColor: swatch })}
+                aria-label={`Select spine color ${swatch}`}
+                aria-pressed={active}
+                className="relative flex h-9 w-9 items-center justify-center rounded-full border-2 transition-transform active:scale-95"
+                style={{
+                  backgroundColor: swatch,
+                  borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',
+                }}
+              >
+                {active && (
+                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/95 text-[#241F1C]">
+                    <Check className="h-3 w-3" strokeWidth={2.8} aria-hidden="true" />
+                  </span>
+                )}
+              </button>
+            );
+          })}
+
+          <label
+            className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-dashed transition-colors hover:bg-[#F2E2DA]/40"
+            style={{
+              borderColor: 'var(--ink-secondary)',
+              backgroundColor: 'var(--bg-canvas)',
+              color: 'var(--ink-secondary)',
+            }}
+            aria-label="Custom spine color"
+          >
+            <Palette className="h-4 w-4" aria-hidden="true" />
+            <input
+              type="color"
+              value={book.spineColor}
+              onChange={(e) => customizeSpine(book.id, { spineColor: e.target.value })}
+              aria-label="Pick custom spine color"
+              className="sr-only"
+            />
+          </label>
+        </div>
+      </div>
+    </div>
+  ) : undefined;
+
+  const stickyFooter = book ? (
+    <div className="flex items-center justify-between gap-3">
+      {isOnSheet && onRemoveFromSheet ? (
+        <button
+          type="button"
+          onClick={() => {
+            const removedId = book.id;
+            const remaining = sheetList.filter((b) => b.id !== removedId);
+            onRemoveFromSheet(removedId);
+            if (remaining.length > 0 && onSelectBook) {
+              onSelectBook(remaining[0].id);
+            } else {
+              onClose();
+            }
+          }}
+          className="min-h-[44px] rounded-xl px-3 text-xs font-medium transition-colors hover:bg-[#F6F2E9]"
+          style={{ color: 'var(--ink-secondary)' }}
+        >
+          Remove from Sheet
+        </button>
+      ) : (
+        <span className="text-xs" style={{ color: 'var(--ink-secondary)' }}>
+          {PLAIN_TIER_LABELS[effectiveTier]} blank
+        </span>
+      )}
+
+      <button
+        type="button"
+        onClick={handleDone}
+        className="min-h-[44px] flex-1 max-w-[200px] rounded-2xl px-5 text-sm font-semibold text-white transition-transform active:scale-[0.98]"
+        style={{ backgroundColor: 'var(--accent-primary)' }}
+      >
+        Save &amp; Done
+      </button>
+    </div>
+  ) : undefined;
+
+  return (
+    <BottomSheet
+      open={Boolean(open && book)}
+      onClose={onClose}
+      title={book?.title ?? 'Customize Wrap'}
+      subtitle={book ? `${book.author} • ${PLAIN_TIER_LABELS[effectiveTier]} book` : undefined}
+      pinnedTop={pinnedTop}
+      stickyFooter={stickyFooter}
+    >
+      {book && (
+        <div className="space-y-4">
+          {/* 3 Tidy Editor Tabs */}
           <div
-            className="grid grid-cols-3 gap-1 rounded-xl border p-1"
+            role="tablist"
+            aria-label="Wrap customization sections"
+            className="grid grid-cols-3 gap-1 rounded-2xl border p-1"
             style={{
               backgroundColor: 'var(--bg-canvas)',
               borderColor: 'var(--border-hairline)',
             }}
-            role="tablist"
-            aria-label="Front cover source"
           >
-            {COVER_MODES.map((mode) => {
-              const Icon = mode.icon;
-              const active = activeCoverMode === mode.id;
+            {EDITOR_TABS.map((tab, idx) => {
+              const active = activeTab === tab.id;
               return (
                 <button
-                  key={mode.id}
+                  key={tab.id}
+                  ref={(el) => {
+                    tabRefs.current[idx] = el;
+                  }}
+                  id={`${baseTabId}-tab-${tab.id}`}
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => handleSelectCoverMode(mode.id)}
-                  className="flex min-h-[38px] items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-semibold transition-all"
+                  tabIndex={active ? 0 : -1}
+                  onClick={() => setActiveTab(tab.id)}
+                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                  className="relative min-h-[38px] rounded-xl px-2 text-xs font-semibold transition-all"
                   style={{
                     backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
                     color: active ? 'var(--accent-primary)' : 'var(--ink-secondary)',
                     boxShadow: active ? '0 1px 3px rgba(36, 31, 28, 0.08)' : 'none',
                   }}
                 >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span>{mode.label}</span>
+                  <span>{tab.label}</span>
+                  {active && (
+                    <span
+                      className="absolute bottom-1 left-3 right-3 h-[2px] rounded-full"
+                      style={{ backgroundColor: 'var(--accent-primary)' }}
+                      aria-hidden="true"
+                    />
+                  )}
                 </button>
               );
             })}
           </div>
 
-          {/* Mode-specific controls */}
-          {activeCoverMode === 'publisher' && (
-            <div
-              className="rounded-xl border px-3 py-2.5 text-[11px] leading-relaxed"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                borderColor: 'var(--border-hairline)',
-                color: 'var(--ink-secondary)',
-              }}
-            >
-              <p>
-                Auto-fetches the publisher edition by ISBN ({book.isbn}) and falls back smoothly to
-                Studio Cloth if an indie KU edition isn&apos;t indexed.
-              </p>
-            </div>
-          )}
-
-          {activeCoverMode === 'custom' && (
-            <div
-              className="rounded-xl border p-3 space-y-2.5"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                borderColor: 'var(--border-hairline)',
-              }}
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleFileUpload}
-                className="sr-only"
-              />
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition-colors hover:bg-[#FFFDF9]"
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    borderColor: 'var(--accent-primary)',
-                    color: 'var(--accent-primary)',
-                  }}
+          {/* Tab 1: Spine & Size */}
+          <div
+            role="tabpanel"
+            aria-labelledby={`${baseTabId}-tab-spine`}
+            hidden={activeTab !== 'spine'}
+          >
+            <div className="space-y-4">
+              <section className="space-y-2">
+                <h2
+                  className="text-xs font-semibold uppercase tracking-wider"
+                  style={{ color: 'var(--ink-secondary)' }}
                 >
-                  <Upload className="h-3.5 w-3.5" />
-                  <span>{book.customCoverUrl ? 'Replace Cover Image' : 'Upload Cover Image'}</span>
-                </button>
+                  Spine Typography
+                </h2>
+                <div className="grid grid-cols-3 gap-2">
+                  {SPINE_STYLES.map((style) => {
+                    const active = book.spineStyle === style.id;
+                    return (
+                      <button
+                        key={style.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => customizeSpine(book.id, { spineStyle: style.id })}
+                        className="min-h-[54px] rounded-xl border p-2 text-left transition-colors"
+                        style={{
+                          backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-canvas)',
+                          borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',
+                        }}
+                      >
+                        <p
+                          className={`text-xs ${
+                            style.id === 'classic-serif'
+                              ? 'font-serif-editorial font-semibold'
+                              : style.id === 'modern-bold'
+                                ? 'font-sans-ui font-bold uppercase'
+                                : 'font-sans-ui font-medium'
+                          }`}
+                          style={{ color: 'var(--ink-primary)' }}
+                        >
+                          {style.label}
+                        </p>
+                        <p className="mt-0.5 text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
+                          {style.sample}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
 
-                {book.customCoverUrl && (
-                  <button
-                    type="button"
-                    onClick={handleClearUpload}
-                    aria-label="Remove uploaded cover"
-                    className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border transition-colors hover:bg-[#F2E2DA]/50"
+              <section className="space-y-2">
+                <h2
+                  className="text-xs font-semibold uppercase tracking-wider"
+                  style={{ color: 'var(--ink-secondary)' }}
+                >
+                  Spine Text Fit
+                </h2>
+                <div className="grid grid-cols-3 gap-2">
+                  {SPINE_LAYOUTS.map((layout) => {
+                    const active = (book.spineLayout ?? 'fit') === layout.id;
+                    return (
+                      <button
+                        key={layout.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => customizeSpine(book.id, { spineLayout: layout.id })}
+                        className="min-h-[50px] rounded-xl border p-2 text-left transition-colors"
+                        style={{
+                          backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-canvas)',
+                          borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',
+                        }}
+                      >
+                        <p className="text-xs font-semibold" style={{ color: 'var(--ink-primary)' }}>
+                          {layout.label}
+                        </p>
+                        <p className="mt-0.5 text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
+                          {layout.sample}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section className="space-y-2">
+                <div className="flex items-baseline justify-between">
+                  <h2
+                    className="text-xs font-semibold uppercase tracking-wider"
+                    style={{ color: 'var(--ink-secondary)' }}
+                  >
+                    Matching Blank Size
+                  </h2>
+                  <span className="font-mono-stamp text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
+                    {bookSizeMode === 'standard-only' ? 'All Same Size' : `${book.pageCount} pages`}
+                  </span>
+                </div>
+                {bookSizeMode === 'standard-only' ? (
+                  <div
+                    className="rounded-xl border px-3 py-2.5 text-xs"
                     style={{
-                      backgroundColor: 'var(--bg-surface)',
+                      backgroundColor: 'var(--bg-canvas)',
                       borderColor: 'var(--border-hairline)',
                       color: 'var(--ink-secondary)',
                     }}
                   >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                    Locked to <strong style={{ color: 'var(--ink-primary)' }}>Regular (12 mm)</strong>.
+                    Change Book Sizes in Workshop → Settings if you use Thin or Thick blanks.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-3 gap-2">
+                    {tiers.map((tierId) => {
+                      const spec = TIER_DIMENSIONS[tierId];
+                      const active = effectiveTier === tierId;
+                      return (
+                        <button
+                          key={tierId}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => customizeSpine(book.id, { thicknessTier: tierId })}
+                          className="min-h-[58px] rounded-xl border p-2 text-center transition-colors"
+                          style={{
+                            backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-canvas)',
+                            borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',
+                          }}
+                        >
+                          <p className="text-xs font-semibold" style={{ color: 'var(--ink-primary)' }}>
+                            {PLAIN_TIER_LABELS[tierId]}
+                          </p>
+                          <p className="font-mono-stamp text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
+                            {spec.spineMm} mm
+                          </p>
+                          <p className="text-[9.5px]" style={{ color: 'var(--ink-secondary)' }}>
+                            {spec.pageRange}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
+              </section>
+            </div>
+          </div>
+
+          {/* Tab 2: Back Cover */}
+          <div
+            role="tabpanel"
+            aria-labelledby={`${baseTabId}-tab-back`}
+            hidden={activeTab !== 'back'}
+          >
+            <div className="space-y-3.5">
+              <div className="flex items-baseline justify-between">
+                <h2
+                  className="text-xs font-semibold uppercase tracking-wider"
+                  style={{ color: 'var(--ink-secondary)' }}
+                >
+                  Back Cover Style
+                </h2>
+                <span className="font-mono-stamp text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
+                  {book.backCoverStyle
+                    ? 'Custom choice'
+                    : `Default: ${BACK_COVER_STYLE_LABELS[defaultBackCoverStyle]}`}
+                </span>
               </div>
 
-              <form onSubmit={handleApplyUrl} className="flex items-center gap-1.5">
-                <div className="relative flex-1">
-                  <Link2
-                    className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2"
-                    style={{ color: 'var(--ink-secondary)' }}
-                  />
-                  <input
-                    type="url"
-                    value={urlDraft}
-                    onChange={(e) => setUrlDraft(e.target.value)}
-                    placeholder="Or paste cover image URL..."
-                    className="min-h-[38px] w-full rounded-xl border pl-8 pr-2.5 text-[11px]"
+              <div className="grid grid-cols-4 gap-1.5">
+                {(
+                  [
+                    { id: null, label: 'Default', sub: BACK_COVER_STYLE_LABELS[defaultBackCoverStyle] },
+                    { id: 'quote' as BackCoverStyle, label: 'Quote', sub: 'Note / blurb' },
+                    { id: 'bookplate' as BackCoverStyle, label: 'Bookplate', sub: 'Ex Libris' },
+                    { id: 'minimal' as BackCoverStyle, label: 'Minimal', sub: 'Colophon' },
+                  ] as const
+                ).map((opt) => {
+                  const active = (book.backCoverStyle ?? null) === opt.id;
+                  return (
+                    <button
+                      key={opt.id ?? 'default'}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => customizeSpine(book.id, { backCoverStyle: opt.id })}
+                      className="min-h-[48px] rounded-xl border px-1.5 py-1.5 text-center transition-colors"
+                      style={{
+                        backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-canvas)',
+                        borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',
+                      }}
+                    >
+                      <p className="text-[11px] font-semibold leading-tight" style={{ color: 'var(--ink-primary)' }}>
+                        {opt.label}
+                      </p>
+                      <p className="mt-0.5 text-[9.5px] leading-tight" style={{ color: 'var(--ink-secondary)' }}>
+                        {opt.sub}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {activeRequestedBack === 'quote' ? (
+                <div
+                  className="rounded-2xl border p-3 space-y-2.5"
+                  style={{
+                    backgroundColor: 'var(--bg-canvas)',
+                    borderColor: 'var(--border-hairline)',
+                  }}
+                >
+                  {!book.backCoverText && resolvedBack?.text && (
+                    <div
+                      className="rounded-xl border p-2.5 space-y-1.5"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-hairline)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="text-[11px] font-semibold"
+                          style={{ color: 'var(--ink-secondary)' }}
+                        >
+                          Currently printing ({resolvedBack.source === 'quote' ? 'saved quote' : 'reading note'}):
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setBackTextDraft(resolvedBack.text.slice(0, 180))}
+                          className="text-[11px] font-semibold underline underline-offset-2"
+                          style={{ color: 'var(--accent-primary)' }}
+                        >
+                          Copy to edit
+                        </button>
+                      </div>
+                      <p
+                        className="font-serif-editorial text-[13.5px] italic leading-relaxed"
+                        style={{ color: 'var(--ink-primary)' }}
+                      >
+                        &ldquo;{resolvedBack.text}&rdquo;
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor={noteInputId}
+                      className="text-xs font-semibold"
+                      style={{ color: 'var(--ink-primary)' }}
+                    >
+                      Back Cover Quote or Note
+                    </label>
+                    {resolvedBack?.usedBookplateFallback && (
+                      <span className="text-[10.5px]" style={{ color: 'var(--accent-primary)' }}>
+                        Uses Bookplate until note added
+                      </span>
+                    )}
+                  </div>
+
+                  <textarea
+                    id={noteInputId}
+                    rows={3}
+                    maxLength={180}
+                    value={backTextDraft}
+                    onChange={(e) => setBackTextDraft(e.target.value)}
+                    placeholder="Type or edit a favorite quote or reading memory to print on the back cover..."
+                    className="w-full resize-none rounded-xl border px-3 py-2.5 text-[13.5px] leading-relaxed"
                     style={{
                       backgroundColor: 'var(--bg-surface)',
                       borderColor: 'var(--border-hairline)',
                       color: 'var(--ink-primary)',
                     }}
                   />
-                </div>
-                <button
-                  type="submit"
-                  disabled={!urlDraft.trim()}
-                  className="min-h-[38px] shrink-0 rounded-xl px-3 text-[11px] font-semibold text-white disabled:opacity-40"
-                  style={{ backgroundColor: 'var(--ink-primary)' }}
-                >
-                  Apply
-                </button>
-              </form>
-            </div>
-          )}
 
-          {activeCoverMode === 'studio' && (
-            <div className="flex flex-wrap gap-1.5">
-              {STUDIO_MOTIFS.map((motif) => {
-                const active = book.coverPattern === motif.id;
-                return (
-                  <button
-                    key={motif.id}
-                    type="button"
-                    onClick={() => customizeSpine(book.id, { coverPattern: motif.id })}
-                    className="min-h-[32px] rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors"
-                    style={{
-                      backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-canvas)',
-                      borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',
-                      color: active ? 'var(--accent-primary)' : 'var(--ink-secondary)',
-                    }}
-                  >
-                    {motif.label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* Spine Typography Style */}
-        <section className="space-y-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-secondary)' }}>
-            Spine Typography
-          </h2>
-          <div className="grid grid-cols-3 gap-2">
-            {SPINE_STYLES.map((style) => {
-              const active = book.spineStyle === style.id;
-              return (
-                <button
-                  key={style.id}
-                  type="button"
-                  onClick={() => customizeSpine(book.id, { spineStyle: style.id })}
-                  className="min-h-[54px] rounded-xl border p-2 text-left transition-colors"
-                  style={{
-                    backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-canvas)',
-                    borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',
-                  }}
-                >
-                  <p
-                    className={`text-xs ${
-                      style.id === 'classic-serif'
-                        ? 'font-serif-editorial font-semibold'
-                        : style.id === 'modern-bold'
-                          ? 'font-sans-ui font-bold uppercase'
-                          : 'font-sans-ui font-medium'
-                    }`}
-                    style={{ color: 'var(--ink-primary)' }}
-                  >
-                    {style.label}
-                  </p>
-                  <p className="mt-0.5 text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
-                    {style.sample}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Spine Text Fit Mode (Normal / Fit / Stacked) */}
-        <section className="space-y-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-secondary)' }}>
-            Spine Text Fit
-          </h2>
-          <div className="grid grid-cols-3 gap-2">
-            {SPINE_LAYOUTS.map((layout) => {
-              const active = (book.spineLayout ?? 'fit') === layout.id;
-              return (
-                <button
-                  key={layout.id}
-                  type="button"
-                  onClick={() => customizeSpine(book.id, { spineLayout: layout.id })}
-                  className="min-h-[50px] rounded-xl border p-2 text-left transition-colors"
-                  style={{
-                    backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-canvas)',
-                    borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',
-                  }}
-                >
-                  <p className="text-xs font-semibold" style={{ color: 'var(--ink-primary)' }}>
-                    {layout.label}
-                  </p>
-                  <p className="mt-0.5 text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
-                    {layout.sample}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Extracted Cover Color Swatches */}
-        <section className="space-y-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-secondary)' }}>
-            Cover-Matched Spine Color
-          </h2>
-          <div className="flex items-center gap-3">
-            {book.paletteSwatches.map((swatch) => {
-              const active = book.spineColor.toLowerCase() === swatch.toLowerCase();
-              return (
-                <button
-                  key={swatch}
-                  type="button"
-                  onClick={() => customizeSpine(book.id, { spineColor: swatch })}
-                  aria-label={`Select spine color ${swatch}`}
-                  className="relative flex h-11 w-11 items-center justify-center rounded-full border-2 transition-transform active:scale-95"
-                  style={{
-                    backgroundColor: swatch,
-                    borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',
-                  }}
-                >
-                  {active && (
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/90 text-[#241F1C]">
-                      <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
+                      {backTextDraft.trim().length}/180 chars
                     </span>
-                  )}
-                </button>
-              );
-            })}
-
-            <label
-              className="relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-dashed"
-              style={{
-                borderColor: 'var(--ink-secondary)',
-                backgroundColor: 'var(--bg-canvas)',
-                color: 'var(--ink-secondary)',
-              }}
-              title="Custom tint"
-            >
-              <Palette className="h-4 w-4" />
-              <input
-                type="color"
-                value={book.spineColor}
-                onChange={(e) => customizeSpine(book.id, { spineColor: e.target.value })}
-                aria-label="Pick custom spine color"
-                className="sr-only"
-              />
-            </label>
-          </div>
-        </section>
-
-        {/* Physical Blank Thickness Tier */}
-        <section className="space-y-2">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-secondary)' }}>
-              Matching Blank Size
-            </h2>
-            <span className="font-mono-stamp text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
-              {bookSizeMode === 'standard-only' ? 'Single Standard Mode' : `${book.pageCount} pages`}
-            </span>
-          </div>
-          {bookSizeMode === 'standard-only' ? (
-            <div
-              className="rounded-xl border px-3 py-2.5 text-[11px]"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                borderColor: 'var(--border-hairline)',
-                color: 'var(--ink-secondary)',
-              }}
-            >
-              Locked to <strong style={{ color: 'var(--ink-primary)' }}>Standard (12 mm)</strong>.
-              Switch to Dimensional Sizes in Workshop → Studio Craft Mode to vary Thin/Standard/Brick.
-            </div>
-          ) : (
-            <div className="grid grid-cols-3 gap-2">
-              {tiers.map((tierId) => {
-                const spec = TIER_DIMENSIONS[tierId];
-                const active = getEffectiveTier(book.thicknessTier, bookSizeMode) === tierId;
-                return (
-                  <button
-                    key={tierId}
-                    type="button"
-                    onClick={() => customizeSpine(book.id, { thicknessTier: tierId })}
-                    className="min-h-[54px] rounded-xl border p-2 text-center transition-colors"
-                    style={{
-                      backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-canvas)',
-                      borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',
-                    }}
-                  >
-                    <p className="text-xs font-semibold" style={{ color: 'var(--ink-primary)' }}>
-                      {spec.label}
-                    </p>
-                    <p className="font-mono-stamp text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
-                      {spec.spineMm} mm
-                    </p>
-                    <p className="text-[9px]" style={{ color: 'var(--ink-secondary)' }}>
-                      {spec.pageRange}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* Back Cover Style & Optional Custom Note */}
-        <section className="space-y-2.5">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-secondary)' }}>
-              Back Cover Style
-            </h2>
-            <span className="font-mono-stamp text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
-              {book.backCoverStyle ? 'Custom choice' : `Default: ${BACK_COVER_STYLE_LABELS[defaultBackCoverStyle]}`}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-4 gap-1.5">
-            {(
-              [
-                { id: null, label: 'Default', sub: BACK_COVER_STYLE_LABELS[defaultBackCoverStyle] },
-                { id: 'quote' as BackCoverStyle, label: 'Quote', sub: 'Note / blurb' },
-                { id: 'bookplate' as BackCoverStyle, label: 'Bookplate', sub: 'Ex Libris' },
-                { id: 'minimal' as BackCoverStyle, label: 'Minimal', sub: 'Colophon' },
-              ] as const
-            ).map((opt) => {
-              const active = (book.backCoverStyle ?? null) === opt.id;
-              return (
-                <button
-                  key={opt.id ?? 'default'}
-                  type="button"
-                  onClick={() => customizeSpine(book.id, { backCoverStyle: opt.id })}
-                  className="min-h-[48px] rounded-xl border px-1.5 py-1.5 text-center transition-colors"
+                    <div className="flex items-center gap-1.5">
+                      {(book.backCoverText || backTextDraft.trim()) && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setBackTextDraft('');
+                            await customizeSpine(book.id, { backCoverText: null });
+                            pushToast('Cleared custom back cover note');
+                          }}
+                          className="min-h-[34px] rounded-xl border px-3 text-xs font-medium"
+                          style={{
+                            borderColor: 'var(--border-hairline)',
+                            color: 'var(--ink-secondary)',
+                          }}
+                        >
+                          Clear
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={backTextDraft.trim() === (book.backCoverText ?? '').trim()}
+                        onClick={async () => {
+                          const trimmed = backTextDraft.trim();
+                          await customizeSpine(book.id, { backCoverText: trimmed || null });
+                          pushToast(
+                            trimmed ? 'Updated back cover note' : 'Cleared custom back cover note',
+                            'sage'
+                          );
+                        }}
+                        className="min-h-[34px] rounded-xl px-3.5 text-xs font-semibold text-white disabled:opacity-40"
+                        style={{ backgroundColor: 'var(--ink-primary)' }}
+                      >
+                        Apply Note
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  className="rounded-2xl border p-3 text-xs leading-relaxed"
                   style={{
-                    backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-canvas)',
-                    borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',
+                    backgroundColor: 'var(--bg-canvas)',
+                    borderColor: 'var(--border-hairline)',
+                    color: 'var(--ink-secondary)',
                   }}
                 >
-                  <p className="text-[11px] font-semibold leading-tight" style={{ color: 'var(--ink-primary)' }}>
-                    {opt.label}
-                  </p>
-                  <p className="mt-0.5 text-[9px] leading-tight" style={{ color: 'var(--ink-secondary)' }}>
-                    {opt.sub}
-                  </p>
-                </button>
-              );
-            })}
+                  {activeRequestedBack === 'bookplate'
+                    ? 'Prints a framed Ex Libris bookplate with finish month, star rating, and barcode.'
+                    : 'Prints a quiet minimalist colophon and barcode matching your spine color.'}
+                </div>
+              )}
+            </div>
           </div>
 
-          {activeRequestedBack === 'quote' && (
-            <div
-              className="rounded-xl border p-2.5 space-y-2"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                borderColor: 'var(--border-hairline)',
-              }}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="back-cover-note-input"
-                  className="text-[11px] font-semibold"
-                  style={{ color: 'var(--ink-primary)' }}
+          {/* Tab 3: Front Cover */}
+          <div
+            role="tabpanel"
+            aria-labelledby={`${baseTabId}-tab-front`}
+            hidden={activeTab !== 'front'}
+          >
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2
+                  className="text-xs font-semibold uppercase tracking-wider"
+                  style={{ color: 'var(--ink-secondary)' }}
                 >
-                  Back Cover Note (Optional)
-                </label>
-                {resolvedBack.usedBookplateFallback && (
-                  <span className="text-[10px]" style={{ color: 'var(--accent-primary)' }}>
-                    Auto-uses Bookplate until note added
+                  Front Cover Artwork
+                </h2>
+                {isSampling && (
+                  <span className="font-mono-stamp text-[10.5px]" style={{ color: 'var(--accent-primary)' }}>
+                    Matching spine colors...
                   </span>
                 )}
               </div>
-              <textarea
-                id="back-cover-note-input"
-                rows={2}
-                maxLength={180}
-                value={backTextDraft}
-                onChange={(e) => setBackTextDraft(e.target.value)}
-                placeholder="Write a 1–2 line favorite quote or reading memory (leave blank to auto-use saved quote or Goodreads review)..."
-                className="w-full resize-none rounded-xl border px-2.5 py-2 text-[11px] leading-snug"
+
+              <div
+                className="grid grid-cols-3 gap-1 rounded-xl border p-1"
                 style={{
-                  backgroundColor: 'var(--bg-surface)',
+                  backgroundColor: 'var(--bg-canvas)',
                   borderColor: 'var(--border-hairline)',
-                  color: 'var(--ink-primary)',
                 }}
-              />
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
-                  {backTextDraft.trim().length}/180 chars
-                </span>
-                <div className="flex items-center gap-1.5">
-                  {(book.backCoverText || backTextDraft.trim()) && (
+              >
+                {COVER_MODES.map((mode) => {
+                  const Icon = mode.icon;
+                  const active = activeCoverMode === mode.id;
+                  return (
                     <button
+                      key={mode.id}
                       type="button"
-                      onClick={async () => {
-                        setBackTextDraft('');
-                        await customizeSpine(book.id, { backCoverText: null });
-                        pushToast('Cleared custom back cover note');
-                      }}
-                      className="min-h-[30px] rounded-lg border px-2.5 text-[11px] font-medium"
+                      aria-pressed={active}
+                      onClick={() => handleSelectCoverMode(mode.id)}
+                      className="flex min-h-[40px] items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-semibold transition-all"
                       style={{
-                        borderColor: 'var(--border-hairline)',
-                        color: 'var(--ink-secondary)',
+                        backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
+                        color: active ? 'var(--accent-primary)' : 'var(--ink-secondary)',
+                        boxShadow: active ? '0 1px 3px rgba(36, 31, 28, 0.08)' : 'none',
                       }}
                     >
-                      Clear
+                      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>{mode.label}</span>
                     </button>
-                  )}
+                  );
+                })}
+              </div>
+
+              {activeCoverMode === 'publisher' && (
+                <div
+                  className="rounded-2xl border px-3 py-3 text-xs leading-relaxed space-y-2.5"
+                  style={{
+                    backgroundColor: 'var(--bg-canvas)',
+                    borderColor: 'var(--border-hairline)',
+                    color: 'var(--ink-secondary)',
+                  }}
+                >
+                  <p>
+                    Auto-fetches the publisher edition by ISBN ({book.isbn || 'none'}) and falls back
+                    smoothly to Studio Cloth if an edition isn&apos;t indexed.
+                  </p>
                   <button
                     type="button"
-                    disabled={backTextDraft.trim() === (book.backCoverText ?? '').trim()}
-                    onClick={async () => {
-                      const trimmed = backTextDraft.trim();
-                      await customizeSpine(book.id, { backCoverText: trimmed || null });
-                      pushToast(
-                        trimmed ? 'Updated back cover note' : 'Cleared custom back cover note',
-                        'sage'
-                      );
+                    onClick={() => handleSelectCoverMode('publisher')}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--ink-primary)',
                     }}
-                    className="min-h-[30px] rounded-lg px-3 text-[11px] font-semibold text-white disabled:opacity-40"
-                    style={{ backgroundColor: 'var(--ink-primary)' }}
                   >
-                    Apply Note
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Re-check Publisher Cover</span>
                   </button>
                 </div>
-              </div>
-            </div>
-          )}
-        </section>
+              )}
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="min-h-[48px] w-full rounded-2xl font-semibold text-sm text-white transition-transform active:scale-[0.99]"
-          style={{ backgroundColor: 'var(--accent-primary)' }}
-        >
-          Save Wrap Look
-        </button>
-      </div>
+              {activeCoverMode === 'custom' && (
+                <div
+                  className="rounded-2xl border p-3 space-y-2.5"
+                  style={{
+                    backgroundColor: 'var(--bg-canvas)',
+                    borderColor: 'var(--border-hairline)',
+                  }}
+                >
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleFileUpload}
+                    className="sr-only"
+                  />
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition-colors hover:bg-[#FFFDF9]"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--accent-primary)',
+                        color: 'var(--accent-primary)',
+                      }}
+                    >
+                      <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{book.customCoverUrl ? 'Replace Cover Photo' : 'Upload Cover Photo'}</span>
+                    </button>
+
+                    {book.customCoverUrl && (
+                      <button
+                        type="button"
+                        onClick={handleClearUpload}
+                        aria-label="Remove uploaded cover"
+                        className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border transition-colors hover:bg-[#F2E2DA]/50"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border-hairline)',
+                          color: 'var(--ink-secondary)',
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+
+                  <form onSubmit={handleApplyUrl} className="flex items-center gap-1.5">
+                    <div className="relative flex-1">
+                      <Link2
+                        className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2"
+                        style={{ color: 'var(--ink-secondary)' }}
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="url"
+                        aria-label="Paste cover image URL"
+                        value={urlDraft}
+                        onChange={(e) => setUrlDraft(e.target.value)}
+                        placeholder="Or paste cover image URL..."
+                        className="min-h-[38px] w-full rounded-xl border pl-8 pr-2.5 text-xs"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border-hairline)',
+                          color: 'var(--ink-primary)',
+                        }}
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={!urlDraft.trim()}
+                      className="min-h-[38px] shrink-0 rounded-xl px-3 text-xs font-semibold text-white disabled:opacity-40"
+                      style={{ backgroundColor: 'var(--ink-primary)' }}
+                    >
+                      Apply
+                    </button>
+                  </form>
+                </div>
+              )}
+
+              {activeCoverMode === 'studio' && (
+                <div className="space-y-2">
+                  <p className="text-xs" style={{ color: 'var(--ink-secondary)' }}>
+                    Choose a linen motif for your Studio Cloth cover:
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {STUDIO_MOTIFS.map((motif) => {
+                      const active = book.coverPattern === motif.id;
+                      return (
+                        <button
+                          key={motif.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => customizeSpine(book.id, { coverPattern: motif.id })}
+                          className="min-h-[36px] rounded-full border px-3 py-1 text-xs font-medium transition-colors"
+                          style={{
+                            backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-canvas)',
+                            borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',
+                            color: active ? 'var(--accent-primary)' : 'var(--ink-secondary)',
+                          }}
+                        >
+                          {motif.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </BottomSheet>
   );
 };

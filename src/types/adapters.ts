@@ -22,6 +22,7 @@ export interface InkjetPrintResult {
 
 export interface StickerPrintAdapter {
   getLetterUsedSlots(): Promise<number[]>;
+  setLetterUsedSlots?(slots: number[]): Promise<void>;
   resetLetterSheet(): Promise<void>;
   generateWrapPdf(bookIds: string[], mode: SheetMode): Promise<Blob>;
   sendToInkjet(bookIds: string[], mode: SheetMode): Promise<InkjetPrintResult>;

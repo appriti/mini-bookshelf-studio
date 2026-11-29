@@ -8,6 +8,8 @@ interface BottomSheetProps {
   subtitle?: string;
   variant?: 'sheet' | 'center';
   dismissible?: boolean;
+  pinnedTop?: React.ReactNode;
+  stickyFooter?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -18,6 +20,8 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   subtitle,
   variant = 'sheet',
   dismissible = true,
+  pinnedTop,
+  stickyFooter,
   children,
 }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -134,7 +138,31 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
         </button>
       </div>
 
-      <div className="studio-scroller flex-1 overflow-y-auto px-5 py-4">{children}</div>
+      {pinnedTop && (
+        <div
+          className="shrink-0 border-b px-5 py-3"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-hairline)',
+          }}
+        >
+          {pinnedTop}
+        </div>
+      )}
+
+      <div className="studio-scroller flex-1 min-h-0 overflow-y-auto px-5 py-4">{children}</div>
+
+      {stickyFooter && (
+        <div
+          className="shrink-0 border-t px-5 py-3"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-hairline)',
+          }}
+        >
+          {stickyFooter}
+        </div>
+      )}
     </dialog>
   );
 };

@@ -50,10 +50,35 @@ export const TIER_DIMENSIONS: Record<ThicknessTier, TierSpec> = {
   },
 };
 
+export const PLAIN_TIER_LABELS: Record<ThicknessTier, string> = {
+  thin: 'Thin',
+  standard: 'Regular',
+  brick: 'Thick',
+};
+
 export function inferThicknessTier(pageCount: number): ThicknessTier {
   if (pageCount < 250) return 'thin';
   if (pageCount <= 450) return 'standard';
   return 'brick';
+}
+
+export function formatPlainJarTally(
+  books: Array<{ thicknessTier: ThicknessTier }>,
+  bookSizeMode: BookSizeMode
+): string {
+  if (books.length === 0) return '';
+  if (bookSizeMode === 'standard-only') {
+    return `${books.length} Regular (same size)`;
+  }
+  const counts: Record<ThicknessTier, number> = { thin: 0, standard: 0, brick: 0 };
+  for (const b of books) {
+    counts[getEffectiveTier(b.thicknessTier, bookSizeMode)] += 1;
+  }
+  const parts: string[] = [];
+  if (counts.standard) parts.push(`${counts.standard} Regular`);
+  if (counts.thin) parts.push(`${counts.thin} Thin`);
+  if (counts.brick) parts.push(`${counts.brick} Thick`);
+  return parts.join(' • ');
 }
 
 export const SHEET_CONFIGS: Record<SheetMode, SheetConfig> = {
@@ -61,7 +86,10 @@ export const SHEET_CONFIGS: Record<SheetMode, SheetConfig> = {
     mode: 'avery-94237',
     label: 'Avery 94237 (2×4)',
     shortLabel: 'Avery 2×4',
-    description: '8 pre-cut 2" × 3" matte labels • Zero cutting',
+    plainLabel: '8-Sticker Sheet',
+    shortPlainLabel: '8-Sticker',
+    skuTag: 'Avery 94237',
+    description: '8 pre-cut 2" × 3" matte stickers • Zero cutting',
     cols: 2,
     rows: 4,
     capacity: 8,
@@ -71,7 +99,10 @@ export const SHEET_CONFIGS: Record<SheetMode, SheetConfig> = {
     mode: 'letter-10up',
     label: 'PLS504 / OL996 (2×5)',
     shortLabel: 'PLS504 2×5',
-    description: '10 pre-cut 3" × 2" labels • PLS504 / OL996',
+    plainLabel: '10-Sticker Sheet',
+    shortPlainLabel: '10-Sticker',
+    skuTag: 'OL996 · PLS504',
+    description: '10 pre-cut 3" × 2" stickers • Zero cutting',
     cols: 2,
     rows: 5,
     capacity: 10,
@@ -81,7 +112,10 @@ export const SHEET_CONFIGS: Record<SheetMode, SheetConfig> = {
     mode: '4x6',
     label: '4" × 6" Sticker Card',
     shortLabel: '4×6 Card',
-    description: '1–2 books per card • One straight center cut',
+    plainLabel: '4×6 Card (Cut in Half)',
+    shortPlainLabel: '4×6 Card',
+    skuTag: '4" × 6" Sticker Card',
+    description: '1–2 covers per card • One straight center cut',
     cols: 1,
     rows: 2,
     capacity: 2,

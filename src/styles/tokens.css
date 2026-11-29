@@ -30,6 +30,18 @@
     outline: 2px solid var(--ink-primary);
     outline-offset: 2px;
   }
+
+  .studio-toast :where(a, button):focus-visible {
+    outline-color: #FFFDF9;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
 }
 
 .font-serif-editorial {
@@ -143,6 +155,8 @@ dialog[open].center-dialog {
   --scrollbar-track: #EDE6D8;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   scrollbar-width: thin;
+  scroll-padding-top: 4.5rem;
+  scroll-padding-bottom: 5.5rem;
 }
 
 @supports not (scrollbar-color: auto) {

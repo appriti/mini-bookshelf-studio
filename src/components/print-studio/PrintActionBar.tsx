@@ -26,9 +26,9 @@ export const PrintActionBar: React.FC<PrintActionBarProps> = ({
 
   return (
     <div
-      className="sticky bottom-0 z-20 border-t px-4 py-3 backdrop-blur-md"
+      className="border-t px-4 py-3 backdrop-blur-md"
       style={{
-        backgroundColor: 'rgba(255, 253, 249, 0.94)',
+        backgroundColor: 'rgba(255, 253, 249, 0.96)',
         borderColor: 'var(--border-hairline)',
       }}
     >
@@ -40,7 +40,7 @@ export const PrintActionBar: React.FC<PrintActionBarProps> = ({
             className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold text-white transition-transform active:scale-[0.98]"
             style={{ backgroundColor: 'var(--accent-sage)' }}
           >
-            <RefreshCw className="h-4 w-4" />
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
             <span>Sheet Full — Load Fresh Sheet</span>
           </button>
         ) : (
@@ -51,10 +51,10 @@ export const PrintActionBar: React.FC<PrintActionBarProps> = ({
             className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-45"
             style={{ backgroundColor: 'var(--accent-primary)' }}
           >
-            <Printer className="h-4 w-4" />
+            <Printer className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
               {isSending
-                ? 'Sending to Inkjet...'
+                ? 'Sending to Printer...'
                 : sheetCount === 0
                   ? 'Pick Books for This Sheet'
                   : `Print ${unitNoun} (${sheetCount} cover${sheetCount === 1 ? '' : 's'})`}
@@ -65,16 +65,17 @@ export const PrintActionBar: React.FC<PrintActionBarProps> = ({
         <button
           type="button"
           onClick={onDownloadPdf}
-          aria-label="Download 100%-scale wrap PDF"
-          className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-2xl border px-3.5 text-xs font-semibold transition-colors hover:bg-[#F2E2DA]/40"
+          aria-label="Save 100%-scale print file to print later"
+          title="Saves 100%-scale sheet to print later"
+          className="flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-2xl border px-3.5 text-xs font-semibold transition-colors hover:bg-[#F2E2DA]/40 active:scale-[0.98]"
           style={{
             backgroundColor: 'var(--bg-canvas)',
             borderColor: 'var(--border-hairline)',
             color: 'var(--ink-primary)',
           }}
         >
-          <Download className="h-4 w-4" style={{ color: 'var(--ink-secondary)' }} />
-          <span>PDF</span>
+          <Download className="h-4 w-4" style={{ color: 'var(--ink-secondary)' }} aria-hidden="true" />
+          <span>Save File</span>
         </button>
       </div>
     </div>

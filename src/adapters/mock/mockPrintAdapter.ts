@@ -60,6 +60,10 @@ export const mockPrintAdapter: StickerPrintAdapter = {
     return [...mockUsedSlots];
   },
 
+  async setLetterUsedSlots(slots: number[]): Promise<void> {
+    mockUsedSlots = [...new Set(slots)].sort((a, b) => a - b);
+  },
+
   async resetLetterSheet(): Promise<void> {
     mockUsedSlots = [];
   },

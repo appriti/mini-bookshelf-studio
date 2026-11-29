@@ -1,14 +1,16 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Nfc, Smartphone, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useStudio, type ToastMessage } from '../../state/StudioContext';
 import { BottomNav } from './BottomNav';
 
-const ToastItem: React.FC<{ toast: ToastMessage; onDismiss: (id: string) => void }> = ({
-  toast,
-  onDismiss,
-}) => {
+const ToastItem: React.FC<{
+  toast: ToastMessage;
+  onDismiss: (id: string) => void;
+  onRestoreFocus: (dismissedId: string) => void;
+}> = ({ toast, onDismiss, onRestoreFocus }) => {
   const elRef = useRef<HTMLDivElement>(null);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     const el = elRef.current;
@@ -34,14 +36,40 @@ const ToastItem: React.FC<{ toast: ToastMessage; onDismiss: (id: string) => void
     return () => el.removeEventListener('toggle', handleToggle);
   }, [onDismiss, toast.id]);
 
+  // Auto-dismiss timer paused while user hovers or focuses controls inside the toast
+  useEffect(() => {
+    if (paused) return;
+    const delay = toast.durationMs ?? 4600;
+    const timer = window.setTimeout(() => {
+      onDismiss(toast.id);
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [onDismiss, paused, toast.durationMs, toast.id]);
+
+  const handleManualDismiss = () => {
+    const hadFocus = Boolean(elRef.current?.contains(document.activeElement));
+    onDismiss(toast.id);
+    if (hadFocus) {
+      onRestoreFocus(toast.id);
+    }
+  };
+
   return (
     <div
       ref={elRef}
       id={toast.id}
-      {...({ popover: 'manual' } as Record<string, string>)}
+      popover="manual"
       className="studio-toast"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setPaused(false);
+        }
+      }}
     >
-      <div className="flex items-center justify-between gap-3 px-4 py-3">
+      <div className="flex items-center justify-between gap-2.5 px-4 py-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <span
             className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -53,15 +81,40 @@ const ToastItem: React.FC<{ toast: ToastMessage; onDismiss: (id: string) => void
           />
           <p className="text-xs font-medium leading-snug text-[#FFFDF9]">{toast.text}</p>
         </div>
-        <button
-          type="button"
-          {...({ popovertarget: toast.id, popovertargetaction: 'hide' } as Record<string, string>)}
-          onClick={() => onDismiss(toast.id)}
-          aria-label="Dismiss notification"
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#E5DCCB] hover:bg-white/10"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {toast.action && (
+            <button
+              type="button"
+              onClick={async () => {
+                const hadFocus = Boolean(elRef.current?.contains(document.activeElement));
+                const actionFn = toast.action?.onClick;
+                onDismiss(toast.id);
+                if (hadFocus) {
+                  onRestoreFocus(toast.id);
+                }
+                await actionFn?.();
+              }}
+              className="min-h-[30px] rounded-lg px-2.5 text-xs font-semibold transition-colors hover:opacity-95 active:scale-95"
+              style={{
+                backgroundColor: '#F2E2DA',
+                color: '#241F1C',
+              }}
+            >
+              {toast.action.label}
+            </button>
+          )}
+          <button
+            type="button"
+            popoverTarget={toast.id}
+            popoverTargetAction="hide"
+            onClick={handleManualDismiss}
+            aria-label="Dismiss notification"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#E5DCCB] hover:bg-white/10"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -71,6 +124,34 @@ export const MobileFrame: React.FC<{ children: React.ReactNode }> = ({ children 
   const navigate = useNavigate();
   const location = useLocation();
   const { toasts, dismissToast, liveAnnouncement, nfcEnabled } = useStudio();
+  const regionRef = useRef<HTMLDivElement>(null);
+  const priorFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (toasts.length > 0 && document.activeElement instanceof HTMLElement) {
+      if (!regionRef.current?.contains(document.activeElement)) {
+        priorFocusRef.current = document.activeElement;
+      }
+    }
+  }, [toasts.length]);
+
+  const handleRestoreFocus = (dismissedId: string) => {
+    window.requestAnimationFrame(() => {
+      const remaining = toasts.filter((t) => t.id !== dismissedId);
+      if (remaining.length > 0) {
+        const nextBtn = document.querySelector<HTMLElement>(
+          `#${CSS.escape(remaining[0].id)} button`
+        );
+        if (nextBtn) {
+          nextBtn.focus();
+          return;
+        }
+      }
+      if (priorFocusRef.current?.isConnected) {
+        priorFocusRef.current.focus();
+      }
+    });
+  };
 
   return (
     <div
@@ -84,16 +165,21 @@ export const MobileFrame: React.FC<{ children: React.ReactNode }> = ({ children 
       </div>
 
       {/* Persistent toast notification region */}
-      <div role="region" aria-label="Notifications">
+      <div ref={regionRef} role="region" aria-label="Notifications">
         {toasts.map((toast) => (
-          <ToastItem key={toast.id} toast={toast} onDismiss={dismissToast} />
+          <ToastItem
+            key={toast.id}
+            toast={toast}
+            onDismiss={dismissToast}
+            onRestoreFocus={handleRestoreFocus}
+          />
         ))}
       </div>
 
       {/* Mockup Preview Bar (for Phase 1 visual review & NFC tap simulation) */}
       <div className="w-full max-w-[390px] sm:mb-2.5 px-3 py-2 sm:px-0 sm:py-0 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <Smartphone className="h-3.5 w-3.5" style={{ color: 'var(--ink-secondary)' }} />
+          <Smartphone className="h-3.5 w-3.5" style={{ color: 'var(--ink-secondary)' }} aria-hidden="true" />
           <span
             className="font-mono-stamp text-[10px] uppercase tracking-wider font-medium"
             style={{ color: 'var(--ink-secondary)' }}
@@ -108,7 +194,7 @@ export const MobileFrame: React.FC<{ children: React.ReactNode }> = ({ children 
               className="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium"
               style={{ color: 'var(--ink-secondary)' }}
             >
-              <Nfc className="h-3.5 w-3.5" style={{ color: 'var(--accent-primary)' }} />
+              <Nfc className="h-3.5 w-3.5" style={{ color: 'var(--accent-primary)' }} aria-hidden="true" />
               Simulate NFC Tap:
             </span>
             <button

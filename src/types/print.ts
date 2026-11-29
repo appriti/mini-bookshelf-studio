@@ -4,6 +4,9 @@ export interface SheetConfig {
   mode: SheetMode;
   label: string;
   shortLabel: string;
+  plainLabel: string;
+  shortPlainLabel: string;
+  skuTag: string;
   description: string;
   cols: number;
   rows: number;
