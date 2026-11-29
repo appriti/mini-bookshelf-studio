@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Coffee, Nfc, Smartphone, X } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { X } from 'lucide-react';
 import { useStudio, type ToastMessage } from '../../state/StudioContext';
 import { BottomNav } from './BottomNav';
 
@@ -121,16 +120,7 @@ const ToastItem: React.FC<{
 };
 
 export const MobileFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const {
-    toasts,
-    dismissToast,
-    liveAnnouncement,
-    nfcEnabled,
-    recoveryBookmark,
-    triggerDistractionRecovery,
-  } = useStudio();
+  const { toasts, dismissToast, liveAnnouncement } = useStudio();
   const regionRef = useRef<HTMLDivElement>(null);
   const priorFocusRef = useRef<HTMLElement | null>(null);
 
@@ -181,76 +171,6 @@ export const MobileFrame: React.FC<{ children: React.ReactNode }> = ({ children 
             onRestoreFocus={handleRestoreFocus}
           />
         ))}
-      </div>
-
-      {/* Mockup Preview Bar (for Phase 1 visual review & NFC tap simulation) */}
-      <div className="w-full max-w-[390px] sm:mb-2.5 px-3 py-2 sm:px-0 sm:py-0 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 shrink-0">
-          <Smartphone className="h-3.5 w-3.5" style={{ color: 'var(--ink-secondary)' }} aria-hidden="true" />
-          <span
-            className="font-mono-stamp text-[10px] uppercase tracking-wider font-medium"
-            style={{ color: 'var(--ink-secondary)' }}
-          >
-            390×844 Preview
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          {nfcEnabled && (
-            <>
-              <Nfc
-                className="hidden sm:inline-block h-3.5 w-3.5 shrink-0"
-                style={{ color: 'var(--accent-primary)' }}
-                aria-hidden="true"
-              />
-              <button
-                type="button"
-                onClick={() => navigate('/t/042')}
-                className={`min-h-[34px] rounded-full px-2.5 py-1 text-[11px] font-medium border transition-colors ${
-                  location.pathname === '/t/042' ? 'font-semibold' : ''
-                }`}
-                style={{
-                  backgroundColor:
-                    location.pathname === '/t/042' ? 'var(--accent-primary)' : 'var(--bg-surface)',
-                  color: location.pathname === '/t/042' ? '#FFFDF9' : 'var(--ink-primary)',
-                  borderColor: 'var(--border-hairline)',
-                }}
-              >
-                New #042
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/t/007')}
-                className={`min-h-[34px] rounded-full px-2.5 py-1 text-[11px] font-medium border transition-colors ${
-                  location.pathname === '/t/007' ? 'font-semibold' : ''
-                }`}
-                style={{
-                  backgroundColor:
-                    location.pathname === '/t/007' ? 'var(--accent-sage)' : 'var(--bg-surface)',
-                  color: location.pathname === '/t/007' ? '#FFFDF9' : 'var(--ink-primary)',
-                  borderColor: 'var(--border-hairline)',
-                }}
-              >
-                Paired #007
-              </button>
-            </>
-          )}
-          <button
-            type="button"
-            onClick={() => triggerDistractionRecovery('Picked right back up after a short break')}
-            aria-label="Simulate Break"
-            title="Simulate Break"
-            className="inline-flex min-h-[34px] items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors"
-            style={{
-              backgroundColor: recoveryBookmark?.active ? 'var(--accent-sage)' : 'var(--bg-surface)',
-              color: recoveryBookmark?.active ? '#FFFDF9' : 'var(--accent-sage-ink)',
-              borderColor: recoveryBookmark?.active ? 'var(--accent-sage)' : 'var(--border-hairline)',
-            }}
-          >
-            <Coffee className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span>Break</span>
-          </button>
-        </div>
       </div>
 
       {/* Android PWA 390x844 Mobile Frame */}
