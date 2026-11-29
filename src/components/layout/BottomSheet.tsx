@@ -93,7 +93,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
     };
   }, [dismissible]);
 
-  const closedByProp = { closedby: dismissible ? 'any' : 'closerequest' } as Record<string, string>;
+  const closedByProp = { closedby: dismissible ? 'any' : 'none' } as Record<string, string>;
 
   return (
     <dialog
@@ -130,15 +130,17 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
             </p>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => dialogRef.current?.close()}
-          aria-label={`Close ${title}`}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[#F2E2DA]/60 active:scale-95"
-          style={{ color: 'var(--ink-secondary)' }}
-        >
-          <X className="h-5 w-5" />
-        </button>
+        {dismissible && (
+          <button
+            type="button"
+            onClick={() => dialogRef.current?.close()}
+            aria-label={`Close ${title}`}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[#F2E2DA]/60 active:scale-95"
+            style={{ color: 'var(--ink-secondary)' }}
+          >
+            <X className="h-5 w-5" />
+          </button>
+        )}
       </div>
 
       {pinnedTop && (

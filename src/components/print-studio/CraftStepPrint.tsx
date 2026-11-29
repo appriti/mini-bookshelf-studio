@@ -114,71 +114,6 @@ export const CraftStepPrint: React.FC<CraftStepPrintProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Output Tray Confirmation Card (when print was dispatched) */}
-      {pendingPrintSheet && (
-        <section
-          role="status"
-          aria-label="Confirm sheet printout"
-          className="rounded-2xl border p-4 space-y-3"
-          style={{
-            backgroundColor: 'var(--accent-sage-soft)',
-            borderColor: 'var(--accent-sage)',
-          }}
-        >
-          <div className="flex items-start gap-2.5">
-            <CheckCircle2
-              className="mt-0.5 h-5 w-5 shrink-0"
-              style={{ color: 'var(--accent-sage-ink)' }}
-              aria-hidden="true"
-            />
-            <div className="space-y-1">
-              <p
-                className="font-mono-stamp text-[11px] font-semibold uppercase tracking-wide"
-                style={{ color: 'var(--accent-sage-ink)' }}
-              >
-                Check Your Output Tray
-              </p>
-              <h2
-                className="font-serif-editorial text-[18px] font-semibold leading-snug"
-                style={{ color: 'var(--ink-primary)' }}
-              >
-                Did your sheet print cleanly?
-              </h2>
-              <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-primary)' }}>
-                {pendingPrintSheet.message}
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-2 pt-1">
-            <button
-              type="button"
-              onClick={async () => {
-                await confirmPendingPrint();
-                setCraftStep(4);
-              }}
-              className="flex min-h-[52px] w-full items-center justify-center rounded-2xl px-4 text-[14.5px] font-bold text-white transition-transform active:scale-[0.98]"
-              style={{ backgroundColor: 'var(--accent-sage)' }}
-            >
-              Yes, Mark Printed → Peel &amp; Wrap
-            </button>
-
-            <button
-              type="button"
-              onClick={dismissPendingPrint}
-              className="flex min-h-[48px] w-full items-center justify-center rounded-2xl border px-4 text-[13.5px] font-semibold transition-colors hover:bg-[#FFFDF9] active:scale-[0.98]"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-hairline)',
-                color: 'var(--ink-primary)',
-              }}
-            >
-              Didn&apos;t Print Cleanly — Keep Sheet
-            </button>
-          </div>
-        </section>
-      )}
-
       {/* Printer Didn't Respond Recovery Card */}
       {printError && (
         <section
@@ -385,7 +320,7 @@ export const CraftStepPrint: React.FC<CraftStepPrintProps> = ({
 
         <button
           type="button"
-          disabled={!paperLoadedChecked || sheetBooks.length === 0 || isSending}
+          disabled={!paperLoadedChecked || sheetBooks.length === 0 || isSending || Boolean(pendingPrintSheet)}
           onClick={handlePrint}
           className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl px-4 text-[14.5px] font-bold text-white transition-transform active:scale-[0.98] disabled:opacity-45"
           style={{ backgroundColor: 'var(--accent-primary)' }}
@@ -542,6 +477,91 @@ export const CraftStepPrint: React.FC<CraftStepPrintProps> = ({
         doneLabel="Done & Return to Sheet"
         craftMode
       />
+
+      {/* Required Output Tray Print Confirmation Overlay */}
+      <BottomSheet
+        open={Boolean(pendingPrintSheet)}
+        onClose={() => {}}
+        dismissible={false}
+        title="Did your sheet print cleanly?"
+        subtitle="Check your printer's output tray before peeling"
+      >
+        <div className="space-y-4">
+          <div
+            role="status"
+            className="rounded-2xl border p-4 space-y-2"
+            style={{
+              backgroundColor: 'var(--accent-sage-soft)',
+              borderColor: 'var(--accent-sage)',
+            }}
+          >
+            <div className="flex items-start gap-2.5">
+              <CheckCircle2
+                className="mt-0.5 h-5 w-5 shrink-0"
+                style={{ color: 'var(--accent-sage-ink)' }}
+                aria-hidden="true"
+              />
+              <div className="space-y-1.5">
+                <p
+                  className="font-mono-stamp text-[11px] font-semibold uppercase tracking-wide"
+                  style={{ color: 'var(--accent-sage-ink)' }}
+                >
+                  Check Your Output Tray
+                </p>
+                <p className="text-[13px] leading-relaxed" style={{ color: 'var(--ink-primary)' }}>
+                  {pendingPrintSheet?.message}
+                </p>
+                {jarTally && (
+                  <p className="text-xs font-semibold" style={{ color: 'var(--accent-sage-ink)' }}>
+                    Grab from your jar: {jarTally}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={async () => {
+                await confirmPendingPrint();
+                setCraftStep(4);
+              }}
+              className="flex min-h-[52px] w-full items-center justify-center rounded-2xl px-4 text-[14.5px] font-bold text-white transition-transform active:scale-[0.98]"
+              style={{ backgroundColor: 'var(--accent-sage)' }}
+            >
+              Yes, Mark Printed → Peel &amp; Wrap
+            </button>
+
+            <button
+              type="button"
+              onClick={dismissPendingPrint}
+              className="flex min-h-[48px] w-full items-center justify-center rounded-2xl border px-4 text-[13.5px] font-semibold transition-colors hover:bg-[#F6F2E9] active:scale-[0.98]"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-hairline)',
+                color: 'var(--ink-primary)',
+              }}
+            >
+              Didn&apos;t Print Cleanly — Keep Sheet
+            </button>
+
+            <button
+              type="button"
+              onClick={downloadSheetPreview}
+              className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors hover:bg-[#F6F2E9] active:scale-[0.98]"
+              style={{
+                backgroundColor: 'var(--bg-canvas)',
+                borderColor: 'var(--border-hairline)',
+                color: 'var(--ink-secondary)',
+              }}
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Save Print File Instead</span>
+            </button>
+          </div>
+        </div>
+      </BottomSheet>
     </div>
   );
 };
