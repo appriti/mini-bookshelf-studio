@@ -330,6 +330,7 @@ export const CraftStepPick: React.FC<CraftStepPickProps> = ({
         open={quickAddOpen}
         onClose={() => setQuickAddOpen(false)}
         doneLabel="Done & Back to Step 1"
+        craftMode
       />
     </div>
   );

@@ -1574,16 +1574,20 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setCraftStep(4);
         return 4;
       }
-      if (book.status === 'shelved' || (book.status === 'printed' && !nfcActive)) {
+      if (book.status !== 'queued') {
         void updateBook(bookId, { status: 'queued', shelfLocation: 'Print Queue' });
       }
-      const maxSlots = Math.max(1, openSlotCount);
-      setSelectedPrintIds((prev) => [bookId, ...prev.filter((id) => id !== bookId)].slice(0, maxSlots));
-      setCraftPeekIndex(0);
-      setCraftStep(2);
-      return 2;
+      if (!selectedPrintIds.includes(bookId) && selectedPrintIds.length >= openSlotCount) {
+        pushToast(`Added "${book.title}" to Waiting — current sheet is full`);
+      } else {
+        setSelectedPrintIds((prev) =>
+          prev.includes(bookId) || prev.length >= openSlotCount ? prev : [...prev, bookId]
+        );
+      }
+      setCraftStep(1);
+      return 1;
     },
-    [adminConfig.nfcEnabled, books, craftStep, openSlotCount, updateBook]
+    [adminConfig.nfcEnabled, books, craftStep, openSlotCount, pushToast, selectedPrintIds, updateBook]
   );
 
   useEffect(() => {

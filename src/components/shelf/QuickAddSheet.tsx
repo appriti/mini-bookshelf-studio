@@ -13,6 +13,7 @@ interface QuickAddSheetProps {
   open: boolean;
   onClose: () => void;
   doneLabel?: string;
+  craftMode?: boolean;
 }
 
 const RECENT_SEARCHES_KEY = 'ex-libris-recent-searches';
@@ -34,9 +35,17 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({
   open,
   onClose,
   doneLabel = 'Done',
+  craftMode = false,
 }) => {
   const navigate = useNavigate();
-  const { books, addBook, nfcEnabled } = useStudio();
+  const {
+    books,
+    addBook,
+    updateBook,
+    nfcEnabled,
+    selectedPrintIds,
+    togglePrintSelection,
+  } = useStudio();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<BookSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
@@ -117,17 +126,27 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({
   }, [open, query]);
 
   const existingMaps = useMemo(() => {
-    const isbns = new Set<string>();
-    const titleAuthorKeys = new Set<string>();
+    const byIsbn = new Map<string, Book>();
+    const byTitleAuthor = new Map<string, Book>();
     for (const b of books) {
       const ci = cleanIsbn(b.isbn);
-      if (ci.length >= 10) isbns.add(ci);
-      titleAuthorKeys.add(normalizeBookKey(b.title, b.author));
+      if (ci.length >= 10 && !byIsbn.has(ci)) byIsbn.set(ci, b);
+      const norm = normalizeBookKey(b.title, b.author);
+      if (!byTitleAuthor.has(norm)) byTitleAuthor.set(norm, b);
     }
-    return { isbns, titleAuthorKeys };
+    return { byIsbn, byTitleAuthor };
   }, [books]);
 
   const recentShelfBooks = useMemo<Book[]>(() => books.slice(0, 4), [books]);
+
+  const handleStageExistingBook = async (existingBook: Book, normKey: string) => {
+    if (selectedPrintIds.includes(existingBook.id)) return;
+    if (existingBook.status !== 'queued') {
+      await updateBook(existingBook.id, { status: 'queued', shelfLocation: 'Print Queue' });
+    }
+    togglePrintSelection(existingBook.id);
+    setJustAddedKeys((prev) => ({ ...prev, [normKey]: true }));
+  };
 
   const favoriteAuthors = useMemo(() => {
     const counts = new Map<string, number>();
@@ -332,10 +351,16 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({
               const normKey = normalizeBookKey(item.title, item.author);
               const ci = cleanIsbn(item.isbn);
               const wasJustAdded = Boolean(justAddedKeys[normKey]);
-              const alreadyOnShelf =
-                wasJustAdded ||
-                (ci.length >= 10 && existingMaps.isbns.has(ci)) ||
-                existingMaps.titleAuthorKeys.has(normKey);
+              const existingBook =
+                (ci.length >= 10 ? existingMaps.byIsbn.get(ci) : undefined) ??
+                existingMaps.byTitleAuthor.get(normKey);
+              const alreadyOnShelf = wasJustAdded || Boolean(existingBook);
+              const isOnSheet = Boolean(
+                craftMode && existingBook && selectedPrintIds.includes(existingBook.id)
+              );
+              const canStageExisting = Boolean(
+                craftMode && existingBook && !wasJustAdded && !isOnSheet
+              );
 
               return (
                 <div
@@ -375,35 +400,48 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({
                       </span>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    disabled={alreadyOnShelf}
-                    onClick={() => handleSelectBook(item)}
-                    className="flex h-11 shrink-0 items-center gap-1 rounded-full px-3.5 text-xs font-semibold transition-transform active:scale-95 disabled:active:scale-100"
-                    style={
-                      alreadyOnShelf
-                        ? {
-                            backgroundColor: 'var(--accent-sage-soft)',
-                            color: 'var(--accent-sage-ink)',
-                          }
-                        : {
-                            backgroundColor: 'var(--accent-primary)',
-                            color: '#FFFFFF',
-                          }
-                    }
-                  >
-                    {alreadyOnShelf ? (
-                      <>
-                        <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
-                        <span>{wasJustAdded ? 'Added' : 'On Shelf'}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="h-3.5 w-3.5" />
-                        <span>Add</span>
-                      </>
-                    )}
-                  </button>
+                  {canStageExisting && existingBook ? (
+                    <button
+                      type="button"
+                      onClick={() => handleStageExistingBook(existingBook, normKey)}
+                      className="flex h-11 shrink-0 items-center justify-center rounded-full px-3.5 text-xs font-semibold text-white transition-transform active:scale-95"
+                      style={{ backgroundColor: 'var(--accent-primary)' }}
+                    >
+                      <span>+ Sheet</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={alreadyOnShelf}
+                      onClick={() => handleSelectBook(item)}
+                      className="flex h-11 shrink-0 items-center gap-1 rounded-full px-3.5 text-xs font-semibold transition-transform active:scale-95 disabled:active:scale-100"
+                      style={
+                        alreadyOnShelf
+                          ? {
+                              backgroundColor: 'var(--accent-sage-soft)',
+                              color: 'var(--accent-sage-ink)',
+                            }
+                          : {
+                              backgroundColor: 'var(--accent-primary)',
+                              color: '#FFFFFF',
+                            }
+                      }
+                    >
+                      {alreadyOnShelf ? (
+                        <>
+                          <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                          <span>
+                            {isOnSheet ? 'On Sheet ✓' : wasJustAdded ? 'Added' : 'On Shelf'}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>Add</span>
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -473,20 +511,8 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({
                               color: 'var(--accent-primary)',
                             };
 
-                    return (
-                      <button
-                        key={b.id}
-                        type="button"
-                        onClick={() => {
-                          onClose();
-                          navigate(`/book/${b.id}`);
-                        }}
-                        className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl border p-2.5 text-left transition-colors hover:bg-[#F6F2E9]"
-                        style={{
-                          backgroundColor: 'var(--bg-canvas)',
-                          borderColor: 'var(--border-hairline)',
-                        }}
-                      >
+                    const thumbAndMeta = (
+                      <>
                         <div className="h-12 w-8 shrink-0 overflow-hidden rounded-md shadow-xs">
                           <BookCoverArt
                             title={b.title}
@@ -509,6 +535,62 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({
                             {b.author}
                           </p>
                         </div>
+                      </>
+                    );
+
+                    if (craftMode) {
+                      const isOnSheet = selectedPrintIds.includes(b.id);
+                      const normKey = normalizeBookKey(b.title, b.author);
+                      const actionLabel = b.status === 'shelved' ? 'Reprint' : '+ Sheet';
+
+                      return (
+                        <div
+                          key={b.id}
+                          className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl border p-2.5 text-left"
+                          style={{
+                            backgroundColor: 'var(--bg-canvas)',
+                            borderColor: 'var(--border-hairline)',
+                          }}
+                        >
+                          {thumbAndMeta}
+                          <button
+                            type="button"
+                            disabled={isOnSheet}
+                            onClick={() => handleStageExistingBook(b, normKey)}
+                            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full px-3.5 text-xs font-semibold transition-transform active:scale-95 disabled:active:scale-100"
+                            style={
+                              isOnSheet
+                                ? {
+                                    backgroundColor: 'var(--accent-sage-soft)',
+                                    color: 'var(--accent-sage-ink)',
+                                  }
+                                : {
+                                    backgroundColor: 'var(--accent-primary)',
+                                    color: '#FFFFFF',
+                                  }
+                            }
+                          >
+                            {isOnSheet ? 'On Sheet ✓' : actionLabel}
+                          </button>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          navigate(`/book/${b.id}`);
+                        }}
+                        className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl border p-2.5 text-left transition-colors hover:bg-[#F6F2E9]"
+                        style={{
+                          backgroundColor: 'var(--bg-canvas)',
+                          borderColor: 'var(--border-hairline)',
+                        }}
+                      >
+                        {thumbAndMeta}
                         <span
                           className="shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
                           style={statusStyle}

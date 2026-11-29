@@ -540,6 +540,7 @@ export const CraftStepPrint: React.FC<CraftStepPrintProps> = ({
         open={quickAddOpen}
         onClose={() => setQuickAddOpen(false)}
         doneLabel="Done & Return to Sheet"
+        craftMode
       />
     </div>
   );
