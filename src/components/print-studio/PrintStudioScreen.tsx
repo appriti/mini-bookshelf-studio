@@ -180,6 +180,8 @@ export const PrintStudioScreen: React.FC = () => {
           <CraftStepPrint
             sheetBooks={sheetBooks}
             printedBooks={printedBooks}
+            queuedBooks={queuedBooks}
+            overflowCount={Math.max(0, selectedBooks.length - openSlotCount)}
             onCustomizeBook={(book) => setCustomizingBookId(book.id)}
           />
         )}

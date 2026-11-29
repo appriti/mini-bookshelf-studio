@@ -763,6 +763,19 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const addBook = useCallback(
     async (draft: BookDraft): Promise<Book> => {
+      const stageAddedBook = (book: Book) => {
+        setBooks((prev) => [book, ...prev]);
+        setSelectedYear(book.finishYear);
+        if (selectedPrintIds.length < openSlotCount) {
+          setSelectedPrintIds((prev) =>
+            prev.includes(book.id) || prev.length >= openSlotCount ? prev : [...prev, book.id]
+          );
+          pushToast(`Added "${book.title}" to your shelf & next open sticker spot`);
+        } else {
+          pushToast(`Added "${book.title}" — current sheet is full, saved for your next sheet`);
+        }
+      };
+
       if (backendConnected) {
         try {
           const created = await apiRequest<Book>('/api/books', {
@@ -772,10 +785,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               publisherCoverUrl: draft.coverUrl ?? undefined,
             }),
           });
-          setBooks((prev) => [created, ...prev]);
-          setSelectedPrintIds((prev) => [created.id, ...prev]);
-          setSelectedYear(created.finishYear);
-          pushToast(`Added "${created.title}" to your shelf & print queue`);
+          stageAddedBook(created);
           // Kick off cover-fetch status polling immediately so real cover & spine colors sync live
           apiRequest<CoverFetchStatus>('/api/books/cover-fetch-status')
             .then((status) => {
@@ -823,13 +833,10 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         shelfLocation: 'Print Queue',
         shelfOrder: books.length + 1,
       };
-      setBooks((prev) => [newBook, ...prev]);
-      setSelectedPrintIds((prev) => [newBook.id, ...prev]);
-      setSelectedYear(finishYear);
-      pushToast(`Added "${newBook.title}" to your shelf & print queue`);
+      stageAddedBook(newBook);
       return newBook;
     },
-    [backendConnected, books.length, pushToast]
+    [backendConnected, books.length, openSlotCount, pushToast, selectedPrintIds.length]
   );
 
   const updateBook = useCallback(

@@ -9,6 +9,7 @@ interface Card4x6PreviewProps {
   selectedBooks: Book[];
   bookSizeMode: BookSizeMode;
   checkedBookIds: string[];
+  overflowCount?: number;
   onCustomizeBook: (book: Book) => void;
   onProofSheet: () => void;
   onTapEmptySlot: () => void;
@@ -18,11 +19,13 @@ export const Card4x6Preview: React.FC<Card4x6PreviewProps> = ({
   selectedBooks,
   bookSizeMode,
   checkedBookIds,
+  overflowCount: overflowCountProp,
   onCustomizeBook,
   onProofSheet,
   onTapEmptySlot,
 }) => {
   const cardBooks = selectedBooks.slice(0, 2);
+  const overflowCount = overflowCountProp ?? Math.max(0, selectedBooks.length - 2);
 
   const renderCardSlot = (slotIdx: 0 | 1) => {
     const book = cardBooks[slotIdx];
@@ -41,7 +44,7 @@ export const Card4x6Preview: React.FC<Card4x6PreviewProps> = ({
           <span className="text-xs font-medium">
             {slotIdx === 0 ? 'Top Card Spot Open' : 'Optional 2nd Book Spot'}
           </span>
-          <span className="text-[10px] opacity-85">Pick a book below</span>
+          <span className="text-[10px] opacity-85">Tap to fill</span>
         </button>
       );
     }
@@ -141,13 +144,13 @@ export const Card4x6Preview: React.FC<Card4x6PreviewProps> = ({
         </span>
       </div>
 
-      {selectedBooks.length > 2 && (
+      {overflowCount > 0 && (
         <p
           className="rounded-xl px-3 py-2 text-[11.5px]"
           style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-primary)' }}
         >
-          Showing the first 2 books for this 4&quot; × 6&quot; card. Switch Paper to 8-Sticker Sheet
-          to print up to 8 at once.
+          {overflowCount} extra selected book{overflowCount === 1 ? '' : 's'} waiting for your next
+          sheet. Switch Paper to 8-Sticker Sheet to print up to 8 at once.
         </p>
       )}
 

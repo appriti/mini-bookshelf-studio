@@ -12,6 +12,7 @@ import { IsbnBarcodeScanner } from './IsbnBarcodeScanner';
 interface QuickAddSheetProps {
   open: boolean;
   onClose: () => void;
+  doneLabel?: string;
 }
 
 const RECENT_SEARCHES_KEY = 'ex-libris-recent-searches';
@@ -29,7 +30,11 @@ function cleanIsbn(isbn?: string): string {
   return (isbn ?? '').replace(/[^0-9Xx]/g, '').toUpperCase();
 }
 
-export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({ open, onClose }) => {
+export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({
+  open,
+  onClose,
+  doneLabel = 'Done',
+}) => {
   const navigate = useNavigate();
   const { books, addBook, nfcEnabled } = useStudio();
   const [query, setQuery] = useState('');
@@ -167,12 +172,27 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({ open, onClose }) =
     return recentSearches.filter((term) => term.toLowerCase().includes(q) && term.toLowerCase() !== q);
   }, [query, recentSearches]);
 
+  const addedCount = Object.keys(justAddedKeys).length;
+
   return (
     <BottomSheet
       open={open}
       onClose={onClose}
       title="Add a Finished Read"
       subtitle="Search any title, author, or scan a back-cover ISBN"
+      stickyFooter={
+        addedCount > 0 ? (
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-bold text-[#FFFDF9] transition-transform active:scale-[0.99]"
+            style={{ backgroundColor: 'var(--accent-sage)' }}
+          >
+            <Check className="h-4 w-4" strokeWidth={2.5} />
+            <span>{doneLabel}</span>
+          </button>
+        ) : undefined
+      }
     >
       <div className="space-y-3.5">
         {/* Search input + ISBN camera scanner toggle */}

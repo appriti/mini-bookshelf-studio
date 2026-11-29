@@ -11,6 +11,7 @@ interface LetterSlotGridProps {
   selectedBooks: Book[];
   bookSizeMode: BookSizeMode;
   checkedBookIds: string[];
+  overflowCount?: number;
   onCustomizeBook: (book: Book) => void;
   onProofSheet: () => void;
   onTapEmptySlot: () => void;
@@ -27,6 +28,7 @@ export const LetterSlotGrid: React.FC<LetterSlotGridProps> = ({
   selectedBooks,
   bookSizeMode,
   checkedBookIds,
+  overflowCount: overflowCountProp,
   onCustomizeBook,
   onProofSheet,
   onTapEmptySlot,
@@ -81,7 +83,7 @@ export const LetterSlotGrid: React.FC<LetterSlotGridProps> = ({
   const activeUsedCount = slots.filter((i) => usedSlots.includes(i)).length;
   const openSlotsCount = cfg.capacity - activeUsedCount;
   const filledCount = assignedMap.size;
-  const overflowCount = Math.max(0, selectedBooks.length - openSlotsCount);
+  const overflowCount = overflowCountProp ?? Math.max(0, selectedBooks.length - openSlotsCount);
 
   return (
     <section
@@ -339,7 +341,7 @@ export const LetterSlotGrid: React.FC<LetterSlotGridProps> = ({
                   {peelMode ? 'Mark Peeled' : `Open #${slotIdx + 1}`}
                 </span>
                 {!peelMode && (
-                  <span className="text-[9.5px] opacity-85">Pick below</span>
+                  <span className="text-[9.5px] opacity-85">Tap to fill</span>
                 )}
               </button>
             );
@@ -365,7 +367,7 @@ export const LetterSlotGrid: React.FC<LetterSlotGridProps> = ({
           </button>
         ) : (
           <span className="text-[11.5px]" style={{ color: 'var(--ink-secondary)' }}>
-            Tap books below to place them on your sheet
+            Tap any open spot to add a book to your sheet
           </span>
         )}
 

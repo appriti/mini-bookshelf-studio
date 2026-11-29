@@ -246,6 +246,20 @@ export const CraftStepPick: React.FC<CraftStepPickProps> = ({
               </div>
             );
           })}
+
+          <button
+            type="button"
+            onClick={() => setQuickAddOpen(true)}
+            className="flex min-h-[48px] w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed px-4 text-[13.5px] font-semibold transition-colors hover:bg-[#FFFDF9] active:scale-[0.98]"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--accent-primary)',
+              color: 'var(--accent-primary)',
+            }}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Add a New Book</span>
+          </button>
         </div>
       ) : (
         <section
@@ -281,7 +295,7 @@ export const CraftStepPick: React.FC<CraftStepPickProps> = ({
             style={{ backgroundColor: 'var(--accent-primary)' }}
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Add a Finished Book</span>
+            <span>Add a New Book</span>
           </button>
         </section>
       )}
@@ -312,7 +326,11 @@ export const CraftStepPick: React.FC<CraftStepPickProps> = ({
         </button>
       </div>
 
-      <QuickAddSheet open={quickAddOpen} onClose={() => setQuickAddOpen(false)} />
+      <QuickAddSheet
+        open={quickAddOpen}
+        onClose={() => setQuickAddOpen(false)}
+        doneLabel="Done & Back to Step 1"
+      />
     </div>
   );
 };
