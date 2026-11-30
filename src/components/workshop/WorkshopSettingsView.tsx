@@ -104,7 +104,7 @@ export const WorkshopSettingsView: React.FC<WorkshopSettingsViewProps> = ({
     bookSizeMode,
     nfcEnabled,
     defaultBackCoverStyle,
-    wrapBleedEnabled,
+    wrapBleedMm,
     sheetMode,
     adminConfig,
   } = useStudio();
@@ -213,7 +213,13 @@ export const WorkshopSettingsView: React.FC<WorkshopSettingsViewProps> = ({
             />
             <SettingsRow
               label="Sticker Trim Edge"
-              value={wrapBleedEnabled ? 'Extra Bleed' : 'Exact Trim'}
+              value={
+                wrapBleedMm === 0
+                  ? 'Exact (0 mm)'
+                  : wrapBleedMm === 0.75
+                    ? 'Gentle (0.75 mm)'
+                    : 'Full (1.5 mm)'
+              }
               onClick={() => setActiveSheet('set-trim')}
             />
           </div>

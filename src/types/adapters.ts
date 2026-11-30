@@ -1,5 +1,5 @@
 import type { BookDraft, BookSearchResult } from './book';
-import type { SheetMode } from './print';
+import type { LabelFinish, PrintQuality, SheetMode } from './print';
 import type { BambuPrinterId, BambuPrinterState } from './workshop';
 
 export interface BookIntakeAdapter {
@@ -25,7 +25,11 @@ export interface StickerPrintAdapter {
   setLetterUsedSlots?(slots: number[]): Promise<void>;
   resetLetterSheet(): Promise<void>;
   generateWrapPdf(bookIds: string[], mode: SheetMode): Promise<Blob>;
-  sendToInkjet(bookIds: string[], mode: SheetMode): Promise<InkjetPrintResult>;
+  sendToInkjet(
+    bookIds: string[],
+    mode: SheetMode,
+    options?: { printQuality?: PrintQuality; labelFinish?: LabelFinish }
+  ): Promise<InkjetPrintResult>;
   confirmPrintedSheet?: (
     bookIds: string[],
     mode: SheetMode,

@@ -13,6 +13,8 @@ SheetMode = Literal["avery-94237", "letter-10up", "4x6"]
 BambuPrinterId = Literal["a1-mini", "p1s"]
 BookSizeMode = Literal["dimensional", "standard-only"]
 BackCoverStyle = Literal["quote", "bookplate", "minimal"]
+PrintQuality = Literal["normal", "best"]
+LabelFinish = Literal["plain", "matte", "glossy"]
 
 
 class BookQuoteModel(BaseModel):
@@ -116,6 +118,8 @@ class PrintRequest(BaseModel):
     bookIds: list[str]
     mode: SheetMode = "avery-94237"
     commitImmediately: bool = True
+    printQuality: Optional[PrintQuality] = None
+    labelFinish: Optional[LabelFinish] = None
 
 
 class ConfirmPrintRequest(BaseModel):
@@ -197,6 +201,9 @@ class AdminConfigModel(BaseModel):
     nfcEnabled: bool = True
     defaultBackCoverStyle: BackCoverStyle = "quote"
     wrapBleedEnabled: bool = False
+    wrapBleedMm: float = 0.0
+    printQuality: PrintQuality = "best"
+    labelFinish: LabelFinish = "plain"
     plsTopMarginMm: float = 6.35
     plsLeftMarginMm: float = 30.16
     plsColGapMm: float = 3.18

@@ -25,6 +25,7 @@ interface CraftStepPrintProps {
   queuedBooks: Book[];
   overflowCount: number;
   onCustomizeBook: (book: Book) => void;
+  onOpenPaperSheet: () => void;
 }
 
 export const CraftStepPrint: React.FC<CraftStepPrintProps> = ({
@@ -33,11 +34,14 @@ export const CraftStepPrint: React.FC<CraftStepPrintProps> = ({
   queuedBooks,
   overflowCount,
   onCustomizeBook,
+  onOpenPaperSheet,
 }) => {
   const navigate = useNavigate();
   const {
     usedSlots,
     sheetMode,
+    printQuality,
+    labelFinish,
     openSlotCount,
     selectedPrintIds,
     checkedBookIds,
@@ -62,12 +66,19 @@ export const CraftStepPrint: React.FC<CraftStepPrintProps> = ({
   const [fillSheetOpen, setFillSheetOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
 
-  // Reset the sticky-side-up safety confirmation whenever sheet paper changes
+  // Reset the sticky-side-up safety confirmation whenever sheet paper or finish changes
   useEffect(() => {
     setPaperLoadedChecked(false);
-  }, [sheetMode]);
+  }, [sheetMode, labelFinish]);
 
   const sheetCfg = SHEET_CONFIGS[sheetMode];
+  const qualityLabel = printQuality === 'best' ? 'Best' : 'Normal';
+  const finishLabel =
+    labelFinish === 'matte' ? 'Matte' : labelFinish === 'glossy' ? 'Glossy' : 'Plain';
+  const safetyCheckboxCopy =
+    labelFinish === 'plain'
+      ? `Yes, my ${sheetCfg.shortPlainLabel} paper is loaded sticky side up`
+      : `Yes, my ${sheetCfg.shortPlainLabel} ${labelFinish} paper is loaded sticky side up`;
   const jarTally = formatPlainJarTally(sheetBooks, bookSizeMode);
   const openSpotsRemaining = Math.max(0, openSlotCount - sheetBooks.length);
 
@@ -114,6 +125,31 @@ export const CraftStepPrint: React.FC<CraftStepPrintProps> = ({
 
   return (
     <div className="space-y-4">
+      {/* Calm 1-Line Paper & Quality Summary Card */}
+      <div
+        className="flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-hairline)',
+        }}
+      >
+        <p className="min-w-0 truncate text-xs font-semibold" style={{ color: 'var(--ink-primary)' }}>
+          {sheetCfg.shortPlainLabel} · {qualityLabel} · {finishLabel}
+        </p>
+        <button
+          type="button"
+          onClick={onOpenPaperSheet}
+          className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full border px-3.5 text-xs font-semibold transition-colors active:scale-[0.98]"
+          style={{
+            backgroundColor: 'var(--accent-sage-soft)',
+            borderColor: 'rgba(94, 114, 97, 0.35)',
+            color: 'var(--accent-sage-ink)',
+          }}
+        >
+          Change
+        </button>
+      </div>
+
       {/* Printer Didn't Respond Recovery Card */}
       {printError && (
         <section
@@ -315,7 +351,7 @@ export const CraftStepPrint: React.FC<CraftStepPrintProps> = ({
           >
             {paperLoadedChecked && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
           </span>
-          <span>Yes, my {sheetCfg.shortPlainLabel} paper is loaded sticky side up</span>
+          <span>{safetyCheckboxCopy}</span>
         </button>
 
         <button

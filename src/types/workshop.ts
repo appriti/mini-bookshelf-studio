@@ -1,4 +1,5 @@
 import type { BackCoverStyle } from './book';
+import type { LabelFinish, PrintQuality, WrapBleedMm } from './print';
 
 export type BambuPrinterId = 'a1-mini' | 'p1s';
 
@@ -107,6 +108,9 @@ export interface AdminConfig {
   nfcEnabled: boolean;
   defaultBackCoverStyle: BackCoverStyle;
   wrapBleedEnabled?: boolean;
+  wrapBleedMm?: WrapBleedMm;
+  printQuality?: PrintQuality;
+  labelFinish?: LabelFinish;
   plsTopMarginMm?: number;
   plsLeftMarginMm?: number;
   plsColGapMm?: number;

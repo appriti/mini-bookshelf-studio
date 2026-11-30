@@ -3,7 +3,9 @@ param(
     [Parameter(Mandatory = $true)][string]$ImagePaths,
     [int]$WidthHundredths = 850,
     [int]$HeightHundredths = 1100,
-    [string]$JobName = "Ex Libris Sticker Sheet"
+    [string]$JobName = "Ex Libris Sticker Sheet",
+    [string]$PrintQuality = "best",
+    [string]$LabelFinish = "plain"
 )
 
 $ErrorActionPreference = "Stop"
@@ -53,6 +55,28 @@ try {
         $doc.DefaultPageSettings.PaperSize = $matchedPaper
     } else {
         $doc.DefaultPageSettings.PaperSize = New-Object System.Drawing.Printing.PaperSize("ExLibrisCustom", $WidthHundredths, $HeightHundredths)
+    }
+
+    try {
+        $resList = @($doc.PrinterSettings.PrinterResolutions)
+        if ($resList.Count -gt 0) {
+            if ($PrintQuality -eq "best") {
+                $highRes = $resList | Where-Object { $_.Kind -eq [System.Drawing.Printing.PrinterResolutionKind]::High } | Select-Object -First 1
+                if ($null -eq $highRes) {
+                    $highRes = $resList | Where-Object { $_.X -gt 0 } | Sort-Object -Property X -Descending | Select-Object -First 1
+                }
+                if ($null -ne $highRes) {
+                    $doc.DefaultPageSettings.PrinterResolution = $highRes
+                }
+            } elseif ($PrintQuality -eq "normal") {
+                $medRes = $resList | Where-Object { $_.Kind -eq [System.Drawing.Printing.PrinterResolutionKind]::Medium } | Select-Object -First 1
+                if ($null -ne $medRes) {
+                    $doc.DefaultPageSettings.PrinterResolution = $medRes
+                }
+            }
+        }
+    } catch {
+        # Ignore drivers that do not expose selectable PrinterResolutions
     }
 
     $script:pageIndex = 0

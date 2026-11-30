@@ -22,6 +22,7 @@ import {
   BackCoverSelector,
   BookSizeSelector,
   NfcPairingSelector,
+  WrapTrimSelector,
 } from './StudioPreferencesCard';
 import { type SettingsSheetId, WorkshopSettingsView } from './WorkshopSettingsView';
 
@@ -42,6 +43,7 @@ export const WorkshopScreen: React.FC = () => {
     bookSizeMode,
     nfcEnabled,
     defaultBackCoverStyle,
+    wrapBleedMm,
     coverFetchStatus,
   } = useStudio();
 
@@ -123,6 +125,9 @@ export const WorkshopScreen: React.FC = () => {
       : defaultBackCoverStyle === 'bookplate'
         ? 'Library Bookplate'
         : 'Minimal Back';
+
+  const bleedSummary =
+    wrapBleedMm === 0 ? 'Exact Trim' : wrapBleedMm === 0.75 ? '0.75 mm Bleed' : '1.5 mm Bleed';
 
   const coverBadgeText = coverFetchStatus.running
     ? 'Syncing...'
@@ -551,7 +556,7 @@ export const WorkshopScreen: React.FC = () => {
             </p>
             <p className="text-xs truncate mt-0.5" style={{ color: 'var(--ink-secondary)' }}>
               {bookSizeMode === 'dimensional' ? 'Assorted Sizes' : 'All Same Size'} ·{' '}
-              {backCoverSummary} · {nfcEnabled ? 'Tap-to-Open NFC' : 'No NFC Needed'}
+              {backCoverSummary} · {bleedSummary} · {nfcEnabled ? 'Tap-to-Open NFC' : 'No NFC Needed'}
             </p>
           </div>
           <span
@@ -592,6 +597,7 @@ export const WorkshopScreen: React.FC = () => {
         <div className="space-y-5">
           <BookSizeSelector />
           <BackCoverSelector />
+          <WrapTrimSelector />
           <NfcPairingSelector />
         </div>
       </BottomSheet>

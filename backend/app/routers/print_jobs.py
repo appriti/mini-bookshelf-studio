@@ -84,6 +84,7 @@ def build_wrap_pdf(payload: PrintRequest):
 
     sheet_cap = _sheet_capacity(payload.mode, used_slots)
     sheet_books = books[:sheet_cap] if sheet_cap > 0 else []
+    wrap_bleed_mm = float(admin_config.get("wrapBleedMm", 1.5 if admin_config.get("wrapBleedEnabled") else 0.0))
     pdf_bytes = generate_wraps_pdf_bytes(
         sheet_books,
         payload.mode,
@@ -92,6 +93,7 @@ def build_wrap_pdf(payload: PrintRequest):
         default_back_cover_style=admin_config.get("defaultBackCoverStyle", "quote"),
         wrap_bleed_enabled=bool(admin_config.get("wrapBleedEnabled", False)),
         sheet_layout_config=admin_config,
+        wrap_bleed_mm=wrap_bleed_mm,
     )
     return Response(
         content=pdf_bytes,
@@ -159,6 +161,9 @@ def send_to_inkjet(payload: PrintRequest):
         sheet_cap = _sheet_capacity(payload.mode, used_slots)
         sheet_books = books[:sheet_cap] if sheet_cap > 0 else []
         candidate_ids = [b["id"] for b in sheet_books]
+        wrap_bleed_mm = float(admin_config.get("wrapBleedMm", 1.5 if admin_config.get("wrapBleedEnabled") else 0.0))
+        print_quality = payload.printQuality or admin_config.get("printQuality", "best")
+        label_finish = payload.labelFinish or admin_config.get("labelFinish", "plain")
 
         pdf_bytes = generate_wraps_pdf_bytes(
             sheet_books,
@@ -168,6 +173,7 @@ def send_to_inkjet(payload: PrintRequest):
             default_back_cover_style=admin_config.get("defaultBackCoverStyle", "quote"),
             wrap_bleed_enabled=bool(admin_config.get("wrapBleedEnabled", False)),
             sheet_layout_config=admin_config,
+            wrap_bleed_mm=wrap_bleed_mm,
         )
 
     # Always attempt real hardware dispatch BEFORE modifying slots or book statuses
@@ -177,6 +183,8 @@ def send_to_inkjet(payload: PrintRequest):
         payload.mode,
         job_id,
         inkjet_ip=admin_config.get("inkjetIp", ""),
+        print_quality=print_quality,
+        label_finish=label_finish,
     )
 
     if not result.get("ok"):

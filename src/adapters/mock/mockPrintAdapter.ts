@@ -1,6 +1,6 @@
 import type { InkjetPrintResult, StickerPrintAdapter } from '../../types/adapters';
 import type { Book } from '../../types/book';
-import type { SheetMode } from '../../types/print';
+import type { LabelFinish, PrintQuality, SheetMode } from '../../types/print';
 import { BLANK_HEIGHT_MM, TIER_DIMENSIONS, TOTAL_WRAP_MM } from '../../utils/bookGeometry';
 import { getSpineInkColor } from '../../utils/colorContrast';
 
@@ -77,7 +77,11 @@ export const mockPrintAdapter: StickerPrintAdapter = {
     return new Blob([svg], { type: 'image/svg+xml' });
   },
 
-  async sendToInkjet(bookIds: string[], _mode: SheetMode): Promise<InkjetPrintResult> {
+  async sendToInkjet(
+    bookIds: string[],
+    _mode: SheetMode,
+    _options?: { printQuality?: PrintQuality; labelFinish?: LabelFinish }
+  ): Promise<InkjetPrintResult> {
     await new Promise((r) => setTimeout(r, 260));
     return {
       jobId: `inkjet-${Date.now().toString().slice(-5)}`,

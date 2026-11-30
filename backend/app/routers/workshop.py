@@ -30,10 +30,28 @@ from ..services.stl_generator import (
 router = APIRouter(prefix="/api/workshop", tags=["workshop"])
 
 
+def _normalize_bleed_mm(val: object) -> float:
+    try:
+        num = float(val)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return 0.0
+    return min((0.0, 0.75, 1.5), key=lambda opt: abs(opt - num))
+
+
 def _load_admin_config(conn) -> dict:
     row = conn.execute("SELECT value_json FROM studio_settings WHERE key = 'admin_config'").fetchone()
     saved = json.loads(row["value_json"]) if row else {}
     cfg = {**DEFAULT_ADMIN_CONFIG, **saved}
+
+    if "wrapBleedMm" not in saved:
+        cfg["wrapBleedMm"] = 1.5 if saved.get("wrapBleedEnabled") else 0.0
+    cfg["wrapBleedMm"] = _normalize_bleed_mm(cfg.get("wrapBleedMm"))
+    cfg["wrapBleedEnabled"] = cfg["wrapBleedMm"] > 0
+
+    if cfg.get("printQuality") not in ("normal", "best"):
+        cfg["printQuality"] = "best"
+    if cfg.get("labelFinish") not in ("plain", "matte", "glossy"):
+        cfg["labelFinish"] = "plain"
 
     # Auto-migrate existing customized A1 Mini IP into configured3dPrinters if missing
     if "configured3dPrinters" not in saved and saved.get("a1MiniIp") and saved.get("a1MiniIp") != DEFAULT_ADMIN_CONFIG["a1MiniIp"]:
@@ -236,10 +254,17 @@ def get_workshop_config():
 def update_workshop_config(payload: AdminConfigModel):
     if payload.inkjetIp.strip() and payload.cupsPrinterName.strip():
         sync_cups_queue_uri(payload.cupsPrinterName, payload.inkjetIp)
+    data = payload.model_dump()
+    if data.get("wrapBleedMm", 0.0) == 0.0 and data.get("wrapBleedEnabled") is True:
+        bleed_mm = 1.5
+    else:
+        bleed_mm = _normalize_bleed_mm(data.get("wrapBleedMm", 0.0))
+    data["wrapBleedMm"] = bleed_mm
+    data["wrapBleedEnabled"] = bleed_mm > 0
     with db_session() as conn:
         conn.execute(
             "INSERT OR REPLACE INTO studio_settings (key, value_json) VALUES ('admin_config', ?)",
-            (json.dumps(payload.model_dump()),),
+            (json.dumps(data),),
         )
         return _load_admin_config(conn)
 

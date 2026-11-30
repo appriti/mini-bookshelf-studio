@@ -2,6 +2,7 @@ import React from 'react';
 import { BookCopy, BookOpenText, Nfc, Ruler, Scissors } from 'lucide-react';
 import { useStudio } from '../../state/StudioContext';
 import type { BackCoverStyle } from '../../types/book';
+import type { WrapBleedMm } from '../../types/print';
 
 export const BookSizeSelector: React.FC = () => {
   const { bookSizeMode, setBookSizeMode } = useStudio();
@@ -171,53 +172,168 @@ export const BackCoverSelector: React.FC = () => {
   );
 };
 
+const BLEED_OPTIONS: Array<{
+  mm: WrapBleedMm;
+  label: string;
+  shortLabel: string;
+  sub: string;
+  padPx: number;
+}> = [
+  { mm: 0, label: 'Exact 0 mm', shortLabel: 'Exact', sub: '0 mm', padPx: 0 },
+  { mm: 0.75, label: 'Gentle 0.75 mm', shortLabel: 'Gentle', sub: '0.75 mm', padPx: 5 },
+  { mm: 1.5, label: 'Full 1.5 mm', shortLabel: 'Full', sub: '1.5 mm', padPx: 10 },
+];
+
 export const WrapTrimSelector: React.FC = () => {
-  const { wrapBleedEnabled, setWrapBleedEnabled } = useStudio();
+  const { wrapBleedMm, setWrapBleedMm } = useStudio();
+  const activeOption = BLEED_OPTIONS.find((o) => o.mm === wrapBleedMm) ?? BLEED_OPTIONS[0];
+
   return (
-    <div className="space-y-1.5">
-      <p
-        className="flex items-center gap-1.5 text-xs font-semibold"
-        style={{ color: 'var(--ink-primary)' }}
-      >
-        <Scissors className="h-3.5 w-3.5" style={{ color: 'var(--accent-sage)' }} />
-        <span>Sticker Trim Edge</span>
-      </p>
+    <div className="space-y-3">
+      <div className="space-y-1.5">
+        <p
+          className="flex items-center gap-1.5 text-xs font-semibold"
+          style={{ color: 'var(--ink-primary)' }}
+        >
+          <Scissors className="h-3.5 w-3.5" style={{ color: 'var(--accent-sage)' }} />
+          <span>Sticker Trim Edge</span>
+        </p>
+        <div
+          className="grid grid-cols-3 gap-1.5 rounded-xl border p-1"
+          style={{
+            backgroundColor: 'var(--bg-canvas)',
+            borderColor: 'var(--border-hairline)',
+          }}
+        >
+          {BLEED_OPTIONS.map((opt) => {
+            const active = wrapBleedMm === opt.mm;
+            return (
+              <button
+                key={opt.mm}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setWrapBleedMm(opt.mm)}
+                className="min-h-[52px] rounded-lg px-2 py-1.5 text-center transition-all"
+                style={{
+                  backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
+                  color: active ? 'var(--accent-sage-ink)' : 'var(--ink-secondary)',
+                  boxShadow: active ? '0 1px 3px rgba(36, 31, 28, 0.08)' : 'none',
+                }}
+              >
+                <p className="text-[12.5px] font-semibold leading-tight">{opt.label}</p>
+                <p className="text-[10.5px] opacity-85">{opt.shortLabel}</p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Live Trim-Line Cover Preview (fixed height for 0px layout shift) */}
       <div
-        className="grid grid-cols-2 gap-1.5 rounded-xl border p-1"
+        className="rounded-2xl border p-3 space-y-2.5"
         style={{
           backgroundColor: 'var(--bg-canvas)',
           borderColor: 'var(--border-hairline)',
         }}
       >
-        <button
-          type="button"
-          aria-pressed={!wrapBleedEnabled}
-          onClick={() => setWrapBleedEnabled(false)}
-          className="min-h-[48px] rounded-lg px-3 py-1.5 text-left transition-all"
-          style={{
-            backgroundColor: !wrapBleedEnabled ? 'var(--bg-surface)' : 'transparent',
-            color: !wrapBleedEnabled ? 'var(--accent-sage)' : 'var(--ink-secondary)',
-            boxShadow: !wrapBleedEnabled ? '0 1px 3px rgba(36, 31, 28, 0.08)' : 'none',
-          }}
-        >
-          <p className="text-[13px] font-semibold leading-tight">Exact Trim (0 mm)</p>
-          <p className="text-[11px] opacity-85">For pre-cut sheets</p>
-        </button>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold" style={{ color: 'var(--ink-primary)' }}>
+            Live Trim-Line Cover Preview
+          </span>
+          <span
+            className="font-mono-stamp text-[11px] font-semibold"
+            style={{ color: 'var(--accent-sage-ink)' }}
+          >
+            {activeOption.label}
+          </span>
+        </div>
 
-        <button
-          type="button"
-          aria-pressed={wrapBleedEnabled}
-          onClick={() => setWrapBleedEnabled(true)}
-          className="min-h-[48px] rounded-lg px-3 py-1.5 text-left transition-all"
+        <div
+          className="flex h-[140px] items-center justify-center rounded-xl border border-dashed"
           style={{
-            backgroundColor: wrapBleedEnabled ? 'var(--bg-surface)' : 'transparent',
-            color: wrapBleedEnabled ? 'var(--accent-primary)' : 'var(--ink-secondary)',
-            boxShadow: wrapBleedEnabled ? '0 1px 3px rgba(36, 31, 28, 0.08)' : 'none',
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-hairline)',
           }}
         >
-          <p className="text-[13px] font-semibold leading-tight">Extra Bleed</p>
-          <p className="text-[11px] opacity-85">+1.5 mm wrap gutter</p>
-        </button>
+          <div
+            className="rounded-[7px] transition-all"
+            style={{
+              padding: `${activeOption.padPx}px`,
+              backgroundColor: '#2B4240',
+            }}
+          >
+            <div
+              className="relative flex h-[100px] w-[150px] overflow-hidden rounded-[4px] border border-dashed"
+              style={{ borderColor: 'rgba(255, 253, 249, 0.86)' }}
+            >
+              {/* Back Cover */}
+              <div
+                className="flex w-[36%] flex-col justify-between border-r p-1.5"
+                style={{
+                  backgroundColor: '#2B4240',
+                  color: '#FFFDF9',
+                  borderColor: 'rgba(255, 255, 255, 0.18)',
+                }}
+              >
+                <span className="font-mono-stamp text-[6px] tracking-widest opacity-80">
+                  EX LIBRIS
+                </span>
+                <span className="font-serif-editorial text-[7px] italic leading-tight opacity-90">
+                  &ldquo;Infinite kindness.&rdquo;
+                </span>
+                <span className="font-mono-stamp text-[6px] opacity-75">5.0/5</span>
+              </div>
+
+              {/* Spine */}
+              <div
+                className="flex w-[18%] items-center justify-center border-r px-0.5"
+                style={{
+                  backgroundColor: '#2B4240',
+                  color: '#FFFDF9',
+                  borderColor: 'rgba(255, 255, 255, 0.18)',
+                }}
+              >
+                <span
+                  className="font-serif-editorial text-[8px] font-bold whitespace-nowrap"
+                  style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
+                >
+                  Piranesi
+                </span>
+              </div>
+
+              {/* Front Cover */}
+              <div
+                className="flex flex-1 flex-col justify-between p-1.5"
+                style={{
+                  background: 'linear-gradient(155deg, #2B4240 0%, #5E7C76 100%)',
+                  color: '#FFFDF9',
+                }}
+              >
+                <div
+                  className="flex h-full flex-col justify-between border p-1"
+                  style={{ borderColor: 'rgba(234, 219, 192, 0.55)' }}
+                >
+                  <span className="font-serif-editorial text-[9px] font-bold leading-tight">
+                    Piranesi
+                  </span>
+                  <span className="font-sans-ui text-[6.5px] uppercase tracking-wider opacity-85">
+                    Susanna Clarke
+                  </span>
+                </div>
+              </div>
+
+              {/* Always-on 0.5 mm feed-shift dashed overlay */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute rounded-[4px] border border-dashed"
+                style={{
+                  inset: '2px -3px -2px 3px',
+                  borderColor: 'rgba(184, 93, 59, 0.85)',
+                }}
+              />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

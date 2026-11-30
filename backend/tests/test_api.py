@@ -1067,4 +1067,99 @@ def test_bambu_mqtt_qos0_dispatch_and_rejection(
         )
 
 
+def test_wrap_bleed_mm_and_inkjet_quality_finish_dispatch(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    import struct
+    import types
+    import app.config as config
+    import app.services.inkjet as inkjet
+
+    # 1) wrapBleedMm persists 0.0, 0.75, 1.5, syncs wrapBleedEnabled, and builds valid PDFs
+    cfg = client.get("/api/workshop/config").json()
+    assert cfg["wrapBleedMm"] == 0.0
+    assert cfg["wrapBleedEnabled"] is False
+    assert cfg["printQuality"] == "best"
+    assert cfg["labelFinish"] == "plain"
+
+    for mm_val, expected_enabled in ((0.75, True), (1.5, True), (0.0, False)):
+        cfg["wrapBleedMm"] = mm_val
+        cfg["wrapBleedEnabled"] = False
+        saved = client.put("/api/workshop/config", json=cfg).json()
+        assert saved["wrapBleedMm"] == mm_val
+        assert saved["wrapBleedEnabled"] is expected_enabled
+
+        pdf_resp = client.post("/api/print/pdf", json={"bookIds": ["bk-11"], "mode": "avery-94237"})
+        assert pdf_resp.status_code == 200
+        assert pdf_resp.content.startswith(b"%PDF-")
+
+    # 2) printQuality and labelFinish persist in /api/workshop/config
+    for qual in ("normal", "best"):
+        for finish in ("plain", "matte", "glossy"):
+            cfg["printQuality"] = qual
+            cfg["labelFinish"] = finish
+            saved = client.put("/api/workshop/config", json=cfg).json()
+            assert saved["printQuality"] == qual
+            assert saved["labelFinish"] == finish
+
+    # 3) CUPS lp command includes print-quality=5/4 and conditional media-type
+    monkeypatch.setattr(config, "SIMULATE_HARDWARE", False)
+    monkeypatch.setattr(inkjet.shutil, "which", lambda name: "/usr/bin/lp" if name == "lp" else None)
+    lp_cmds: list[list[str]] = []
+
+    def fake_run(cmd, capture_output=True, text=True, timeout=10):
+        lp_cmds.append(list(cmd))
+        return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(inkjet.subprocess, "run", fake_run)
+
+    for qual, finish, expected_q, expected_media in (
+        ("best", "plain", "print-quality=5", None),
+        ("normal", "matte", "print-quality=4", "media-type=stationery-coated"),
+        ("best", "glossy", "print-quality=5", "media-type=photographic-glossy"),
+    ):
+        res = inkjet.dispatch_pdf_to_inkjet(
+            b"%PDF-1.4\n",
+            "Canon_PIXMA",
+            "avery-94237",
+            f"job-{qual}-{finish}",
+            print_quality=qual,
+            label_finish=finish,
+        )
+        assert res["ok"] is True
+        assert res["dispatchMode"] == "cups"
+        cmd = lp_cmds[-1]
+        assert expected_q in cmd
+        if expected_media:
+            assert expected_media in cmd
+        else:
+            assert not any(arg.startswith("media-type=") for arg in cmd)
+
+    # 4) _build_ipp_request includes job-attributes group 0x02 with print-quality & optional media-type
+    ipp_plain = inkjet._build_ipp_request(
+        0x0002,
+        "ipp://192.168.1.50:631/ipp/print",
+        [(0x49, "document-format", b"application/pdf")],
+        payload=b"%PDF-1.4\n",
+        job_attrs=[(0x23, "print-quality", struct.pack(">I", 5))],
+    )
+    assert b"\x02\x23\x00\x0dprint-quality\x00\x04\x00\x00\x00\x05\x03" in ipp_plain
+    assert b"media-type" not in ipp_plain
+
+    ipp_glossy = inkjet._build_ipp_request(
+        0x0002,
+        "ipp://192.168.1.50:631/ipp/print",
+        [(0x49, "document-format", b"application/pdf")],
+        payload=b"%PDF-1.4\n",
+        job_attrs=[
+            (0x23, "print-quality", struct.pack(">I", 4)),
+            (0x44, "media-type", b"photographic-glossy"),
+        ],
+    )
+    assert b"\x02\x23\x00\x0dprint-quality\x00\x04\x00\x00\x00\x04" in ipp_glossy
+    assert b"media-type" in ipp_glossy
+    assert b"photographic-glossy" in ipp_glossy
+
+
+
 

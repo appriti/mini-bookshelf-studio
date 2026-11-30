@@ -1,5 +1,5 @@
 import type { InkjetPrintResult, StickerPrintAdapter } from '../../types/adapters';
-import type { SheetMode } from '../../types/print';
+import type { LabelFinish, PrintQuality, SheetMode } from '../../types/print';
 import { mockPrintAdapter } from '../mock/mockPrintAdapter';
 import { apiRequest } from './apiClient';
 
@@ -33,11 +33,21 @@ export const apiPrintAdapter: StickerPrintAdapter = {
     return await resp.blob();
   },
 
-  async sendToInkjet(bookIds: string[], mode: SheetMode): Promise<InkjetPrintResult> {
+  async sendToInkjet(
+    bookIds: string[],
+    mode: SheetMode,
+    options?: { printQuality?: PrintQuality; labelFinish?: LabelFinish }
+  ): Promise<InkjetPrintResult> {
     // Propagate real backend failures instead of silently falling back to mock success
     return await apiRequest<InkjetPrintResult>('/api/print/inkjet', {
       method: 'POST',
-      body: JSON.stringify({ bookIds, mode, commitImmediately: false }),
+      body: JSON.stringify({
+        bookIds,
+        mode,
+        commitImmediately: false,
+        printQuality: options?.printQuality,
+        labelFinish: options?.labelFinish,
+      }),
     });
   },
 

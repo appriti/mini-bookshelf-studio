@@ -17,7 +17,7 @@ import type {
   SpineStyle,
   ThicknessTier,
 } from '../types/book';
-import type { SheetMode } from '../types/print';
+import type { LabelFinish, PrintQuality, SheetMode, WrapBleedMm } from '../types/print';
 import type {
   AdminConfig,
   BambuPrinterId,
@@ -26,7 +26,7 @@ import type {
   Configured3dPrinter,
   UploadedPlate,
 } from '../types/workshop';
-import { inferThicknessTier } from '../utils/bookGeometry';
+import { inferThicknessTier, SHEET_CONFIGS } from '../utils/bookGeometry';
 
 export interface ToastAction {
   label: string;
@@ -122,10 +122,16 @@ interface StudioContextValue {
   nfcEnabled: boolean;
   defaultBackCoverStyle: BackCoverStyle;
   wrapBleedEnabled: boolean;
+  wrapBleedMm: WrapBleedMm;
+  printQuality: PrintQuality;
+  labelFinish: LabelFinish;
   setBookSizeMode: (mode: BookSizeMode) => Promise<void>;
   setNfcEnabled: (enabled: boolean) => Promise<void>;
   setDefaultBackCoverStyle: (style: BackCoverStyle) => Promise<void>;
   setWrapBleedEnabled: (enabled: boolean) => Promise<void>;
+  setWrapBleedMm: (mm: WrapBleedMm) => Promise<void>;
+  setPrintQuality: (quality: PrintQuality) => Promise<void>;
+  setLabelFinish: (finish: LabelFinish) => Promise<void>;
   configured3dPrinters: Configured3dPrinter[];
   save3dPrinter: (printer: Configured3dPrinter) => Promise<void>;
   remove3dPrinter: (printerId: string) => Promise<void>;
@@ -225,12 +231,33 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     nfcEnabled: true,
     defaultBackCoverStyle: 'quote',
     wrapBleedEnabled: false,
+    wrapBleedMm: 0,
+    printQuality: 'best',
+    labelFinish: 'plain',
     plsTopMarginMm: 6.35,
     plsLeftMarginMm: 30.16,
     plsColGapMm: 3.18,
     plsRowGapMm: 3.18,
     configured3dPrinters: [],
   });
+
+  const bookSizeMode: BookSizeMode = adminConfig.bookSizeMode ?? 'dimensional';
+  const nfcEnabled: boolean = adminConfig.nfcEnabled ?? true;
+  const defaultBackCoverStyle: BackCoverStyle = adminConfig.defaultBackCoverStyle ?? 'quote';
+  const rawBleedMm = adminConfig.wrapBleedMm;
+  const wrapBleedMm: WrapBleedMm =
+    rawBleedMm === 0 || rawBleedMm === 0.75 || rawBleedMm === 1.5
+      ? rawBleedMm
+      : adminConfig.wrapBleedEnabled
+        ? 1.5
+        : 0;
+  const wrapBleedEnabled: boolean = wrapBleedMm > 0;
+  const printQuality: PrintQuality = adminConfig.printQuality === 'normal' ? 'normal' : 'best';
+  const labelFinish: LabelFinish =
+    adminConfig.labelFinish === 'matte' || adminConfig.labelFinish === 'glossy'
+      ? adminConfig.labelFinish
+      : 'plain';
+  const configured3dPrinters: Configured3dPrinter[] = adminConfig.configured3dPrinters ?? [];
 
   useEffect(() => {
     let active = true;
@@ -654,10 +681,21 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     setPrintError(null);
     const count = sheetIds.length;
+    const sheetCfg = SHEET_CONFIGS[sheetMode];
+    const qualityLabel = printQuality === 'best' ? 'Best Quality' : 'Normal Quality';
+    const finishLabel =
+      labelFinish === 'matte'
+        ? 'Matte Label'
+        : labelFinish === 'glossy'
+          ? 'Glossy Label'
+          : 'Loaded Tray';
 
     if (backendConnected) {
       try {
-        const res = await apiPrintAdapter.sendToInkjet(sheetIds, sheetMode);
+        const res = await apiPrintAdapter.sendToInkjet(sheetIds, sheetMode, {
+          printQuality,
+          labelFinish,
+        });
         const pendingIds = res.pendingBookIds ?? sheetIds;
 
         if (res.needsBrowserPrint || res.status === 'manual-required') {
@@ -676,15 +714,15 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           return;
         }
 
-        const queueName = adminConfig.cupsPrinterName || 'Inkjet';
+        const printerLabel = adminConfig.cupsPrinterName || 'Your Printer';
         setPendingPrintSheet({
           jobId: res.jobId,
           bookIds: pendingIds,
           mode: sheetMode,
           dispatchMode: res.dispatchMode ?? 'cups',
-          message: `Sent ${count} cover${count === 1 ? '' : 's'} to ${queueName}. Confirm below once the sheet prints cleanly.`,
+          message: `Sent ${count} cover${count === 1 ? '' : 's'} to ${printerLabel} (${sheetCfg.shortPlainLabel} · ${qualityLabel} · ${finishLabel}). Confirm below once the sheet prints cleanly.`,
         });
-        pushToast(`Sent ${count} cover${count === 1 ? '' : 's'} to ${queueName} — awaiting print check`, 'sage');
+        pushToast(`Sent ${count} cover${count === 1 ? '' : 's'} to ${printerLabel} — awaiting print check`, 'sage');
         return;
       } catch (err) {
         const msg =
@@ -697,20 +735,25 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
     }
 
-    const mockRes = await mockPrintAdapter.sendToInkjet(sheetIds, sheetMode);
+    const mockRes = await mockPrintAdapter.sendToInkjet(sheetIds, sheetMode, {
+      printQuality,
+      labelFinish,
+    });
     setPendingPrintSheet({
       jobId: mockRes.jobId,
       bookIds: sheetIds,
       mode: sheetMode,
       dispatchMode: 'simulated',
-      message: `Prepared ${count} cover${count === 1 ? '' : 's'} in preview mode. Confirm below to mark them printed.`,
+      message: `Prepared ${count} cover${count === 1 ? '' : 's'} (${sheetCfg.shortPlainLabel} · ${qualityLabel} · ${finishLabel}) in preview mode. Confirm below to mark them printed.`,
     });
     pushToast(`Sent ${count} cover${count === 1 ? '' : 's'} — confirm once printed`, 'sage');
   }, [
     adminConfig.cupsPrinterName,
     backendConnected,
+    labelFinish,
     openSlotCount,
     openWrapPdfBlob,
+    printQuality,
     pushToast,
     selectedPrintIds,
     sheetMode,
@@ -1444,12 +1487,6 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [backendConnected, pushToast]
   );
 
-  const bookSizeMode: BookSizeMode = adminConfig.bookSizeMode ?? 'dimensional';
-  const nfcEnabled: boolean = adminConfig.nfcEnabled ?? true;
-  const defaultBackCoverStyle: BackCoverStyle = adminConfig.defaultBackCoverStyle ?? 'quote';
-  const wrapBleedEnabled: boolean = adminConfig.wrapBleedEnabled ?? false;
-  const configured3dPrinters: Configured3dPrinter[] = adminConfig.configured3dPrinters ?? [];
-
   const setBookSizeMode = useCallback(
     async (mode: BookSizeMode) => {
       await updateAdminConfig({ bookSizeMode: mode });
@@ -1487,15 +1524,50 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [pushToast, updateAdminConfig]
   );
 
+  const setWrapBleedMm = useCallback(
+    async (mm: WrapBleedMm) => {
+      await updateAdminConfig({ wrapBleedMm: mm, wrapBleedEnabled: mm > 0 });
+      const msg =
+        mm === 0
+          ? 'Wrap PDF set to Exact 0 mm Trim (no bleed)'
+          : mm === 0.75
+            ? 'Wrap PDF set to Gentle 0.75 mm Bleed'
+            : 'Wrap PDF set to Full 1.5 mm Die-Cut Bleed';
+      pushToast(msg, 'sage');
+    },
+    [pushToast, updateAdminConfig]
+  );
+
   const setWrapBleedEnabled = useCallback(
     async (enabled: boolean) => {
-      await updateAdminConfig({ wrapBleedEnabled: enabled });
+      await setWrapBleedMm(enabled ? 1.5 : 0);
+    },
+    [setWrapBleedMm]
+  );
+
+  const setPrintQuality = useCallback(
+    async (quality: PrintQuality) => {
+      await updateAdminConfig({ printQuality: quality });
       pushToast(
-        enabled
-          ? 'Wrap PDF set to +1.5 mm Die-Cut Bleed'
-          : 'Wrap PDF set to Exact 76.2 × 50.8 mm Trim',
+        quality === 'best'
+          ? 'Print quality set to Best / Photo'
+          : 'Print quality set to Normal (Faster)',
         'sage'
       );
+    },
+    [pushToast, updateAdminConfig]
+  );
+
+  const setLabelFinish = useCallback(
+    async (finish: LabelFinish) => {
+      await updateAdminConfig({ labelFinish: finish });
+      const label =
+        finish === 'matte'
+          ? 'Matte Label'
+          : finish === 'glossy'
+            ? 'Glossy Label'
+            : 'Use Loaded Tray (Safe)';
+      pushToast(`Label finish set to ${label}`, 'sage');
     },
     [pushToast, updateAdminConfig]
   );
@@ -1652,10 +1724,16 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     nfcEnabled,
     defaultBackCoverStyle,
     wrapBleedEnabled,
+    wrapBleedMm,
+    printQuality,
+    labelFinish,
     setBookSizeMode,
     setNfcEnabled,
     setDefaultBackCoverStyle,
     setWrapBleedEnabled,
+    setWrapBleedMm,
+    setPrintQuality,
+    setLabelFinish,
     configured3dPrinters,
     save3dPrinter,
     remove3dPrinter,

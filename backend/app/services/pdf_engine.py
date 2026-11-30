@@ -616,6 +616,7 @@ def generate_wraps_pdf_bytes(
     default_back_cover_style: str = "quote",
     wrap_bleed_enabled: bool = False,
     sheet_layout_config: dict | None = None,
+    wrap_bleed_mm: float | None = None,
 ) -> bytes:
     book_list = list(books)
     buf = io.BytesIO()
@@ -654,7 +655,11 @@ def generate_wraps_pdf_bytes(
         mode, sheet_layout_config
     )
 
-    sheet_bleed_mm = BLEED_MM if wrap_bleed_enabled else 0.0
+    sheet_bleed_mm = (
+        max(0.0, min(1.5, float(wrap_bleed_mm)))
+        if wrap_bleed_mm is not None
+        else (BLEED_MM if wrap_bleed_enabled else 0.0)
+    )
     open_slots = [idx for idx in range(cols * rows) if idx not in used_set]
     for book_idx, book in enumerate(book_list):
         if book_idx >= len(open_slots):

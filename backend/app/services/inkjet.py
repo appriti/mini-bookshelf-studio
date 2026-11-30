@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 import os
 import re
 import shutil
@@ -58,6 +59,7 @@ def _build_ipp_request(
     extra_attrs: list[tuple[int, str, bytes]],
     payload: bytes = b"",
     request_id: int = 1,
+    job_attrs: list[tuple[int, str, bytes]] | None = None,
 ) -> bytes:
     buf = bytearray()
     # IPP 2.0, operation_id, request_id
@@ -69,6 +71,11 @@ def _build_ipp_request(
     buf.extend(_ipp_attr(0x45, "printer-uri", ipp_uri.encode("utf-8")))
     for tag, name, val in extra_attrs:
         buf.extend(_ipp_attr(tag, name, val))
+    if job_attrs:
+        # Job attributes group (tag 0x02)
+        buf.append(0x02)
+        for tag, name, val in job_attrs:
+            buf.extend(_ipp_attr(tag, name, val))
     # End of attributes (tag 0x03)
     buf.append(0x03)
     if payload:
@@ -188,7 +195,14 @@ def probe_ipp_printer(inkjet_ip: str) -> dict:
     }
 
 
-def _dispatch_via_ipp(pdf_bytes: bytes, inkjet_ip: str, job_id: str, spool_path: str) -> dict:
+def _dispatch_via_ipp(
+    pdf_bytes: bytes,
+    inkjet_ip: str,
+    job_id: str,
+    spool_path: str,
+    print_quality: str = "best",
+    label_finish: str = "plain",
+) -> dict:
     probe = probe_ipp_printer(inkjet_ip)
     if not probe["reachable"]:
         return {
@@ -223,26 +237,43 @@ def _dispatch_via_ipp(pdf_bytes: bytes, inkjet_ip: str, job_id: str, spool_path:
         if effective_uri.startswith("ipps://")
         else "http://" + effective_uri[len("ipp://") :]
     )
-    req_body = _build_ipp_request(
-        0x0002,  # Print-Job
-        effective_uri,
-        [
-            (0x42, "job-name", f"Ex Libris {job_id}".encode("utf-8")),
-            (0x49, "document-format", b"application/pdf"),
-        ],
-        payload=pdf_bytes,
-    )
-    try:
+    quality_code = 5 if print_quality == "best" else 4
+    job_attrs: list[tuple[int, str, bytes]] = [
+        (0x23, "print-quality", struct.pack(">I", quality_code)),
+    ]
+    if label_finish == "matte":
+        job_attrs.append((0x44, "media-type", b"stationery-coated"))
+    elif label_finish == "glossy":
+        job_attrs.append((0x44, "media-type", b"photographic-glossy"))
+
+    def _send_print_job(attrs: list[tuple[int, str, bytes]] | None) -> tuple[httpx.Response, str]:
+        req_body = _build_ipp_request(
+            0x0002,  # Print-Job
+            effective_uri,
+            [
+                (0x42, "job-name", f"Ex Libris {job_id}".encode("utf-8")),
+                (0x49, "document-format", b"application/pdf"),
+            ],
+            payload=pdf_bytes,
+            job_attrs=attrs,
+        )
         if http_url.startswith("https://"):
             with httpx.Client(verify=False, timeout=10.0) as client:
-                resp = client.post(
+                r = client.post(
                     http_url,
                     content=req_body,
                     headers={"Content-Type": "application/ipp"},
                 )
-        else:
-            resp, effective_uri = _post_ipp_with_tls_fallback(http_url, effective_uri, req_body, timeout=10.0)
+            return r, effective_uri
+        return _post_ipp_with_tls_fallback(http_url, effective_uri, req_body, timeout=10.0)
+
+    try:
+        resp, effective_uri = _send_print_job(job_attrs)
         status_code, status_label = _parse_ipp_status(resp.content)
+        # Retry once without job attributes if printer firmware rejects print-quality/media-type
+        if status_code == 0x040B:
+            resp, effective_uri = _send_print_job(None)
+            status_code, status_label = _parse_ipp_status(resp.content)
         if resp.status_code < 400 and 0 <= status_code < 0x0100:
             return {
                 "ok": True,
@@ -405,6 +436,8 @@ def _dispatch_via_windows_spooler(
     mode: str,
     job_id: str,
     spool_path: str,
+    print_quality: str = "best",
+    label_finish: str = "plain",
 ) -> dict:
     """Silently prints 100%-scale 300 DPI pages to a Windows printer via StandardPrintController."""
     clean_printer = (printer_name or "").strip()
@@ -447,6 +480,10 @@ def _dispatch_via_windows_spooler(
                 str(height_100),
                 "-JobName",
                 f"Ex Libris {job_id}",
+                "-PrintQuality",
+                print_quality,
+                "-LabelFinish",
+                label_finish,
             ],
             capture_output=True,
             text=True,
@@ -600,12 +637,39 @@ def test_inkjet_connection(cups_printer_name: str, inkjet_ip: str = "") -> dict:
     }
 
 
+def _call_windows_spooler(
+    pdf_bytes: bytes,
+    printer_name: str,
+    mode: str,
+    job_id: str,
+    spool_path: str,
+    print_quality: str,
+    label_finish: str,
+) -> dict:
+    sig = inspect.signature(_dispatch_via_windows_spooler)
+    if "print_quality" in sig.parameters or any(
+        p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+    ):
+        return _dispatch_via_windows_spooler(
+            pdf_bytes,
+            printer_name,
+            mode,
+            job_id,
+            spool_path,
+            print_quality=print_quality,
+            label_finish=label_finish,
+        )
+    return _dispatch_via_windows_spooler(pdf_bytes, printer_name, mode, job_id, spool_path)
+
+
 def dispatch_pdf_to_inkjet(
     pdf_bytes: bytes,
     cups_printer_name: str,
     mode: str,
     job_id: str,
     inkjet_ip: str = "",
+    print_quality: str = "best",
+    label_finish: str = "plain",
 ) -> dict:
     ensure_data_dirs()
     spool_file = SPOOL_DIR / f"{job_id}.pdf"
@@ -626,6 +690,7 @@ def dispatch_pdf_to_inkjet(
     lp_bin = shutil.which("lp")
     if lp_bin and target_queue:
         media = "na_index-4x6_4x6in" if mode == "4x6" else "na_letter_8.5x11in"
+        cups_quality = "5" if print_quality == "best" else "4"
         cmd = [
             lp_bin,
             "-d",
@@ -636,8 +701,14 @@ def dispatch_pdf_to_inkjet(
             "print-scaling=none",
             "-o",
             f"media={media}",
-            str(spool_file),
+            "-o",
+            f"print-quality={cups_quality}",
         ]
+        if label_finish == "matte":
+            cmd.extend(["-o", "media-type=stationery-coated"])
+        elif label_finish == "glossy":
+            cmd.extend(["-o", "media-type=photographic-glossy"])
+        cmd.append(str(spool_file))
         if config.CUPS_SERVER:
             cmd[1:1] = ["-h", config.CUPS_SERVER]
 
@@ -677,7 +748,14 @@ def dispatch_pdf_to_inkjet(
             }
 
     if (inkjet_ip or "").strip():
-        ipp_result = _dispatch_via_ipp(pdf_bytes, inkjet_ip, job_id, str(spool_file))
+        ipp_result = _dispatch_via_ipp(
+            pdf_bytes,
+            inkjet_ip,
+            job_id,
+            str(spool_file),
+            print_quality=print_quality,
+            label_finish=label_finish,
+        )
         # If printer was reachable over IPP but raster-only on Windows, print natively via Windows spooler
         if (
             not ipp_result.get("ok")
@@ -685,11 +763,27 @@ def dispatch_pdf_to_inkjet(
             and os.name == "nt"
             and target_queue
         ):
-            return _dispatch_via_windows_spooler(pdf_bytes, target_queue, mode, job_id, str(spool_file))
+            return _call_windows_spooler(
+                pdf_bytes,
+                target_queue,
+                mode,
+                job_id,
+                str(spool_file),
+                print_quality=print_quality,
+                label_finish=label_finish,
+            )
         return ipp_result
 
     if os.name == "nt" and target_queue:
-        return _dispatch_via_windows_spooler(pdf_bytes, target_queue, mode, job_id, str(spool_file))
+        return _call_windows_spooler(
+            pdf_bytes,
+            target_queue,
+            mode,
+            job_id,
+            str(spool_file),
+            print_quality=print_quality,
+            label_finish=label_finish,
+        )
 
     return {
         "ok": False,
