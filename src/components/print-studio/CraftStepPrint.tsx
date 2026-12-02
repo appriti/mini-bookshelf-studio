@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   Check,
   Download,
-  Eye,
   Plus,
   Printer,
   X,
@@ -82,7 +81,6 @@ export const CraftStepPrint: React.FC<CraftStepPrintProps> = ({
     downloadSheetPreview,
     bookSizeMode,
     pushToast,
-    setCraftPeekIndex,
     setCraftStep,
   } = useStudio();
 
@@ -135,16 +133,6 @@ export const CraftStepPrint: React.FC<CraftStepPrintProps> = ({
   const unpickedQueued = useMemo(
     () => queuedBooks.filter((b) => !selectedPrintIds.includes(b.id)),
     [queuedBooks, selectedPrintIds]
-  );
-
-  const firstUncheckedIdx = useMemo(
-    () => sheetBooks.findIndex((b) => !checkedBookIds.includes(b.id)),
-    [checkedBookIds, sheetBooks]
-  );
-
-  const uncheckedCount = useMemo(
-    () => sheetBooks.filter((b) => !checkedBookIds.includes(b.id)).length,
-    [checkedBookIds, sheetBooks]
   );
 
   const handlePrint = async () => {
@@ -288,47 +276,7 @@ export const CraftStepPrint: React.FC<CraftStepPrintProps> = ({
             }
           />
         )}
-
-        {openSpotsRemaining > 0 && (
-          <button
-            type="button"
-            onClick={() => setFillSheetOpen(true)}
-            className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed px-4 text-xs font-semibold transition-colors hover:bg-[#FFFDF9] active:scale-[0.98]"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--accent-primary)',
-              color: 'var(--accent-primary)',
-            }}
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Add Another Book</span>
-          </button>
-        )}
       </div>
-
-      {/* Unproofed covers inline cue */}
-      {uncheckedCount > 0 && (
-        <button
-          type="button"
-          onClick={() => {
-            setCraftPeekIndex(firstUncheckedIdx >= 0 ? firstUncheckedIdx : 0);
-            setCraftStep(2);
-          }}
-          className="flex min-h-[48px] w-full items-center justify-between gap-2 rounded-2xl border px-4 py-2.5 text-left text-xs font-semibold transition-transform active:scale-[0.99]"
-          style={{
-            backgroundColor: 'var(--accent-soft)',
-            borderColor: 'rgba(184, 93, 59, 0.35)',
-            color: 'var(--accent-primary)',
-          }}
-        >
-          <span className="flex items-center gap-2">
-            <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>
-              {uncheckedCount} cover{uncheckedCount === 1 ? '' : 's'} not peeked yet — Quick Peek →
-            </span>
-          </span>
-        </button>
-      )}
 
       {/* Physical Prep & Pre-Flight Safety Card */}
       <section
