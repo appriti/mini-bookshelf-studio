@@ -1,11 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Nfc, SlidersHorizontal, Star, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useStudio } from '../../state/StudioContext';
 import type { BackCoverStyle, Book } from '../../types/book';
 import { getEffectiveTier, PLAIN_TIER_LABELS, TIER_DIMENSIONS } from '../../utils/bookGeometry';
 import { getSpineInkColor } from '../../utils/colorContrast';
+import {
+  buildTagUrl,
+  getNextAvailableTagId,
+  getWebNfcCapability,
+  writeUrlToNfcTag,
+  type WebNfcCapability,
+} from '../../utils/webNfc';
 import { BookCoverArt } from '../common/BookCoverArt';
+import { NfcWriteSheet, type NfcWriteState } from '../common/NfcWriteSheet';
 import { SpineTitleText } from '../common/SpineTitleText';
 import { BottomSheet } from '../layout/BottomSheet';
 import { SpineCustomizerSheet } from '../print-studio/SpineCustomizerSheet';
@@ -41,6 +49,7 @@ export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) 
     stageSingleBookForCraft,
     setCraftStep,
     claimNfcTag,
+    nfcBindings,
     pushToast,
     bookSizeMode,
     nfcEnabled,
@@ -51,6 +60,27 @@ export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) 
   const [repairOpen, setRepairOpen] = useState(false);
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
   const [tagDraft, setTagDraft] = useState(book.nfcTagId || '042');
+
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+  const [writeState, setWriteState] = useState<NfcWriteState>('idle');
+  const [writeError, setWriteError] = useState<string | null>(null);
+  const [writeSheetOpen, setWriteSheetOpen] = useState(false);
+  const [pendingTagId, setPendingTagId] = useState('001');
+  const [sheetCapability, setSheetCapability] = useState<WebNfcCapability>(() =>
+    getWebNfcCapability()
+  );
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+      if (closeTimerRef.current) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const targetDefaultTagId = getNextAvailableTagId(nfcBindings, book.nfcTagId);
 
   const effectiveTier = getEffectiveTier(book.thicknessTier, bookSizeMode);
   const tier = TIER_DIMENSIONS[effectiveTier];
@@ -103,6 +133,67 @@ export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) 
     const cleaned = tagDraft.replace(/[^0-9A-Za-z]/g, '').padStart(3, '0');
     await claimNfcTag(cleaned, book.id);
     setRepairOpen(false);
+  };
+
+  const handleCancelWrite = () => {
+    abortControllerRef.current?.abort();
+    if (closeTimerRef.current) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setWriteState('idle');
+    setWriteError(null);
+    setWriteSheetOpen(false);
+  };
+
+  const beginPhysicalTagWrite = async (targetTagId: string) => {
+    if (closeTimerRef.current) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+
+    const cap = getWebNfcCapability();
+    setSheetCapability(cap);
+    setPendingTagId(targetTagId);
+    setWriteError(null);
+    setWriteSheetOpen(true);
+
+    if (cap !== 'supported') {
+      setWriteState('idle');
+      return;
+    }
+
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    setWriteState('writing');
+
+    try {
+      await writeUrlToNfcTag(buildTagUrl(targetTagId), controller.signal);
+      if (controller.signal.aborted) return;
+      await claimNfcTag(targetTagId, book.id);
+      setWriteState('success');
+      closeTimerRef.current = window.setTimeout(() => {
+        setWriteSheetOpen(false);
+        setWriteState('idle');
+        setWriteError(null);
+      }, 650);
+    } catch (err) {
+      const isAbort =
+        controller.signal.aborted ||
+        (err &&
+          typeof err === 'object' &&
+          'name' in err &&
+          (err as { name?: string }).name === 'AbortError');
+      if (isAbort) {
+        setWriteState('idle');
+        setWriteError(null);
+        setWriteSheetOpen(false);
+        return;
+      }
+      setWriteState('error');
+      setWriteError(err instanceof Error ? err.message : 'Could not write NFC tag');
+    }
   };
 
   const stepRating = (delta: -0.5 | 0.5) => {
@@ -370,7 +461,7 @@ export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) 
 
               {nfcEnabled && (
                 <div
-                  className="flex items-center justify-between gap-3 pt-3 border-t"
+                  className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t"
                   style={{ borderColor: 'var(--border-hairline)' }}
                 >
                   <div className="min-w-0">
@@ -384,22 +475,34 @@ export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) 
                       {book.nfcTagId ? `Paired to Tag #${book.nfcTagId}` : 'Not paired yet'}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTagDraft(book.nfcTagId || '042');
-                      setRepairOpen(true);
-                    }}
-                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold"
-                    style={{
-                      backgroundColor: 'var(--bg-canvas)',
-                      borderColor: 'var(--border-hairline)',
-                      color: 'var(--ink-primary)',
-                    }}
-                  >
-                    <Nfc className="h-4 w-4" style={{ color: 'var(--accent-sage)' }} />
-                    <span>{book.nfcTagId ? 'Re-pair Tag' : 'Pair Tag'}</span>
-                  </button>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void beginPhysicalTagWrite(targetDefaultTagId);
+                      }}
+                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-white transition-transform active:scale-[0.98]"
+                      style={{ backgroundColor: 'var(--accent-sage)' }}
+                    >
+                      <Nfc className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Write Tag</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTagDraft(book.nfcTagId || targetDefaultTagId);
+                        setRepairOpen(true);
+                      }}
+                      className="inline-flex min-h-[44px] shrink-0 items-center rounded-xl border px-3 text-xs font-semibold"
+                      style={{
+                        backgroundColor: 'var(--bg-canvas)',
+                        borderColor: 'var(--border-hairline)',
+                        color: 'var(--ink-primary)',
+                      }}
+                    >
+                      Tag #
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -635,6 +738,24 @@ export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) 
           </div>
         </form>
       </BottomSheet>
+
+      <NfcWriteSheet
+        open={writeSheetOpen}
+        book={book}
+        tagId={pendingTagId || targetDefaultTagId}
+        capability={sheetCapability}
+        writeState={writeState}
+        errorMessage={writeError}
+        onStartWrite={() => {
+          void beginPhysicalTagWrite(pendingTagId || targetDefaultTagId);
+        }}
+        onCancelWrite={handleCancelWrite}
+        onClose={() => {
+          setWriteSheetOpen(false);
+          setWriteState('idle');
+          setWriteError(null);
+        }}
+      />
     </div>
   );
 };

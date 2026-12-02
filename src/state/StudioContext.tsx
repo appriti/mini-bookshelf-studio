@@ -72,6 +72,7 @@ export interface RecoveryBookmark {
 }
 
 interface StudioContextValue {
+  initialLoaded: boolean;
   backendConnected: boolean;
   books: Book[];
   queuedCount: number;
@@ -187,6 +188,7 @@ interface StudioContextValue {
 const StudioContext = createContext<StudioContextValue | null>(null);
 
 export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [initialLoaded, setInitialLoaded] = useState(false);
   const [backendConnected, setBackendConnected] = useState(false);
   const [books, setBooks] = useState<Book[]>(SEED_BOOKS);
   const [selectedYear, setSelectedYear] = useState<number | 'all'>(2026);
@@ -262,58 +264,62 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => {
     let active = true;
     (async () => {
-      const online = await checkBackendOnline();
-      if (!active) return;
-      setBackendConnected(online);
+      try {
+        const online = await checkBackendOnline();
+        if (!active) return;
+        setBackendConnected(online);
 
-      if (online) {
-        try {
-          const [apiBooks, slotsRes, bindings, apiCfg, apiPlates] = await Promise.all([
-            apiRequest<Book[]>('/api/books'),
-            apiRequest<{ usedSlots: number[]; mode: SheetMode }>('/api/print/slots'),
-            apiRequest<Record<string, string>>('/api/nfc'),
-            apiRequest<AdminConfig>('/api/workshop/config'),
-            apiBambuAdapter.listPlates().catch(() => [] as UploadedPlate[]),
-          ]);
-          if (!active) return;
-          setBooks(apiBooks);
-          const initMode = slotsRes.mode || 'avery-94237';
-          const initOpen =
-            initMode === '4x6'
-              ? 2
-              : Math.max(0, (initMode === 'letter-10up' ? 10 : 8) - slotsRes.usedSlots.length);
-          setSelectedPrintIds(
-            apiBooks
-              .filter((b) => b.status === 'queued')
-              .slice(0, Math.min(4, initOpen))
-              .map((b) => b.id)
-          );
-          setUsedSlots(slotsRes.usedSlots);
-          setSheetModeState(initMode);
-          setNfcBindings(bindings);
-          setAdminConfig(apiCfg);
-          setUploadedPlates(apiPlates);
+        if (online) {
+          try {
+            const [apiBooks, slotsRes, bindings, apiCfg, apiPlates] = await Promise.all([
+              apiRequest<Book[]>('/api/books'),
+              apiRequest<{ usedSlots: number[]; mode: SheetMode }>('/api/print/slots'),
+              apiRequest<Record<string, string>>('/api/nfc'),
+              apiRequest<AdminConfig>('/api/workshop/config'),
+              apiBambuAdapter.listPlates().catch(() => [] as UploadedPlate[]),
+            ]);
+            if (!active) return;
+            setBooks(apiBooks);
+            const initMode = slotsRes.mode || 'avery-94237';
+            const initOpen =
+              initMode === '4x6'
+                ? 2
+                : Math.max(0, (initMode === 'letter-10up' ? 10 : 8) - slotsRes.usedSlots.length);
+            setSelectedPrintIds(
+              apiBooks
+                .filter((b) => b.status === 'queued')
+                .slice(0, Math.min(4, initOpen))
+                .map((b) => b.id)
+            );
+            setUsedSlots(slotsRes.usedSlots);
+            setSheetModeState(initMode);
+            setNfcBindings(bindings);
+            setAdminConfig(apiCfg);
+            setUploadedPlates(apiPlates);
 
-          // Poll printer LAN telemetry non-blocking so slow/offline printers never stall Workshop UI
-          apiBambuAdapter
-            .getPrinters()
-            .then((apiPrinters) => {
-              if (active) setPrinters(apiPrinters);
-            })
-            .catch(() => {});
-          return;
-        } catch {
-          // Fall back cleanly to Phase 1 mock adapters
+            // Poll printer LAN telemetry non-blocking so slow/offline printers never stall Workshop UI
+            apiBambuAdapter
+              .getPrinters()
+              .then((apiPrinters) => {
+                if (active) setPrinters(apiPrinters);
+              })
+              .catch(() => {});
+            return;
+          } catch {
+            // Fall back cleanly to Phase 1 mock adapters
+          }
         }
-      }
 
-      const [mockPrinters, mockSlots] = await Promise.all([
-        mockBambuAdapter.getPrinters(),
-        mockPrintAdapter.getLetterUsedSlots(),
-      ]);
-      if (!active) return;
-      setPrinters(mockPrinters);
-      setUsedSlots(mockSlots);
+        const [mockPrinters, mockSlots] = await Promise.all([
+          mockBambuAdapter.getPrinters(),
+          mockPrintAdapter.getLetterUsedSlots(),
+        ]);
+        if (!active) return;
+        setPrinters(mockPrinters);
+        setUsedSlots(mockSlots);
+      } finally {
+        if (active) setInitialLoaded(true);
+      }
     })();
 
     return () => {
@@ -1688,6 +1694,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [books, craftStep, nfcEnabled, selectedPrintIds.length]);
 
   const value: StudioContextValue = {
+    initialLoaded,
     backendConnected,
     books,
     queuedCount,

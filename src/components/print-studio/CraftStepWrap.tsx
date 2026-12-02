@@ -1,8 +1,16 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Check, Nfc, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useStudio } from '../../state/StudioContext';
 import type { Book } from '../../types/book';
+import {
+  buildTagUrl,
+  getNextAvailableTagId,
+  getWebNfcCapability,
+  writeUrlToNfcTag,
+  type WebNfcCapability,
+} from '../../utils/webNfc';
+import { NfcWriteSheet, type NfcWriteState } from '../common/NfcWriteSheet';
 import { BottomSheet } from '../layout/BottomSheet';
 import { formatPlainBlankLabel, MiniSpineCoverThumb } from './CraftStepPick';
 
@@ -39,100 +47,231 @@ export const CraftStepWrap: React.FC<CraftStepWrapProps> = ({
   const [tagInput, setTagInput] = useState('');
   const [isSavingTag, setIsSavingTag] = useState(false);
 
-  if (printedBooks.length === 0) {
-    return (
-      <section
-        aria-label="Wrapping session complete"
-        className="rounded-2xl border px-4 py-6 text-center space-y-4"
-        style={{
-          backgroundColor: 'var(--accent-sage-soft)',
-          borderColor: 'var(--accent-sage)',
-        }}
-      >
-        <div
-          className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#FFFDF9]"
-          style={{ color: 'var(--accent-sage-ink)' }}
-          aria-hidden="true"
-        >
-          <Sparkles className="h-6 w-6" />
-        </div>
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+  const [writeState, setWriteState] = useState<NfcWriteState>('idle');
+  const [writeError, setWriteError] = useState<string | null>(null);
+  const [writeSheetOpen, setWriteSheetOpen] = useState(false);
+  const [pendingTagId, setPendingTagId] = useState('001');
+  const [sheetCapability, setSheetCapability] = useState<WebNfcCapability>(() =>
+    getWebNfcCapability()
+  );
+  const [activeWriteBook, setActiveWriteBook] = useState<Book | null>(null);
 
-        <div className="space-y-1">
-          <h2
-            className="font-serif-editorial text-[21px] font-semibold"
-            style={{ color: 'var(--ink-primary)' }}
-          >
-            All Wrapped &amp; Shelved!
-          </h2>
-          <p className="text-[13.5px] leading-relaxed" style={{ color: 'var(--ink-primary)' }}>
-            {craftCompletedSessionCount > 0
-              ? `You finished ${craftCompletedSessionCount} miniature book${craftCompletedSessionCount === 1 ? '' : 's'} this session.`
-              : 'Every printed cover is wrapped and resting on your bookcase.'}
-          </p>
-        </div>
-
-        <div className="space-y-2.5">
-          <button
-            type="button"
-            onClick={() => navigate('/shelf')}
-            className="flex min-h-[50px] w-full items-center justify-center rounded-2xl px-4 text-[14.5px] font-bold text-white transition-transform active:scale-[0.98]"
-            style={{ backgroundColor: 'var(--accent-sage)' }}
-          >
-            Admire My Bookcase →
-          </button>
-
-          {queuedCount > 0 && (
-            <button
-              type="button"
-              onClick={() => setCraftStep(1)}
-              className="flex min-h-[48px] w-full items-center justify-center rounded-2xl border px-4 text-[13.5px] font-semibold transition-colors hover:bg-[#FFFDF9] active:scale-[0.98]"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-hairline)',
-                color: 'var(--ink-primary)',
-              }}
-            >
-              Start Another Sheet ({queuedCount} waiting)
-            </button>
-          )}
-        </div>
-      </section>
-    );
-  }
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+      if (closeTimerRef.current) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
 
   const currentBook = printedBooks[0];
-  const remainingAfter = printedBooks.length - 1;
-  const blankLabel = formatPlainBlankLabel(currentBook.thicknessTier, bookSizeMode);
-  const normalizedTag = normalizeTagNumber(tagInput);
-  const isTagValid = normalizedTag.length === 3 && Number(normalizedTag) >= 1;
-  const existingOwnerId = isTagValid ? nfcBindings[normalizedTag] : undefined;
+  const nextTagId = getNextAvailableTagId(nfcBindings, currentBook?.nfcTagId);
 
-  const handleShelveCurrent = async () => {
-    const prevStatus = currentBook.status;
-    const prevLocation = currentBook.shelfLocation;
-    const nextLocation = `${currentBook.finishYear} Top Ledge`;
+  const handleShelveBook = async (bookToShelve: Book) => {
+    const prevStatus = bookToShelve.status;
+    const prevLocation = bookToShelve.shelfLocation;
+    const nextLocation = `${bookToShelve.finishYear} Top Ledge`;
 
-    await updateBook(currentBook.id, {
+    await updateBook(bookToShelve.id, {
       status: 'shelved',
       shelfLocation: nextLocation,
     });
     incrementCraftSessionCount();
 
-    pushToast(`Shelved "${currentBook.title}" on your bookcase`, {
+    pushToast(`Shelved "${bookToShelve.title}" on your bookcase`, {
       tone: 'sage',
       durationMs: 5000,
       action: {
         label: 'Undo',
         onClick: async () => {
-          await updateBook(currentBook.id, {
+          await updateBook(bookToShelve.id, {
             status: prevStatus,
             shelfLocation: prevLocation,
           });
-          pushToast(`Returned "${currentBook.title}" to Wrap tray`);
+          pushToast(`Returned "${bookToShelve.title}" to Wrap tray`);
         },
       },
     });
   };
+
+  const handleShelveCurrent = async () => {
+    if (!currentBook) return;
+    await handleShelveBook(currentBook);
+  };
+
+  const handleCancelWrite = () => {
+    abortControllerRef.current?.abort();
+    if (closeTimerRef.current) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setWriteState('idle');
+    setWriteError(null);
+    setWriteSheetOpen(false);
+    setActiveWriteBook(null);
+  };
+
+  const beginPhysicalTagWrite = async (targetTagId: string, targetBook?: Book) => {
+    const bookToWrite = targetBook ?? currentBook;
+    if (!bookToWrite) return;
+
+    if (closeTimerRef.current) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+
+    const cap = getWebNfcCapability();
+    setSheetCapability(cap);
+    setActiveWriteBook(bookToWrite);
+    setPendingTagId(targetTagId);
+    setWriteError(null);
+    setWriteSheetOpen(true);
+
+    if (cap !== 'supported') {
+      setWriteState('idle');
+      return;
+    }
+
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    setWriteState('writing');
+
+    try {
+      await writeUrlToNfcTag(buildTagUrl(targetTagId), controller.signal);
+      if (controller.signal.aborted) return;
+      await claimNfcTag(targetTagId, bookToWrite.id);
+      incrementCraftSessionCount();
+      setWriteState('success');
+      closeTimerRef.current = window.setTimeout(() => {
+        setWriteSheetOpen(false);
+        setWriteState('idle');
+        setWriteError(null);
+        setActiveWriteBook(null);
+      }, 650);
+    } catch (err) {
+      const isAbort =
+        controller.signal.aborted ||
+        (err &&
+          typeof err === 'object' &&
+          'name' in err &&
+          (err as { name?: string }).name === 'AbortError');
+      if (isAbort) {
+        setWriteState('idle');
+        setWriteError(null);
+        setWriteSheetOpen(false);
+        setActiveWriteBook(null);
+        return;
+      }
+      setWriteState('error');
+      setWriteError(err instanceof Error ? err.message : 'Could not write NFC tag');
+    }
+  };
+
+  const nfcWriteSheetNode = (
+    <NfcWriteSheet
+      open={writeSheetOpen}
+      book={activeWriteBook ?? currentBook ?? null}
+      tagId={pendingTagId || nextTagId}
+      capability={sheetCapability}
+      writeState={writeState}
+      errorMessage={writeError}
+      onStartWrite={() => {
+        void beginPhysicalTagWrite(pendingTagId || nextTagId, activeWriteBook ?? currentBook);
+      }}
+      onCancelWrite={handleCancelWrite}
+      onClose={() => {
+        setWriteSheetOpen(false);
+        setWriteState('idle');
+        setWriteError(null);
+        setActiveWriteBook(null);
+      }}
+      onSkipWithoutTag={async () => {
+        const target = activeWriteBook ?? currentBook;
+        setWriteSheetOpen(false);
+        setWriteState('idle');
+        setWriteError(null);
+        setActiveWriteBook(null);
+        if (target) {
+          await handleShelveBook(target);
+        }
+      }}
+    />
+  );
+
+  if (printedBooks.length === 0) {
+    return (
+      <>
+        <section
+          aria-label="Wrapping session complete"
+          className="rounded-2xl border px-4 py-6 text-center space-y-4"
+          style={{
+            backgroundColor: 'var(--accent-sage-soft)',
+            borderColor: 'var(--accent-sage)',
+          }}
+        >
+          <div
+            className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#FFFDF9]"
+            style={{ color: 'var(--accent-sage-ink)' }}
+            aria-hidden="true"
+          >
+            <Sparkles className="h-6 w-6" />
+          </div>
+
+          <div className="space-y-1">
+            <h2
+              className="font-serif-editorial text-[21px] font-semibold"
+              style={{ color: 'var(--ink-primary)' }}
+            >
+              All Wrapped &amp; Shelved!
+            </h2>
+            <p className="text-[13.5px] leading-relaxed" style={{ color: 'var(--ink-primary)' }}>
+              {craftCompletedSessionCount > 0
+                ? `You finished ${craftCompletedSessionCount} miniature book${craftCompletedSessionCount === 1 ? '' : 's'} this session.`
+                : 'Every printed cover is wrapped and resting on your bookcase.'}
+            </p>
+          </div>
+
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={() => navigate('/shelf')}
+              className="flex min-h-[50px] w-full items-center justify-center rounded-2xl px-4 text-[14.5px] font-bold text-white transition-transform active:scale-[0.98]"
+              style={{ backgroundColor: 'var(--accent-sage)' }}
+            >
+              Admire My Bookcase →
+            </button>
+
+            {queuedCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setCraftStep(1)}
+                className="flex min-h-[48px] w-full items-center justify-center rounded-2xl border px-4 text-[13.5px] font-semibold transition-colors hover:bg-[#FFFDF9] active:scale-[0.98]"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--ink-primary)',
+                }}
+              >
+                Start Another Sheet ({queuedCount} waiting)
+              </button>
+            )}
+          </div>
+        </section>
+
+        {nfcWriteSheetNode}
+      </>
+    );
+  }
+
+  const remainingAfter = printedBooks.length - 1;
+  const blankLabel = formatPlainBlankLabel(currentBook.thicknessTier, bookSizeMode);
+  const normalizedTag = normalizeTagNumber(tagInput);
+  const isTagValid = normalizedTag.length === 3 && Number(normalizedTag) >= 1;
+  const existingOwnerId = isTagValid ? nfcBindings[normalizedTag] : undefined;
 
   const handlePairTag = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -209,40 +348,67 @@ export const CraftStepWrap: React.FC<CraftStepWrapProps> = ({
           </li>
           {nfcEnabled && (
             <li style={{ color: 'var(--accent-sage-ink)' }}>
-              <strong>3. Pair tag:</strong> Stick an NFC tag inside the back cover
+              <strong>3. Write tag:</strong> Stick a blank NFC tag inside the back cover, tap Write
+              NFC Tag below, then hold it to the back of your phone.
             </li>
           )}
         </ol>
 
-        <div className="space-y-2">
+        {nfcEnabled ? (
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => {
+                void beginPhysicalTagWrite(nextTagId, currentBook);
+              }}
+              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl px-4 text-[14.5px] font-bold text-white transition-transform active:scale-[0.98]"
+              style={{ backgroundColor: 'var(--accent-sage)' }}
+            >
+              <Nfc className="h-4 w-4" aria-hidden="true" />
+              <span>Write NFC Tag &amp; Put on Shelf</span>
+            </button>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handleShelveCurrent}
+                className="flex min-h-[44px] items-center justify-center rounded-xl border px-3 text-xs font-semibold transition-colors hover:bg-[#F6F2E9] active:scale-[0.98]"
+                style={{
+                  backgroundColor: 'var(--bg-canvas)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--ink-secondary)',
+                }}
+              >
+                Shelve Without Tag
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setTagInput('');
+                  setTagSheetOpen(true);
+                }}
+                className="flex min-h-[44px] items-center justify-center rounded-xl border px-3 text-xs font-semibold transition-colors hover:bg-[#F6F2E9] active:scale-[0.98]"
+                style={{
+                  backgroundColor: 'var(--bg-canvas)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--ink-secondary)',
+                }}
+              >
+                Pair Pre-Written #
+              </button>
+            </div>
+          </div>
+        ) : (
           <button
             type="button"
             onClick={handleShelveCurrent}
             className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl px-4 text-[14.5px] font-bold text-white transition-transform active:scale-[0.98]"
             style={{ backgroundColor: 'var(--accent-sage)' }}
           >
-            {nfcEnabled && <Nfc className="h-4 w-4" aria-hidden="true" />}
-            <span>{nfcEnabled ? 'Tap Book / Put on Shelf ✓' : 'Put on Shelf ✓'}</span>
+            <span>Put on Shelf ✓</span>
           </button>
-
-          {nfcEnabled && (
-            <button
-              type="button"
-              onClick={() => {
-                setTagInput('');
-                setTagSheetOpen(true);
-              }}
-              className="flex min-h-[44px] w-full items-center justify-center rounded-xl border px-3 text-xs font-semibold transition-colors hover:bg-[#F6F2E9] active:scale-[0.98]"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                borderColor: 'var(--border-hairline)',
-                color: 'var(--ink-secondary)',
-              }}
-            >
-              Pair Specific Tag #
-            </button>
-          )}
-        </div>
+        )}
 
         {remainingAfter > 0 && (
           <p className="text-center text-xs" style={{ color: 'var(--ink-secondary)' }}>
@@ -284,7 +450,7 @@ export const CraftStepWrap: React.FC<CraftStepWrapProps> = ({
       <BottomSheet
         open={tagSheetOpen}
         onClose={() => setTagSheetOpen(false)}
-        title="Pair Specific Tag #"
+        title="Pair Pre-Written #"
         subtitle={`Assign a sticker tag number to ${currentBook.title}`}
       >
         <form onSubmit={handlePairTag} className="space-y-4">
@@ -331,6 +497,8 @@ export const CraftStepWrap: React.FC<CraftStepWrapProps> = ({
           </button>
         </form>
       </BottomSheet>
+
+      {nfcWriteSheetNode}
     </div>
   );
 };

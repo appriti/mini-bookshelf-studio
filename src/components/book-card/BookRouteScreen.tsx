@@ -8,9 +8,10 @@ import { VintageLibraryCard } from './VintageLibraryCard';
 export const BookRouteScreen: React.FC = () => {
   const { id, tagId } = useParams<{ id?: string; tagId?: string }>();
   const navigate = useNavigate();
-  const { books, nfcBindings, setLastViewedBookId } = useStudio();
+  const { initialLoaded, books, nfcBindings, setLastViewedBookId } = useStudio();
 
-  const resolvedBookId = tagId ? nfcBindings[tagId] : id;
+  const cleanTagId = tagId?.replace(/^#/, '').trim();
+  const resolvedBookId = cleanTagId ? nfcBindings[cleanTagId] : id;
   const book = books.find((b) => b.id === resolvedBookId);
 
   useEffect(() => {
@@ -19,10 +20,37 @@ export const BookRouteScreen: React.FC = () => {
     }
   }, [book, setLastViewedBookId]);
 
-  if (tagId && !book) {
+  if (!initialLoaded && (cleanTagId || id) && !book) {
+    return (
+      <div className="px-4 py-10">
+        <div
+          className="rounded-3xl border p-6 text-center space-y-2.5"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-hairline)',
+          }}
+        >
+          <span
+            className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl"
+            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-primary)' }}
+          >
+            <BookOpen className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <p
+            className="font-serif-editorial text-lg font-semibold"
+            style={{ color: 'var(--ink-primary)' }}
+          >
+            Opening library card...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (cleanTagId && !book) {
     return (
       <NfcClaimSheet
-        tagId={tagId}
+        tagId={cleanTagId}
         onClaimed={(claimedBook) => {
           navigate(`/book/${claimedBook.id}`, { replace: true });
         }}
@@ -57,7 +85,7 @@ export const BookRouteScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('/shelf')}
-              className="min-h-[40px] rounded-xl px-4 text-xs font-semibold text-white"
+              className="min-h-[44px] rounded-xl px-4 text-xs font-semibold text-white"
               style={{ backgroundColor: 'var(--accent-primary)' }}
             >
               Go to Shelf
@@ -65,7 +93,7 @@ export const BookRouteScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('/workshop')}
-              className="min-h-[40px] rounded-xl border px-4 text-xs font-semibold"
+              className="min-h-[44px] rounded-xl border px-4 text-xs font-semibold"
               style={{
                 backgroundColor: 'var(--bg-canvas)',
                 borderColor: 'var(--border-hairline)',
