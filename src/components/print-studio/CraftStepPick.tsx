@@ -43,15 +43,13 @@ export const MiniSpineCoverThumb: React.FC<{ book: Book }> = ({ book }) => (
   </div>
 );
 
-type BacklogGroupMode = 'batches' | 'size' | 'rating' | 'alpha';
+type BacklogSortMode = 'newest' | 'rating' | 'alpha' | 'size';
 
-interface BacklogGroup {
-  key: string;
-  title: string;
-  subtitle: string;
-  actionLabel: string;
-  items: Book[];
-}
+const TIER_RANK: Record<ThicknessTier, number> = {
+  thin: 0,
+  standard: 1,
+  brick: 2,
+};
 
 interface CraftStepPickProps {
   queuedBooks: Book[];
@@ -81,8 +79,8 @@ export const CraftStepPick: React.FC<CraftStepPickProps> = ({
 
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [groupBy, setGroupBy] = useState<BacklogGroupMode>('batches');
-  const [openGroupKeys, setOpenGroupKeys] = useState<Record<string, boolean>>({});
+  const [sortBy, setSortBy] = useState<BacklogSortMode>('newest');
+  const [visibleCount, setVisibleCount] = useState(12);
 
   const pickableBooks = useMemo(() => {
     const queuedIds = new Set(queuedBooks.map((b) => b.id));
@@ -90,118 +88,48 @@ export const CraftStepPick: React.FC<CraftStepPickProps> = ({
     return [...extraSelected, ...queuedBooks];
   }, [queuedBooks, selectedBooks]);
 
-  const filteredPickable = useMemo(() => {
+  const sortedBooks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return pickableBooks;
-    return pickableBooks.filter(
-      (b) =>
-        b.title.toLowerCase().includes(q) ||
-        b.author.toLowerCase().includes(q) ||
-        b.genre.toLowerCase().includes(q)
+    const filtered = q
+      ? pickableBooks.filter(
+          (b) =>
+            b.title.toLowerCase().includes(q) ||
+            b.author.toLowerCase().includes(q) ||
+            b.genre.toLowerCase().includes(q)
+        )
+      : pickableBooks.slice();
+
+    if (sortBy === 'rating') {
+      return filtered.sort(
+        (a, b) => b.rating - a.rating || b.finishDate.localeCompare(a.finishDate)
+      );
+    }
+    if (sortBy === 'alpha') {
+      return filtered.sort((a, b) => a.title.localeCompare(b.title));
+    }
+    if (sortBy === 'size') {
+      return filtered.sort(
+        (a, b) =>
+          TIER_RANK[getEffectiveTier(a.thicknessTier, bookSizeMode)] -
+            TIER_RANK[getEffectiveTier(b.thicknessTier, bookSizeMode)] ||
+          a.title.localeCompare(b.title)
+      );
+    }
+    return filtered.sort(
+      (a, b) => b.finishDate.localeCompare(a.finishDate) || a.title.localeCompare(b.title)
     );
-  }, [pickableBooks, searchQuery]);
+  }, [bookSizeMode, pickableBooks, searchQuery, sortBy]);
+
+  const visibleBooks = useMemo(
+    () => sortedBooks.slice(0, visibleCount),
+    [sortedBooks, visibleCount]
+  );
+  const remainingCount = Math.max(0, sortedBooks.length - visibleBooks.length);
 
   const sheetCfg = SHEET_CONFIGS[sheetMode];
-
-  const groups = useMemo<BacklogGroup[]>(() => {
-    if (filteredPickable.length === 0) return [];
-
-    if (groupBy === 'batches') {
-      const batchSize = Math.max(1, openSlotCount || sheetCfg.capacity);
-      const out: BacklogGroup[] = [];
-      for (let i = 0; i < filteredPickable.length; i += batchSize) {
-        const items = filteredPickable.slice(i, i + batchSize);
-        const batchNum = Math.floor(i / batchSize) + 1;
-        out.push({
-          key: `batches-${batchNum}`,
-          title: `Sheet ${batchNum} (${items.length})`,
-          subtitle: `Up to ${batchSize} per sheet`,
-          actionLabel: 'Pick Batch',
-          items,
-        });
-      }
-      return out;
-    }
-
-    if (groupBy === 'size') {
-      const buckets: Array<{ id: ThicknessTier; label: string }> = [
-        { id: 'standard', label: 'Regular Blanks' },
-        { id: 'thin', label: 'Thin Blanks' },
-        { id: 'brick', label: 'Thick Blanks' },
-      ];
-      return buckets
-        .map((bucket) => {
-          const items = filteredPickable.filter(
-            (b) => getEffectiveTier(b.thicknessTier, bookSizeMode) === bucket.id
-          );
-          if (items.length === 0) return null;
-          return {
-            key: `size-${bucket.id}`,
-            title: `${bucket.label} (${items.length})`,
-            subtitle: `${items.length} waiting`,
-            actionLabel: 'Pick Group',
-            items,
-          };
-        })
-        .filter((g): g is BacklogGroup => Boolean(g));
-    }
-
-    if (groupBy === 'rating') {
-      const tiers = [
-        { id: '5', label: '5★ Favorites', test: (b: Book) => b.rating >= 5 },
-        { id: '45', label: '4.5★ Loved', test: (b: Book) => b.rating >= 4.5 && b.rating < 5 },
-        { id: '4', label: '4★ & Below', test: (b: Book) => b.rating < 4.5 },
-      ];
-      return tiers
-        .map((tier) => {
-          const items = filteredPickable.filter(tier.test);
-          if (items.length === 0) return null;
-          return {
-            key: `rating-${tier.id}`,
-            title: `${tier.label} (${items.length})`,
-            subtitle: `${items.length} waiting`,
-            actionLabel: 'Pick Group',
-            items,
-          };
-        })
-        .filter((g): g is BacklogGroup => Boolean(g));
-    }
-
-    const sortedAlpha = [...filteredPickable].sort((a, b) => a.title.localeCompare(b.title));
-    const ranges: Array<{
-      id: string;
-      label: string;
-      match: (ch: string) => boolean;
-    }> = [
-      { id: '09', label: '0 – 9', match: (ch) => !/^[A-Z]/.test(ch) },
-      { id: 'af', label: 'A – F', match: (ch) => ch >= 'A' && ch <= 'F' },
-      { id: 'gm', label: 'G – M', match: (ch) => ch >= 'G' && ch <= 'M' },
-      { id: 'ns', label: 'N – S', match: (ch) => ch >= 'N' && ch <= 'S' },
-      { id: 'tz', label: 'T – Z', match: (ch) => ch >= 'T' && ch <= 'Z' },
-    ];
-
-    return ranges
-      .map((r) => {
-        const items = sortedAlpha.filter((b) => {
-          const first = (b.title.trim()[0] || '').toUpperCase();
-          return r.match(first);
-        });
-        if (items.length === 0) return null;
-        return {
-          key: `alpha-${r.id}`,
-          title: `${r.label} (${items.length})`,
-          subtitle: `${items.length} waiting`,
-          actionLabel: 'Pick Group',
-          items,
-        };
-      })
-      .filter((g): g is BacklogGroup => Boolean(g));
-  }, [bookSizeMode, filteredPickable, groupBy, openSlotCount, sheetCfg.capacity]);
-
   const progressPct =
     openSlotCount > 0 ? Math.min(100, Math.round((sheetBooks.length / openSlotCount) * 100)) : 0;
   const overflowCount = Math.max(0, selectedBooks.length - openSlotCount);
-  const isSearching = searchQuery.trim().length > 0;
 
   return (
     <div className="space-y-4">
@@ -230,7 +158,7 @@ export const CraftStepPick: React.FC<CraftStepPickProps> = ({
           <button
             type="button"
             disabled={queuedBooks.length === 0 || sheetBooks.length >= openSlotCount}
-            onClick={() => fillOpenSlots(queuedBooks.map((b) => b.id))}
+            onClick={() => fillOpenSlots(sortedBooks.map((b) => b.id))}
             className="min-h-[44px] flex-1 rounded-full px-3.5 text-xs font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-45"
             style={{ backgroundColor: 'var(--accent-primary)' }}
           >
@@ -279,9 +207,7 @@ export const CraftStepPick: React.FC<CraftStepPickProps> = ({
               sheet.
             </span>
           ) : (
-            <>
-              Tap <strong>Add</strong> beside any book to place on this sheet.
-            </>
+            'Tap any cover below to place on this sheet.'
           )}
         </p>
       </section>
@@ -305,14 +231,17 @@ export const CraftStepPick: React.FC<CraftStepPickProps> = ({
         </button>
       )}
 
-      {/* Search + Grouping Select + Accordion Groups OR Empty State */}
+      {/* Search + Sort Select + 3-Column Cover Grid OR Empty State */}
       {pickableBooks.length > 0 ? (
         <div className="space-y-3">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
             <input
               type="search"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setVisibleCount(12);
+              }}
               placeholder={`Search ${pickableBooks.length} waiting...`}
               aria-label="Search waiting books"
               className="min-h-[44px] w-full min-w-0 rounded-xl border px-3 text-[13.5px]"
@@ -324,11 +253,11 @@ export const CraftStepPick: React.FC<CraftStepPickProps> = ({
             />
 
             <select
-              aria-label="Group waiting books by"
-              value={groupBy}
+              aria-label="Sort waiting books"
+              value={sortBy}
               onChange={(e) => {
-                setGroupBy(e.target.value as BacklogGroupMode);
-                setOpenGroupKeys({});
+                setSortBy(e.target.value as BacklogSortMode);
+                setVisibleCount(12);
               }}
               className="min-h-[44px] shrink-0 rounded-xl border px-2.5 text-xs font-semibold"
               style={{
@@ -337,156 +266,110 @@ export const CraftStepPick: React.FC<CraftStepPickProps> = ({
                 color: 'var(--ink-primary)',
               }}
             >
-              <option value="batches">Sheet Batches</option>
-              <option value="size">Blank Size</option>
+              <option value="newest">Newest</option>
               <option value="rating">Favorites</option>
               <option value="alpha">A – Z</option>
+              <option value="size">Blank Size</option>
             </select>
           </div>
 
-          {groups.length > 0 ? (
-            <div className="studio-accordion space-y-2.5">
-              {groups.map((group, idx) => {
-                const pickedInGroup = group.items.filter((b) =>
-                  selectedPrintIds.includes(b.id)
-                ).length;
-                const storedOpen = openGroupKeys[group.key];
-                const isOpen = isSearching || (storedOpen !== undefined ? storedOpen : idx === 0);
-
-                return (
-                  <details
-                    key={group.key}
-                    open={isOpen}
-                    onToggle={(e) => {
-                      if (isSearching) return;
-                      const nextOpen = e.currentTarget.open;
-                      setOpenGroupKeys((prev) =>
-                        prev[group.key] === nextOpen ? prev : { ...prev, [group.key]: nextOpen }
-                      );
-                    }}
-                    className="rounded-2xl border overflow-hidden"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      borderColor: 'var(--border-hairline)',
-                    }}
-                  >
-                    <summary
-                      className="min-h-[48px] px-3.5 py-2.5 font-serif-editorial text-[15px] font-semibold"
-                      style={{ color: 'var(--ink-primary)' }}
+          {visibleBooks.length > 0 ? (
+            <div className="space-y-3">
+              <div className="grid grid-cols-3 gap-2.5">
+                {visibleBooks.map((book) => {
+                  const isSelected = selectedPrintIds.includes(book.id);
+                  const blankLabel =
+                    PLAIN_TIER_LABELS[getEffectiveTier(book.thicknessTier, bookSizeMode)];
+                  return (
+                    <button
+                      key={book.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => togglePrintSelection(book.id)}
+                      className="flex min-h-[44px] flex-col gap-1.5 rounded-xl border-[1.5px] p-1.5 text-left transition-all active:scale-[0.98]"
+                      style={{
+                        backgroundColor: isSelected
+                          ? 'var(--accent-sage-soft)'
+                          : 'var(--bg-surface)',
+                        borderColor: isSelected
+                          ? 'var(--accent-sage)'
+                          : 'var(--border-hairline)',
+                      }}
                     >
-                      <span className="truncate">{group.title}</span>
-                      {pickedInGroup > 0 && (
-                        <span
-                          className="font-mono-stamp ml-auto shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-                          style={{
-                            backgroundColor: 'var(--accent-sage-soft)',
-                            color: 'var(--accent-sage-ink)',
-                          }}
-                        >
-                          {pickedInGroup} picked
-                        </span>
-                      )}
-                    </summary>
+                      <div
+                        className="relative aspect-[2/3] w-full overflow-hidden rounded-lg border"
+                        style={{ borderColor: 'rgba(36, 31, 28, 0.16)' }}
+                      >
+                        <div className="flex h-full w-full">
+                          <div
+                            className="h-full w-[8px] shrink-0"
+                            style={{ backgroundColor: book.spineColor }}
+                            aria-hidden="true"
+                          />
+                          <div className="h-full w-px shrink-0 bg-white/35" aria-hidden="true" />
+                          <div className="h-full flex-1 overflow-hidden">
+                            <BookCoverArt
+                              title={book.title}
+                              author={book.author}
+                              paletteSwatches={book.paletteSwatches}
+                              coverAccent={book.coverAccent}
+                              coverPattern={book.coverPattern}
+                              coverMode={book.coverMode}
+                              publisherCoverUrl={book.publisherCoverUrl}
+                              customCoverUrl={book.customCoverUrl}
+                              compact
+                              className="h-full w-full"
+                            />
+                          </div>
+                        </div>
 
-                    <div className="px-3 pb-3 space-y-2.5">
-                      <div className="flex items-center justify-between gap-2 pt-0.5">
-                        <span className="text-xs" style={{ color: 'var(--ink-secondary)' }}>
-                          {group.subtitle}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => fillOpenSlots(group.items.map((b) => b.id))}
-                          className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full border px-3.5 text-xs font-semibold transition-colors active:scale-[0.98]"
-                          style={{
-                            backgroundColor: 'var(--accent-sage-soft)',
-                            borderColor: 'rgba(94, 114, 97, 0.35)',
-                            color: 'var(--accent-sage-ink)',
-                          }}
-                        >
-                          {group.actionLabel}
-                        </button>
+                        {isSelected && (
+                          <span
+                            className="absolute top-1.5 right-1.5 flex h-[22px] w-[22px] items-center justify-center rounded-full text-white shadow-sm"
+                            style={{ backgroundColor: 'var(--accent-sage)' }}
+                            aria-hidden="true"
+                          >
+                            <Check className="h-3.5 w-3.5" strokeWidth={2.8} />
+                          </span>
+                        )}
                       </div>
 
-                      <div className="space-y-2">
-                        {group.items.map((book) => {
-                          const isSelected = selectedPrintIds.includes(book.id);
-                          const blankLabel = formatPlainBlankLabel(
-                            book.thicknessTier,
-                            bookSizeMode
-                          );
-                          return (
-                            <div
-                              key={book.id}
-                              className="flex min-h-[76px] items-center justify-between gap-3 rounded-2xl border px-3 py-2.5 transition-colors"
-                              style={{
-                                backgroundColor: isSelected
-                                  ? 'var(--accent-sage-soft)'
-                                  : 'var(--bg-canvas)',
-                                borderColor: isSelected
-                                  ? 'var(--accent-sage)'
-                                  : 'var(--border-hairline)',
-                              }}
-                            >
-                              <div className="flex min-w-0 flex-1 items-center gap-3">
-                                <MiniSpineCoverThumb book={book} />
-                                <div className="min-w-0 flex-1">
-                                  <p
-                                    className="font-serif-editorial truncate text-[14.5px] font-semibold leading-snug"
-                                    style={{ color: 'var(--ink-primary)' }}
-                                  >
-                                    {book.title}
-                                  </p>
-                                  <p
-                                    className="truncate text-xs leading-snug"
-                                    style={{ color: 'var(--ink-secondary)' }}
-                                  >
-                                    {book.author} · {book.rating.toFixed(1)}★
-                                  </p>
-                                  <p
-                                    className="font-mono-stamp mt-0.5 text-[11px] leading-none"
-                                    style={{
-                                      color: isSelected
-                                        ? 'var(--accent-sage-ink)'
-                                        : 'var(--ink-secondary)',
-                                    }}
-                                  >
-                                    {blankLabel}
-                                  </p>
-                                </div>
-                              </div>
+                      <span
+                        className="font-serif-editorial line-clamp-2 text-[11.5px] font-semibold leading-tight"
+                        style={{ color: 'var(--ink-primary)' }}
+                      >
+                        {book.title}
+                      </span>
 
-                              <button
-                                type="button"
-                                aria-pressed={isSelected}
-                                onClick={() => togglePrintSelection(book.id)}
-                                className="inline-flex min-h-[48px] min-w-[88px] shrink-0 items-center justify-center gap-1 rounded-xl border px-3 text-[13px] font-bold transition-transform active:scale-[0.97]"
-                                style={{
-                                  backgroundColor: isSelected
-                                    ? 'var(--accent-sage)'
-                                    : 'var(--bg-surface)',
-                                  borderColor: isSelected
-                                    ? 'var(--accent-sage)'
-                                    : 'var(--border-hairline)',
-                                  color: isSelected ? '#FFFDF9' : 'var(--ink-primary)',
-                                }}
-                              >
-                                {isSelected ? (
-                                  <>
-                                    <span>Added</span>
-                                    <Check className="h-4 w-4" strokeWidth={2.8} aria-hidden="true" />
-                                  </>
-                                ) : (
-                                  <span>Add</span>
-                                )}
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </details>
-                );
-              })}
+                      <span
+                        className="font-mono-stamp truncate text-[10px] leading-none"
+                        style={{
+                          color: isSelected
+                            ? 'var(--accent-sage-ink)'
+                            : 'var(--ink-secondary)',
+                        }}
+                      >
+                        {blankLabel}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {remainingCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((prev) => prev + 12)}
+                  className="flex min-h-[44px] w-full items-center justify-center rounded-2xl border px-4 text-xs font-semibold transition-colors hover:bg-[#FFFDF9] active:scale-[0.98]"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-hairline)',
+                    color: 'var(--ink-primary)',
+                  }}
+                >
+                  Show 12 More ({remainingCount} left)
+                </button>
+              )}
             </div>
           ) : (
             <div
@@ -501,7 +384,10 @@ export const CraftStepPick: React.FC<CraftStepPickProps> = ({
               </p>
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
+                onClick={() => {
+                  setSearchQuery('');
+                  setVisibleCount(12);
+                }}
                 className="inline-flex min-h-[44px] items-center justify-center rounded-xl border px-4 text-xs font-semibold"
                 style={{
                   backgroundColor: 'var(--bg-canvas)',

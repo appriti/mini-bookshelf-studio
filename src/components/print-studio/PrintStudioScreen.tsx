@@ -183,7 +183,6 @@ export const PrintStudioScreen: React.FC = () => {
             queuedBooks={queuedBooks}
             overflowCount={Math.max(0, selectedBooks.length - openSlotCount)}
             onCustomizeBook={(book) => setCustomizingBookId(book.id)}
-            onOpenPaperSheet={() => setPaperSheetOpen(true)}
           />
         )}
 

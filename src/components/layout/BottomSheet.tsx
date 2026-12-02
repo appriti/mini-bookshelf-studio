@@ -8,6 +8,7 @@ interface BottomSheetProps {
   title: string;
   subtitle?: string;
   variant?: 'sheet' | 'center';
+  headerAlign?: 'left' | 'center';
   dismissible?: boolean;
   pinnedTop?: React.ReactNode;
   stickyFooter?: React.ReactNode;
@@ -20,6 +21,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   title,
   subtitle,
   variant = 'sheet',
+  headerAlign = 'left',
   dismissible = true,
   pinnedTop,
   stickyFooter,
@@ -94,6 +96,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   }, [dismissible]);
 
   const closedByProp = { closedby: dismissible ? 'any' : 'none' } as Record<string, string>;
+  const isCenteredHeader = headerAlign === 'center' && !dismissible;
 
   return (
     <dialog
@@ -113,10 +116,12 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       )}
 
       <div
-        className="flex items-start justify-between gap-3 px-5 pt-3 pb-3 shrink-0 border-b"
+        className={`flex items-start gap-3 px-5 pt-3 pb-3 shrink-0 border-b ${
+          isCenteredHeader ? 'justify-center text-center' : 'justify-between'
+        }`}
         style={{ borderColor: 'var(--border-hairline)' }}
       >
-        <div className="min-w-0">
+        <div className={isCenteredHeader ? 'min-w-0 w-full text-center' : 'min-w-0'}>
           <h1
             id={titleId}
             className="font-serif-editorial text-[19px] font-semibold leading-snug"

@@ -70,14 +70,21 @@ interface PaperModePillProps {
 }
 
 export const PaperModePill: React.FC<PaperModePillProps> = ({ mode, onClick }) => {
-  const { printQuality } = useStudio();
+  const { printQuality, labelFinish } = useStudio();
   const cfg = SHEET_CONFIGS[mode];
-  const qualityShort = printQuality === 'best' ? 'Best' : 'Normal';
+  const detailShort =
+    labelFinish === 'matte'
+      ? 'Matte'
+      : labelFinish === 'glossy'
+        ? 'Glossy'
+        : printQuality === 'best'
+          ? 'Best'
+          : 'Normal';
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={`Paper and quality: ${cfg.plainLabel}, ${qualityShort}. Change paper or quality`}
+      aria-label={`Paper and quality: ${cfg.plainLabel}, ${detailShort}. Change paper or quality`}
       className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors hover:bg-[#F2E2DA]/40 active:scale-[0.98]"
       style={{
         backgroundColor: 'var(--bg-surface)',
@@ -87,7 +94,7 @@ export const PaperModePill: React.FC<PaperModePillProps> = ({ mode, onClick }) =
     >
       <PaperFormatIcon mode={mode} active size="sm" />
       <span>
-        {cfg.shortPlainLabel} · {qualityShort}
+        {cfg.shortPlainLabel} · {detailShort}
       </span>
       <ChevronDown className="h-3.5 w-3.5" style={{ color: 'var(--ink-secondary)' }} aria-hidden="true" />
     </button>
