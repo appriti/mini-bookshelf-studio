@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Plus, Sparkles } from 'lucide-react';
+import { Check, Plus, RefreshCw, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useStudio } from '../../state/StudioContext';
 import type { Book, ThicknessTier } from '../../types/book';
@@ -67,11 +67,13 @@ export const CraftStepPick: React.FC<CraftStepPickProps> = ({
   const navigate = useNavigate();
   const {
     sheetMode,
+    usedSlots,
     openSlotCount,
     selectedPrintIds,
     togglePrintSelection,
     fillOpenSlots,
     clearPrintSelection,
+    resetLetterSheet,
     bookSizeMode,
     nfcEnabled,
     setCraftStep,
@@ -127,6 +129,11 @@ export const CraftStepPick: React.FC<CraftStepPickProps> = ({
   const remainingCount = Math.max(0, sortedBooks.length - visibleBooks.length);
 
   const sheetCfg = SHEET_CONFIGS[sheetMode];
+  const activeUsedCount =
+    sheetMode === '4x6'
+      ? 0
+      : usedSlots.filter((idx) => idx >= 0 && idx < sheetCfg.capacity).length;
+  const isSheetFull = sheetMode !== '4x6' && openSlotCount === 0;
   const progressPct =
     openSlotCount > 0 ? Math.min(100, Math.round((sheetBooks.length / openSlotCount) * 100)) : 0;
   const overflowCount = Math.max(0, selectedBooks.length - openSlotCount);
@@ -142,28 +149,65 @@ export const CraftStepPick: React.FC<CraftStepPickProps> = ({
           borderColor: 'var(--border-hairline)',
         }}
       >
-        <div className="min-w-0 space-y-0.5">
-          <p className="truncate text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-            Active paper: {sheetCfg.plainLabel}
-          </p>
-          <h2
-            className="font-serif-editorial truncate text-[18px] font-semibold leading-snug"
-            style={{ color: 'var(--ink-primary)' }}
-          >
-            {sheetBooks.length} of {openSlotCount} spots picked
-          </h2>
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 space-y-0.5">
+            <p className="truncate text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+              Active paper: {sheetCfg.plainLabel}
+              {!isSheetFull && activeUsedCount > 0 ? ` · ${activeUsedCount} peeled` : ''}
+            </p>
+            <h2
+              className="font-serif-editorial truncate text-[18px] font-semibold leading-snug"
+              style={{ color: 'var(--ink-primary)' }}
+            >
+              {isSheetFull
+                ? 'Current sheet is full'
+                : `${sheetBooks.length} of ${openSlotCount} spots picked`}
+            </h2>
+          </div>
+
+          {!isSheetFull && activeUsedCount > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                void resetLetterSheet();
+              }}
+              className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-semibold transition-colors hover:bg-[#F6F2E9] active:scale-[0.98]"
+              style={{
+                backgroundColor: 'var(--bg-canvas)',
+                borderColor: 'var(--border-hairline)',
+                color: 'var(--ink-secondary)',
+              }}
+            >
+              <RefreshCw className="h-3 w-3" aria-hidden="true" />
+              <span>Fresh Sheet</span>
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={queuedBooks.length === 0 || sheetBooks.length >= openSlotCount}
-            onClick={() => fillOpenSlots(sortedBooks.map((b) => b.id))}
-            className="min-h-[44px] flex-1 rounded-full px-3.5 text-xs font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-45"
-            style={{ backgroundColor: 'var(--accent-primary)' }}
-          >
-            Fill This Sheet
-          </button>
+          {isSheetFull ? (
+            <button
+              type="button"
+              onClick={() => {
+                void resetLetterSheet();
+              }}
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-white transition-transform active:scale-[0.98]"
+              style={{ backgroundColor: 'var(--accent-primary)' }}
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Load Fresh Sheet</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={queuedBooks.length === 0 || sheetBooks.length >= openSlotCount}
+              onClick={() => fillOpenSlots(sortedBooks.map((b) => b.id))}
+              className="min-h-[44px] flex-1 rounded-full px-3.5 text-xs font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-45"
+              style={{ backgroundColor: 'var(--accent-primary)' }}
+            >
+              Fill This Sheet
+            </button>
+          )}
           <button
             type="button"
             disabled={selectedBooks.length === 0}
@@ -198,10 +242,16 @@ export const CraftStepPick: React.FC<CraftStepPickProps> = ({
         </div>
 
         <p
-          className="min-h-[18px] truncate text-xs leading-[18px]"
+          className={
+            isSheetFull
+              ? 'min-h-[18px] text-xs leading-[18px]'
+              : 'min-h-[18px] truncate text-xs leading-[18px]'
+          }
           style={{ color: 'var(--ink-secondary)' }}
         >
-          {overflowCount > 0 ? (
+          {isSheetFull ? (
+            `All ${sheetCfg.capacity} spots on this sheet are used — load a fresh sheet before picking covers.`
+          ) : overflowCount > 0 ? (
             <span style={{ color: 'var(--accent-primary)', fontWeight: 600 }}>
               {overflowCount} extra book{overflowCount === 1 ? '' : 's'} waiting for your next
               sheet.

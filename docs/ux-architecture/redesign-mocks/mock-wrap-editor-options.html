@@ -1,0 +1,2778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ex Libris Studio — Mobile Full Wrap Editor Layout Options</title>
+  <style>
+    :root {
+      --bs-canvas: #F6F2E9;
+      --bs-surface: #FFFDF9;
+      --bs-ledge: #E5DCCB;
+      --bs-ink: #241F1C;
+      --bs-ink-muted: #6B6259;
+      --bs-terracotta: #B85D3B;
+      --bs-terracotta-soft: #F2E2DA;
+      --bs-sage: #5E7261;
+      --bs-sage-soft: #EDF3EE;
+      --bs-border: #E6DFD3;
+
+      --bs-font-serif: "Fraunces", Georgia, Cambria, "Times New Roman", serif;
+      --bs-font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --bs-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+      --bs-shadow-sm: 0 2px 10px rgba(36, 31, 28, 0.05);
+      --bs-shadow-md: 0 14px 36px rgba(36, 31, 28, 0.11);
+      --bs-radius-lg: 20px;
+      --bs-radius-md: 14px;
+      --bs-radius-pill: 9999px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bs-canvas);
+      color: var(--bs-ink);
+      font-family: var(--bs-font-sans);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    :where(button, input, textarea, select, [tabindex]):focus-visible {
+      outline: 2px solid var(--bs-ink);
+      outline-offset: 2px;
+    }
+
+    h1, h2, h3 {
+      margin: 0;
+      font-family: var(--bs-font-serif);
+      color: var(--bs-ink);
+    }
+
+    p {
+      margin: 0;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    /* Sticky Top Gallery Header */
+    .gallery-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 253, 249, 0.94);
+      border-bottom: 1px solid var(--bs-border);
+      backdrop-filter: blur(10px);
+    }
+
+    .header-inner {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .eyebrow-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: var(--bs-radius-pill);
+      border: 1px solid var(--bs-border);
+      background: var(--bs-canvas);
+      font-family: var(--bs-font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--bs-ink-muted);
+    }
+
+    .pill.terracotta {
+      background: var(--bs-terracotta-soft);
+      border-color: rgba(184, 93, 59, 0.35);
+      color: var(--bs-terracotta);
+    }
+
+    .pill.sage {
+      background: var(--bs-sage-soft);
+      border-color: rgba(94, 114, 97, 0.35);
+      color: var(--bs-sage);
+    }
+
+    .page-title {
+      font-size: clamp(1.2rem, 1.8vw, 1.55rem);
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+
+    .page-subtitle {
+      margin-top: 3px;
+      font-size: 13px;
+      color: var(--bs-ink-muted);
+      max-width: 72ch;
+    }
+
+    /* Gallery Mode Switcher */
+    .view-switcher {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 14px;
+      border: 1px solid var(--bs-border);
+      background: var(--bs-canvas);
+    }
+
+    .view-btn {
+      border: none;
+      background: transparent;
+      color: var(--bs-ink-muted);
+      font-size: 12px;
+      font-weight: 600;
+      min-height: 40px;
+      padding: 0 13px;
+      border-radius: 10px;
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+
+    .view-btn:hover {
+      color: var(--bs-ink);
+      background: rgba(255, 253, 249, 0.7);
+    }
+
+    .view-btn[aria-pressed="true"] {
+      background: var(--bs-terracotta);
+      color: #FFFDF9;
+      box-shadow: 0 2px 8px rgba(184, 93, 59, 0.25);
+    }
+
+    /* Main Layout */
+    .main-wrap {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 20px 20px 44px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Baseline Context Strip */
+    .baseline-banner {
+      background: var(--bs-surface);
+      border: 1px solid var(--bs-border);
+      border-radius: var(--bs-radius-md);
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: var(--bs-shadow-sm);
+    }
+
+    .baseline-copy {
+      font-size: 12.5px;
+      color: var(--bs-ink-muted);
+    }
+
+    .baseline-copy strong {
+      color: var(--bs-ink);
+    }
+
+    .baseline-meters {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--bs-font-mono);
+      font-size: 11px;
+    }
+
+    /* Responsive 3-Up / Focus Grid */
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px;
+      align-items: start;
+    }
+
+    .options-grid[data-focus="a"] .option-col:not([data-option="a"]),
+    .options-grid[data-focus="b"] .option-col:not([data-option="b"]),
+    .options-grid[data-focus="c"] .option-col:not([data-option="c"]) {
+      display: none;
+    }
+
+    .options-grid[data-focus="a"],
+    .options-grid[data-focus="b"],
+    .options-grid[data-focus="c"] {
+      grid-template-columns: minmax(0, 520px);
+      justify-content: center;
+    }
+
+    @media (max-width: 1340px) {
+      .options-grid:not([data-focus="a"]):not([data-focus="b"]):not([data-focus="c"]) {
+        grid-template-columns: repeat(auto-fit, minmax(390px, 1fr));
+      }
+    }
+
+    @media (max-width: 440px) {
+      .main-wrap {
+        padding: 12px 10px 36px;
+      }
+      .options-grid {
+        grid-template-columns: 1fr !important;
+      }
+    }
+
+    .option-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .option-heading {
+      width: 100%;
+      max-width: 414px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .option-heading h2 {
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+
+    .option-heading .tag-label {
+      font-family: var(--bs-font-mono);
+      font-size: 11px;
+      color: var(--bs-terracotta);
+      font-weight: 600;
+    }
+
+    /* Phone Bezel (Exact 390 x 844 internal viewport) */
+    .phone-bezel {
+      width: 414px;
+      max-width: 100%;
+      padding: 12px;
+      border-radius: 42px;
+      background: #241F1C;
+      box-shadow: var(--bs-shadow-md), inset 0 0 0 2px #3E3631;
+      display: flex;
+      justify-content: center;
+    }
+
+    .phone-viewport {
+      width: 390px;
+      height: 844px;
+      border-radius: 30px;
+      overflow: hidden;
+      position: relative;
+      background: var(--bs-canvas);
+      display: flex;
+      flex-direction: column;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    @media (max-width: 430px) {
+      .phone-bezel {
+        padding: 6px;
+        border-radius: 32px;
+      }
+      .phone-viewport {
+        width: 100%;
+        min-width: 340px;
+      }
+    }
+
+    /* Comparison Card below each phone */
+    .compare-card {
+      width: 100%;
+      max-width: 414px;
+      background: var(--bs-surface);
+      border: 1px solid var(--bs-border);
+      border-radius: var(--bs-radius-lg);
+      padding: 16px;
+      box-shadow: var(--bs-shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .height-gain-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--bs-border);
+    }
+
+    .height-metric {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .height-metric .num {
+      font-family: var(--bs-font-serif);
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--bs-ink);
+      line-height: 1.1;
+    }
+
+    .height-metric .caption {
+      font-size: 11px;
+      color: var(--bs-ink-muted);
+    }
+
+    .gain-badge {
+      padding: 4px 10px;
+      border-radius: var(--bs-radius-pill);
+      background: var(--bs-sage-soft);
+      border: 1px solid rgba(94, 114, 97, 0.3);
+      color: var(--bs-sage);
+      font-family: var(--bs-font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .height-bar-track {
+      height: 8px;
+      border-radius: var(--bs-radius-pill);
+      background: var(--bs-canvas);
+      border: 1px solid var(--bs-border);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .height-bar-baseline {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 25.5%; /* 215 / 844 */
+      background: rgba(36, 31, 28, 0.2);
+      z-index: 2;
+    }
+
+    .height-bar-fill {
+      height: 100%;
+      border-radius: var(--bs-radius-pill);
+      background: var(--bs-terracotta);
+    }
+
+    .compare-lists {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      font-size: 12.5px;
+    }
+
+    .compare-list-block h4 {
+      margin: 0 0 4px;
+      font-family: var(--bs-font-mono);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--bs-ink-muted);
+    }
+
+    .compare-list-block ul {
+      margin: 0;
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      color: var(--bs-ink);
+    }
+
+    /* =====================================================================
+       SHARED MOBILE APP SHELL & WRAP CONTROLS (INSIDE 390x844 FRAMES)
+       ===================================================================== */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      width: 100%;
+      background: var(--bs-surface);
+      color: var(--bs-ink);
+      position: relative;
+    }
+
+    .app-shell.sheet-mode {
+      background: rgba(36, 31, 28, 0.42);
+      justify-content: flex-end;
+    }
+
+    .tall-sheet {
+      height: 96%;
+      width: 100%;
+      background: var(--bs-surface);
+      border-top-left-radius: 24px;
+      border-top-right-radius: 24px;
+      box-shadow: 0 -10px 30px rgba(36, 31, 28, 0.18);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .sheet-grabber-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 7px 0 2px;
+      flex-shrink: 0;
+    }
+
+    .sheet-grabber {
+      width: 36px;
+      height: 4px;
+      border-radius: 99px;
+      background: var(--bs-ledge);
+    }
+
+    /* Compact Top Bar */
+    .compact-topbar {
+      height: 54px;
+      padding: 0 12px;
+      border-bottom: 1px solid var(--bs-border);
+      background: var(--bs-surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--bs-border);
+      background: var(--bs-canvas);
+      color: var(--bs-ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .icon-btn:hover {
+      background: var(--bs-terracotta-soft);
+    }
+
+    .topbar-center {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .topbar-title-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      max-width: 100%;
+    }
+
+    .topbar-title {
+      font-family: var(--bs-font-serif);
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 155px;
+    }
+
+    .book-stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      margin-top: 1px;
+      font-family: var(--bs-font-mono);
+      font-size: 10px;
+      color: var(--bs-ink-muted);
+    }
+
+    .step-mini-btn {
+      width: 18px;
+      height: 18px;
+      border-radius: 99px;
+      border: 1px solid var(--bs-border);
+      background: var(--bs-canvas);
+      color: var(--bs-ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      font-size: 10px;
+      line-height: 1;
+    }
+
+    .save-pill-btn {
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 12px;
+      border: none;
+      background: var(--bs-terracotta);
+      color: #FFFDF9;
+      font-size: 12px;
+      font-weight: 600;
+      flex-shrink: 0;
+      transition: transform 0.12s ease, background-color 0.15s ease;
+    }
+
+    .save-pill-btn:active {
+      transform: scale(0.96);
+    }
+
+    .save-pill-btn.saved {
+      background: var(--bs-sage);
+    }
+
+    /* Interactive Flat Wrap Preview (Back -> Spine -> Front) */
+    .wrap-stage {
+      background: var(--bs-canvas);
+      border-bottom: 1px solid var(--bs-border);
+      padding: 10px 14px 9px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .wrap-bleed-frame {
+      width: 244px;
+      padding: 5px;
+      border-radius: 8px;
+      border: 1px dashed rgba(184, 93, 59, 0.45);
+      transition: background-color 0.2s ease;
+    }
+
+    .wrap-bleed-frame.large {
+      width: 282px;
+      padding: 6px;
+    }
+
+    .flat-wrap-3up {
+      width: 100%;
+      aspect-ratio: 3 / 2;
+      display: flex;
+      border-radius: 4px;
+      overflow: hidden;
+      box-shadow: 0 6px 16px rgba(36, 31, 28, 0.18);
+      position: relative;
+      background: #2C4A3E;
+    }
+
+    .wrap-panel-btn {
+      border: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      text-align: left;
+      transition: width 0.22s ease, filter 0.15s ease;
+      overflow: hidden;
+    }
+
+    .wrap-panel-btn.is-active-panel::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 2px solid #FFFDF9;
+      box-shadow: inset 0 0 0 1.5px var(--bs-terracotta);
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .wrap-panel-btn:hover {
+      filter: brightness(1.04);
+    }
+
+    .crease-line {
+      width: 1px;
+      flex-shrink: 0;
+      opacity: 0.22;
+      z-index: 3;
+    }
+
+    /* Back Cover Art inside Wrap */
+    .back-panel-inner {
+      width: 100%;
+      height: 100%;
+      padding: 7px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .back-genre {
+      font-family: var(--bs-font-mono);
+      font-size: 5.5px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      opacity: 0.78;
+    }
+
+    .back-quote-text {
+      font-family: var(--bs-font-serif);
+      font-style: italic;
+      font-size: 6.8px;
+      line-height: 1.28;
+      display: -webkit-box;
+      -webkit-line-clamp: 5;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      margin: 3px 0 auto;
+    }
+
+    .back-meta-foot {
+      display: flex;
+      justify-content: space-between;
+      border-top: 1px solid currentColor;
+      padding-top: 3px;
+      opacity: 0.75;
+      font-family: var(--bs-font-mono);
+      font-size: 5px;
+    }
+
+    .back-bookplate-box {
+      flex: 1;
+      border: 1px solid currentColor;
+      padding: 5px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+      opacity: 0.92;
+    }
+
+    .back-minimal-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      text-align: center;
+    }
+
+    .mini-barcode {
+      display: flex;
+      justify-content: center;
+      margin-top: 3px;
+    }
+
+    /* Spine Art inside Wrap */
+    .spine-panel-inner {
+      width: 100%;
+      height: 100%;
+      padding: 6px 2px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: inset 2px 0 3px rgba(255, 255, 255, 0.14), inset -2px 0 3px rgba(0, 0, 0, 0.16);
+    }
+
+    .spine-band {
+      width: 60%;
+      height: 1.5px;
+      border-radius: 99px;
+      opacity: 0.45;
+    }
+
+    .spine-title-vertical {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      max-height: 104px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      letter-spacing: 0.02em;
+      line-height: 1;
+      text-align: center;
+    }
+
+    .spine-title-vertical.style-classic-serif {
+      font-family: var(--bs-font-serif);
+      font-weight: 600;
+      font-size: 7.5px;
+    }
+
+    .spine-title-vertical.style-modern-bold {
+      font-family: var(--bs-font-sans);
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 6.8px;
+      letter-spacing: 0.06em;
+    }
+
+    .spine-title-vertical.style-minimalist-clean {
+      font-family: var(--bs-font-sans);
+      font-weight: 500;
+      font-size: 7px;
+    }
+
+    .spine-title-vertical.layout-fit {
+      font-size: 6.8px;
+    }
+
+    .spine-title-vertical.layout-stacked {
+      white-space: normal;
+      line-height: 1.05;
+      max-width: 16px;
+      font-size: 6px;
+    }
+
+    .spine-year {
+      font-family: var(--bs-font-mono);
+      font-size: 5.5px;
+      opacity: 0.82;
+      line-height: 1;
+    }
+
+    /* Front Cover Art inside Wrap */
+    .front-panel-inner {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 8px 7px;
+      overflow: hidden;
+    }
+
+    .front-publisher-badge {
+      position: relative;
+      z-index: 2;
+      align-self: flex-start;
+      font-family: var(--bs-font-mono);
+      font-size: 5px;
+      padding: 1.5px 4px;
+      border-radius: 3px;
+      background: rgba(255, 253, 249, 0.88);
+      color: #241F1C;
+      letter-spacing: 0.06em;
+    }
+
+    .front-title-block {
+      position: relative;
+      z-index: 2;
+    }
+
+    .front-cover-title {
+      font-family: var(--bs-font-serif);
+      font-size: 8.5px;
+      font-weight: 600;
+      line-height: 1.15;
+    }
+
+    .front-cover-author {
+      margin-top: 2px;
+      font-size: 5.8px;
+      opacity: 0.85;
+    }
+
+    .stage-caption-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--bs-font-mono);
+      font-size: 9.5px;
+      color: var(--bs-ink-muted);
+    }
+
+    .panel-order-chips {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .panel-chip {
+      border: 1px solid var(--bs-border);
+      background: var(--bs-surface);
+      color: var(--bs-ink-muted);
+      border-radius: 99px;
+      padding: 1px 7px;
+      font-family: var(--bs-font-mono);
+      font-size: 9px;
+      font-weight: 600;
+    }
+
+    .panel-chip.active {
+      background: var(--bs-terracotta-soft);
+      border-color: rgba(184, 93, 59, 0.45);
+      color: var(--bs-terracotta);
+    }
+
+    /* Segmented Tabs (Options A & C) */
+    .tabs-bar-wrap {
+      padding: 8px 14px 6px;
+      background: var(--bs-surface);
+      flex-shrink: 0;
+    }
+
+    .segmented-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 4px;
+      border-radius: 14px;
+      border: 1px solid var(--bs-border);
+      background: var(--bs-canvas);
+    }
+
+    .seg-tab-btn {
+      position: relative;
+      min-height: 36px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--bs-ink-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+
+    .seg-tab-btn[aria-selected="true"] {
+      background: var(--bs-surface);
+      color: var(--bs-terracotta);
+      box-shadow: 0 1px 3px rgba(36, 31, 28, 0.08);
+    }
+
+    .seg-tab-btn[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      bottom: 3px;
+      left: 14px;
+      right: 14px;
+      height: 2px;
+      border-radius: 99px;
+      background: var(--bs-terracotta);
+    }
+
+    /* Scrollable Controls Body */
+    .controls-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 14px 18px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--bs-ledge) transparent;
+    }
+
+    .controls-section {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .field-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .field-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--bs-ink-muted);
+    }
+
+    .field-meta {
+      font-family: var(--bs-font-mono);
+      font-size: 10px;
+      color: var(--bs-ink-muted);
+    }
+
+    /* Swatches Row */
+    .swatches-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .swatch-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 99px;
+      border: 2px solid var(--bs-border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      transition: transform 0.12s ease;
+    }
+
+    .swatch-btn:active {
+      transform: scale(0.93);
+    }
+
+    .swatch-btn[aria-pressed="true"] {
+      border-color: var(--bs-terracotta);
+      box-shadow: 0 0 0 2px var(--bs-terracotta-soft);
+    }
+
+    .swatch-check {
+      width: 16px;
+      height: 16px;
+      border-radius: 99px;
+      background: rgba(255, 253, 249, 0.94);
+      color: var(--bs-ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .custom-color-label {
+      width: 38px;
+      height: 38px;
+      border-radius: 99px;
+      border: 1.5px dashed var(--bs-ink-muted);
+      background: var(--bs-canvas);
+      color: var(--bs-ink-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .custom-color-input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Option Grids */
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .choice-card {
+      border: 1px solid var(--bs-border);
+      background: var(--bs-canvas);
+      border-radius: 12px;
+      padding: 8px 7px;
+      text-align: left;
+      min-height: 48px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .choice-card.centered {
+      text-align: center;
+      align-items: center;
+    }
+
+    .choice-card[aria-pressed="true"] {
+      background: var(--bs-terracotta-soft);
+      border-color: var(--bs-terracotta);
+    }
+
+    .choice-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--bs-ink);
+      line-height: 1.2;
+    }
+
+    .choice-sub {
+      margin-top: 2px;
+      font-size: 9.5px;
+      color: var(--bs-ink-muted);
+      line-height: 1.2;
+    }
+
+    /* Back Cover Quote Box */
+    .warm-box {
+      background: var(--bs-canvas);
+      border: 1px solid var(--bs-border);
+      border-radius: 14px;
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .quote-textarea {
+      width: 100%;
+      min-height: 76px;
+      resize: none;
+      border-radius: 11px;
+      border: 1px solid var(--bs-border);
+      background: var(--bs-surface);
+      color: var(--bs-ink);
+      font-family: var(--bs-font-sans);
+      font-size: 12.5px;
+      line-height: 1.45;
+      padding: 8px 10px;
+    }
+
+    .quote-textarea:focus {
+      outline: 2px solid var(--bs-terracotta);
+      border-color: var(--bs-terracotta);
+    }
+
+    .quote-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .mini-btn-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-sm-outline {
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 10px;
+      border: 1px solid var(--bs-border);
+      background: var(--bs-surface);
+      color: var(--bs-ink-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .btn-sm-ink {
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: none;
+      background: var(--bs-ink);
+      color: #FFFDF9;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .btn-sm-ink:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+
+    /* Front Cover Controls */
+    .cover-mode-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--bs-border);
+      background: var(--bs-canvas);
+    }
+
+    .cover-mode-btn {
+      min-height: 38px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--bs-ink-muted);
+      font-size: 11px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .cover-mode-btn[aria-pressed="true"] {
+      background: var(--bs-surface);
+      color: var(--bs-terracotta);
+      box-shadow: 0 1px 3px rgba(36, 31, 28, 0.08);
+    }
+
+    .recheck-btn {
+      min-height: 40px;
+      padding: 0 12px;
+      border-radius: 11px;
+      border: 1px solid var(--bs-border);
+      background: var(--bs-surface);
+      color: var(--bs-ink);
+      font-size: 11.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      align-self: flex-start;
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+
+    .recheck-btn.is-checked {
+      background: var(--bs-sage-soft);
+      border-color: rgba(94, 114, 97, 0.45);
+      color: var(--bs-sage);
+    }
+
+    .recheck-btn:disabled {
+      opacity: 0.85;
+      cursor: wait;
+    }
+
+    @keyframes spin360 {
+      to { transform: rotate(360deg); }
+    }
+
+    .spin-anim {
+      animation: spin360 0.75s linear infinite;
+    }
+
+    .motif-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .motif-pill {
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 99px;
+      border: 1px solid var(--bs-border);
+      background: var(--bs-canvas);
+      color: var(--bs-ink-muted);
+      font-size: 11.5px;
+      font-weight: 500;
+    }
+
+    .motif-pill[aria-pressed="true"] {
+      background: var(--bs-terracotta-soft);
+      border-color: var(--bs-terracotta);
+      color: var(--bs-terracotta);
+      font-weight: 600;
+    }
+
+    .url-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .url-input {
+      flex: 1;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--bs-border);
+      background: var(--bs-surface);
+      padding: 0 10px;
+      font-size: 11.5px;
+      color: var(--bs-ink);
+    }
+
+    /* =====================================================================
+       OPTION B SPECIFIC: ZOOMED PANEL PREVIEW + BOTTOM THUMB DOCK
+       ===================================================================== */
+    .optb-stage {
+      height: 170px;
+      background: var(--bs-canvas);
+      border-bottom: 1px solid var(--bs-border);
+      padding: 8px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .optb-stage-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .optb-mode-pill {
+      display: inline-flex;
+      padding: 2px;
+      border-radius: 99px;
+      border: 1px solid var(--bs-border);
+      background: var(--bs-surface);
+      gap: 2px;
+    }
+
+    .optb-toggle-btn {
+      border: none;
+      border-radius: 99px;
+      background: transparent;
+      color: var(--bs-ink-muted);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 4px 10px;
+    }
+
+    .optb-toggle-btn[aria-pressed="true"] {
+      background: var(--bs-ink);
+      color: #FFFDF9;
+    }
+
+    .optb-preview-center {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding-top: 4px;
+    }
+
+    .zoomed-card {
+      height: 118px;
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 8px 18px rgba(36, 31, 28, 0.18);
+      border: 1px solid rgba(36, 31, 28, 0.14);
+      position: relative;
+    }
+
+    .zoomed-card.panel-back,
+    .zoomed-card.panel-front {
+      width: 90px;
+    }
+
+    .zoomed-card.panel-spine {
+      width: 224px;
+      height: 46px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+    }
+
+    .zoomed-spine-title {
+      flex: 1;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 8px;
+    }
+
+    .thumb-dock {
+      height: 74px;
+      padding: 8px 12px 10px;
+      border-top: 1px solid var(--bs-border);
+      background: var(--bs-surface);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .dock-btn {
+      border: 1px solid var(--bs-border);
+      background: var(--bs-canvas);
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--bs-ink-muted);
+      font-size: 11px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+
+    .dock-btn[aria-selected="true"] {
+      background: var(--bs-terracotta-soft);
+      border-color: var(--bs-terracotta);
+      color: var(--bs-terracotta);
+    }
+
+    .dock-dot {
+      width: 18px;
+      height: 4px;
+      border-radius: 99px;
+      background: currentColor;
+      opacity: 0.35;
+    }
+
+    .dock-btn[aria-selected="true"] .dock-dot {
+      opacity: 1;
+    }
+
+    /* =====================================================================
+       OPTION C SPECIFIC: COLLAPSIBLE STICKY MINI-WRAP ON SCROLL
+       ===================================================================== */
+    .optc-scroll-wrap {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .optc-sticky-mini {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      background: rgba(246, 242, 233, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--bs-border);
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: 0 4px 12px rgba(36, 31, 28, 0.08);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .optc-sticky-mini.is-hidden {
+      opacity: 0;
+      transform: translateY(-100%);
+      pointer-events: none;
+    }
+
+    .mini-strip-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .mini-wrap-thumb {
+      width: 66px;
+      height: 44px;
+      border-radius: 4px;
+      overflow: hidden;
+      display: flex;
+      box-shadow: 0 2px 6px rgba(36, 31, 28, 0.18);
+      flex-shrink: 0;
+      border: 1px solid rgba(36, 31, 28, 0.15);
+    }
+
+    .mini-expand-btn {
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 99px;
+      border: 1px solid var(--bs-border);
+      background: var(--bs-surface);
+      color: var(--bs-terracotta);
+      font-size: 10.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .optc-scroll-container {
+      flex: 1;
+      overflow-y: auto;
+      position: relative;
+      scrollbar-width: thin;
+      scrollbar-color: var(--bs-ledge) transparent;
+    }
+
+    .optc-inline-controls {
+      padding: 12px 14px 380px;
+      min-height: 760px;
+    }
+
+    .scroll-helper-pill {
+      border: 1px solid var(--bs-border);
+      background: var(--bs-surface);
+      color: var(--bs-ink-muted);
+      border-radius: 99px;
+      padding: 3px 9px;
+      font-size: 10px;
+      font-weight: 600;
+    }
+
+    .scroll-helper-pill:hover {
+      color: var(--bs-terracotta);
+      border-color: var(--bs-terracotta);
+    }
+
+    /* Footer strip inside Option A */
+    .opta-footer {
+      height: 46px;
+      padding: 0 14px;
+      border-top: 1px solid var(--bs-border);
+      background: var(--bs-surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--bs-ink-muted);
+      flex-shrink: 0;
+    }
+
+    .opta-remove-btn {
+      border: none;
+      background: transparent;
+      color: var(--bs-ink-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 6px 8px;
+      border-radius: 8px;
+    }
+
+    .opta-remove-btn:hover {
+      background: var(--bs-canvas);
+      color: var(--bs-ink);
+    }
+
+    /* Toast feedback inside phone */
+    .phone-toast {
+      position: absolute;
+      bottom: 58px;
+      left: 50%;
+      transform: translateX(-50%) translateY(8px);
+      background: var(--bs-ink);
+      color: #FFFDF9;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 99px;
+      box-shadow: 0 6px 16px rgba(36, 31, 28, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      white-space: nowrap;
+      z-index: 50;
+    }
+
+    .phone-toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="gallery-header">
+    <div class="header-inner">
+      <div>
+        <div class="eyebrow-row">
+          <span class="pill terracotta">EX LIBRIS STUDIO · UX EXPLORATION</span>
+          <span class="pill sage">390×844 MOBILE VIEWPORTS</span>
+          <span class="pill">LEFT → RIGHT: BACK COVER · SPINE · FRONT COVER</span>
+        </div>
+        <h1 class="page-title">Full Wrap Editor — 3 Mobile Layout Options</h1>
+        <p class="page-subtitle">
+          Interactive prototypes solving the ~215px cramped editing viewport inside <code>SpineCustomizerSheet</code>. Every frame uses live shared book controls: click wrap panels, switch tabs, pick spine swatches/typography/blank size, type a back-cover quote, or run the publisher cover re-check.
+        </p>
+      </div>
+
+      <div class="view-switcher" role="group" aria-label="Gallery view mode">
+        <button type="button" class="view-btn" data-view="all" aria-pressed="true">Compare All 3</button>
+        <button type="button" class="view-btn" data-view="a" aria-pressed="false">Focus A · Studio</button>
+        <button type="button" class="view-btn" data-view="b" aria-pressed="false">Focus B · Zoom + Dock</button>
+        <button type="button" class="view-btn" data-view="c" aria-pressed="false">Focus C · Scroll Atelier</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+    <section class="baseline-banner" aria-label="Current baseline comparison">
+      <div class="baseline-copy">
+        <strong>Current Baseline Problem:</strong> On a 390×844 phone, the 90% sheet + backdrop gap + book stepper + flat wrap preview + permanently pinned Spine Color row + tab strip + sticky footer leave only <strong>~215px (25%)</strong> for scrolling controls.
+      </div>
+      <div class="baseline-meters">
+        <span class="pill">Current: ~215px</span>
+        <span class="pill sage">Option A: ~515px (+140%)</span>
+        <span class="pill sage">Option B: ~544px (+153%)</span>
+        <span class="pill sage">Option C: ~620px scrolled (+188%)</span>
+      </div>
+    </section>
+
+    <section class="options-grid" id="optionsGrid" data-focus="all" aria-label="Wrap editor layout options">
+      <!-- OPTION A -->
+      <article class="option-col" data-option="a">
+        <div class="option-heading">
+          <h2>Option A — Full-Screen Studio</h2>
+          <span class="tag-label">CANVAS-FIRST STUDIO</span>
+        </div>
+
+        <div class="phone-bezel">
+          <div class="phone-viewport" id="phone-a" aria-label="Option A mobile prototype"></div>
+        </div>
+
+        <div class="compare-card">
+          <div class="height-gain-row">
+            <div class="height-metric">
+              <span class="num">~515px editing height</span>
+              <span class="caption">vs. ~215px current cramped sheet</span>
+            </div>
+            <span class="gain-badge">+300px (+140%)</span>
+          </div>
+          <div class="height-bar-track" aria-hidden="true" title="Darker left segment = 215px baseline; terracotta = Option A 515px">
+            <div class="height-bar-baseline"></div>
+            <div class="height-bar-fill" style="width: 61%;"></div>
+          </div>
+          <div class="compare-lists">
+            <div class="compare-list-block">
+              <h4>Why it works</h4>
+              <ul>
+                <li>Reclaims full 844px height (zero modal backdrop waste) and merges title + <code>1 of 6</code> stepper + <code>Save</code> into one 54px bar.</li>
+                <li>Tapping Back, Spine, or Front directly on the flat wrap switches the active tab — immediate spatial mapping.</li>
+                <li>Moving Spine Color swatches inside <em>Spine &amp; Size</em> frees ~56px across all 3 tabs.</li>
+              </ul>
+            </div>
+            <div class="compare-list-block">
+              <h4>Tradeoffs</h4>
+              <ul>
+                <li>Full-screen takeover hides the Craft Lane background sheet behind it (less obvious it's a sub-step).</li>
+                <li>When editing Back Cover or Front Cover, you switch back to <em>Spine &amp; Size</em> to tweak spine color.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- OPTION B -->
+      <article class="option-col" data-option="b">
+        <div class="option-heading">
+          <h2>Option B — Focused Zoom + Thumb Dock</h2>
+          <span class="tag-label">DIRECT-MANIPULATION FOCUS</span>
+        </div>
+
+        <div class="phone-bezel">
+          <div class="phone-viewport" id="phone-b" aria-label="Option B mobile prototype"></div>
+        </div>
+
+        <div class="compare-card">
+          <div class="height-gain-row">
+            <div class="height-metric">
+              <span class="num">~544px editing height</span>
+              <span class="caption">vs. ~215px current cramped sheet</span>
+            </div>
+            <span class="gain-badge">+329px (+153%)</span>
+          </div>
+          <div class="height-bar-track" aria-hidden="true" title="Darker left segment = 215px baseline; terracotta = Option B 544px">
+            <div class="height-bar-baseline"></div>
+            <div class="height-bar-fill" style="width: 64.5%;"></div>
+          </div>
+          <div class="compare-lists">
+            <div class="compare-list-block">
+              <h4>Why it works</h4>
+              <ul>
+                <li>Zero double-stacked top chrome: section switcher moves to a comfortable bottom thumb dock (<code>Back Cover · Spine · Front Cover</code>).</li>
+                <li>Zoomed preview makes tiny 6pt spine lettering and back-cover quotes legible while typing, with one-tap <em>Full Wrap</em> toggle.</li>
+                <li>Best one-handed reachability on 390px phones.</li>
+              </ul>
+            </div>
+            <div class="compare-list-block">
+              <h4>Tradeoffs</h4>
+              <ul>
+                <li>In Zoomed mode, you don't see Back/Spine/Front color balance simultaneously until toggling <em>Full Wrap</em>.</li>
+                <li>Slightly more preview state logic to maintain cleanly.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- OPTION C -->
+      <article class="option-col" data-option="c">
+        <div class="option-heading">
+          <h2>Option C — Scroll-Together Atelier</h2>
+          <span class="tag-label">COLLAPSIBLE STICKY PREVIEW</span>
+        </div>
+
+        <div class="phone-bezel">
+          <div class="phone-viewport" id="phone-c" aria-label="Option C mobile prototype"></div>
+        </div>
+
+        <div class="compare-card">
+          <div class="height-gain-row">
+            <div class="height-metric">
+              <span class="num">~620px when scrolled</span>
+              <span class="caption">~75% of screen while typing or browsing</span>
+            </div>
+            <span class="gain-badge">+405px (+188%)</span>
+          </div>
+          <div class="height-bar-track" aria-hidden="true" title="Darker left segment = 215px baseline; terracotta = Option C 620px scrolled">
+            <div class="height-bar-baseline"></div>
+            <div class="height-bar-fill" style="width: 73.5%;"></div>
+          </div>
+          <div class="compare-lists">
+            <div class="compare-list-block">
+              <h4>Why it works</h4>
+              <ul>
+                <li>Preserves the warm 96% bottom-sheet metaphor users already recognize from Ex Libris Studio.</li>
+                <li>Scroll down into controls and the large flat wrap collapses into a slim 52px sticky mini-wrap bar (<code>Back | Spine | Front</code> + <code>Expand</code>).</li>
+                <li>Keyboard-friendly: typing a quote stays roomy even when the virtual keyboard covers half the screen.</li>
+              </ul>
+            </div>
+            <div class="compare-list-block">
+              <h4>Tradeoffs</h4>
+              <ul>
+                <li>Requires scrolling back up (or tapping <em>Expand</em>) to inspect fine spine typography at full scale.</li>
+                <li>Scroll-linked sticky reveal needs careful tuning with iOS/Android mobile keyboards.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Sample books (realistic Ex Libris Studio data)
+      const SAMPLE_BOOKS = [
+        {
+          id: 'book-1',
+          title: 'The Secret History',
+          author: 'Donna Tartt',
+          finishYear: 2024,
+          finishMonth: 'Nov 2024',
+          rating: 4.8,
+          pageCount: 559,
+          isbn: '9781400031702',
+          isKindleUnlimited: false,
+          genre: 'Literary Fiction',
+          paletteSwatches: ['#2E4338', '#7A3528', '#2C3546', '#5F4B3B', '#1F2421'],
+          spineColor: '#2E4338',
+          spineStyle: 'classic-serif',
+          spineLayout: 'fit',
+          thicknessTier: 'brick',
+          backCoverStyle: 'quote',
+          backCoverText: 'Beauty is terror. Whatever we call beautiful, we quiver before it.',
+          coverMode: 'studio',
+          coverPattern: 'botanical',
+          customCoverUrl: ''
+        },
+        {
+          id: 'book-2',
+          title: 'Piranesi',
+          author: 'Susanna Clarke',
+          finishYear: 2025,
+          finishMonth: 'Jan 2025',
+          rating: 4.9,
+          pageCount: 245,
+          isbn: '9781635575637',
+          isKindleUnlimited: true,
+          genre: 'Speculative',
+          paletteSwatches: ['#31495E', '#8B5A3C', '#5C695B', '#3E364E', '#24292E'],
+          spineColor: '#31495E',
+          spineStyle: 'minimalist-clean',
+          spineLayout: 'fit',
+          thicknessTier: 'thin',
+          backCoverStyle: 'quote',
+          backCoverText: 'The Beauty of the House is immeasurable; its Kindness infinite.',
+          coverMode: 'publisher',
+          coverPattern: 'arch',
+          customCoverUrl: ''
+        },
+        {
+          id: 'book-3',
+          title: 'Tomorrow, and Tomorrow, and Tomorrow',
+          author: 'Gabrielle Zevin',
+          finishYear: 2024,
+          finishMonth: 'Sep 2024',
+          rating: 4.6,
+          pageCount: 401,
+          isbn: '9780593321201',
+          isKindleUnlimited: false,
+          genre: 'Contemporary',
+          paletteSwatches: ['#9B4730', '#2E4A59', '#5A6B53', '#493B52', '#262322'],
+          spineColor: '#9B4730',
+          spineStyle: 'modern-bold',
+          spineLayout: 'stacked',
+          thicknessTier: 'standard',
+          backCoverStyle: 'quote',
+          backCoverText: 'What is a game? It is tomorrow, and tomorrow, and tomorrow.',
+          coverMode: 'studio',
+          coverPattern: 'waves',
+          customCoverUrl: ''
+        },
+        {
+          id: 'book-4',
+          title: 'Babel',
+          author: 'R. F. Kuang',
+          finishYear: 2024,
+          finishMonth: 'Aug 2024',
+          rating: 4.7,
+          pageCount: 545,
+          isbn: '9780063021426',
+          isKindleUnlimited: false,
+          genre: 'Historical Fantasy',
+          paletteSwatches: ['#3A332C', '#8C5E34', '#2F4858', '#6B2D26', '#4E5D4E'],
+          spineColor: '#3A332C',
+          spineStyle: 'classic-serif',
+          spineLayout: 'fit',
+          thicknessTier: 'brick',
+          backCoverStyle: 'quote',
+          backCoverText: 'Translation is always an act of betrayal.',
+          coverMode: 'publisher',
+          coverPattern: 'editorial',
+          customCoverUrl: ''
+        },
+        {
+          id: 'book-5',
+          title: 'Circe',
+          author: 'Madeline Miller',
+          finishYear: 2024,
+          finishMonth: 'Jun 2024',
+          rating: 4.9,
+          pageCount: 393,
+          isbn: '9780316556347',
+          isKindleUnlimited: false,
+          genre: 'Mythology',
+          paletteSwatches: ['#8A4E32', '#263D3B', '#B07D4F', '#4A3A47', '#1E2528'],
+          spineColor: '#8A4E32',
+          spineStyle: 'classic-serif',
+          spineLayout: 'normal',
+          thicknessTier: 'standard',
+          backCoverStyle: 'quote',
+          backCoverText: 'I thought once that gods are the opposite of death, but I see now they are more dead than anything.',
+          coverMode: 'studio',
+          coverPattern: 'celestial',
+          customCoverUrl: ''
+        },
+        {
+          id: 'book-6',
+          title: 'Klara and the Sun',
+          author: 'Kazuo Ishiguro',
+          finishYear: 2025,
+          finishMonth: 'Feb 2025',
+          rating: 4.5,
+          pageCount: 303,
+          isbn: '9780593318171',
+          isKindleUnlimited: false,
+          genre: 'Literary Sci-Fi',
+          paletteSwatches: ['#B85D3B', '#2F4655', '#5E7261', '#694F42', '#241F1C'],
+          spineColor: '#B85D3B',
+          spineStyle: 'minimalist-clean',
+          spineLayout: 'fit',
+          thicknessTier: 'thin',
+          backCoverStyle: 'quote',
+          backCoverText: 'There was something very special, but it was not inside Josie. It was inside those who loved her.',
+          coverMode: 'studio',
+          coverPattern: 'emblem',
+          customCoverUrl: ''
+        }
+      ];
+
+      const TIER_SPEC = {
+        thin: { label: 'Thin', feel: 'Thin feel', pages: '<250 pp', backPct: 45.2, spinePct: 9.6, frontPct: 45.2 },
+        standard: { label: 'Regular', feel: 'Regular feel', pages: '250–450 pp', backPct: 43.4, spinePct: 13.2, frontPct: 43.4 },
+        brick: { label: 'Thick', feel: 'Chunky feel', pages: '450+ pp', backPct: 41.2, spinePct: 17.6, frontPct: 41.2 }
+      };
+
+      const SPINE_STYLES = [
+        { id: 'classic-serif', label: 'Classic Serif', sample: 'Literary & timeless' },
+        { id: 'modern-bold', label: 'Modern Bold', sample: 'Crisp uppercase' },
+        { id: 'minimalist-clean', label: 'Minimalist Clean', sample: 'Airy & quiet' }
+      ];
+
+      const SPINE_LAYOUTS = [
+        { id: 'normal', label: 'Normal', sample: 'Fixed type' },
+        { id: 'fit', label: 'Fit', sample: 'Auto-sized' },
+        { id: 'stacked', label: 'Stacked', sample: 'Even 2-line' }
+      ];
+
+      const BACK_STYLES = [
+        { id: null, label: 'Default', sub: 'Bookplate' },
+        { id: 'quote', label: 'Quote', sub: 'Note / blurb' },
+        { id: 'bookplate', label: 'Bookplate', sub: 'Ex Libris' },
+        { id: 'minimal', label: 'Minimal', sub: 'Colophon' }
+      ];
+
+      const COVER_MODES = [
+        { id: 'publisher', label: 'Publisher' },
+        { id: 'custom', label: 'Upload Photo' },
+        { id: 'studio', label: 'Studio Cloth' }
+      ];
+
+      const STUDIO_MOTIFS = [
+        { id: 'botanical', label: 'Botanical' },
+        { id: 'celestial', label: 'Celestial' },
+        { id: 'editorial', label: 'Editorial' },
+        { id: 'arch', label: 'Arch' },
+        { id: 'waves', label: 'Waves' },
+        { id: 'emblem', label: 'Emblem' }
+      ];
+
+      // Independent interactive state for each phone option (A, B, C)
+      function createInitialOptionState(optionId) {
+        const books = SAMPLE_BOOKS.map((b) => Object.assign({}, b, { paletteSwatches: b.paletteSwatches.slice() }));
+        return {
+          optionId,
+          bookIndex: 0,
+          activeTab: 'back', // Start on Back Cover or Spine? Start on Spine or Back — let's start Option A on 'spine', Option B on 'back', Option C on 'front' or all on 'back'? Wait: starting all on 'spine' or 'back' makes comparison easiest; let's start all 3 on 'back' or 'spine'. Actually starting on 'spine' matches real app default, OR starting on 'back' immediately showcases typing quote -> live preview! Let's start Option A on 'spine', Option B on 'back', Option C on 'front' — OR all on 'spine' with crisp panel buttons. Let's start all 3 on 'back' so users immediately see the quote textarea + Back/Spine/Front tabs, or let's start on 'spine' for A, 'back' for B, 'front' for C? Starting all 3 on 'back' makes side-by-side height comparison crystal clear! Even better: start all 3 on 'spine' or 'back' — let's start all 3 on 'back' so the live Back Cover quote box is right in front of you, and clicking Spine/Front works in 1 tap.
+          bZoomMode: 'zoom', // 'zoom' | 'full' (Option B)
+          cCollapsed: false, // scroll-collapsed sticky mini-bar state (Option C)
+          books,
+          backDrafts: books.map((b) => b.backCoverText),
+          urlDraft: '',
+          recheckState: 'idle', // 'idle' | 'checking' | 'done'
+          recheckTimer: null,
+          savedFlash: false,
+          toastText: ''
+        };
+      }
+
+      const states = {
+        a: createInitialOptionState('a'),
+        b: createInitialOptionState('b'),
+        c: createInitialOptionState('c')
+      };
+
+      function escHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function getContrastInk(hex) {
+        const clean = hex.replace('#', '');
+        const r = parseInt(clean.slice(0, 2), 16) || 40;
+        const g = parseInt(clean.slice(2, 4), 16) || 40;
+        const b = parseInt(clean.slice(4, 6), 16) || 40;
+        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        return lum > 0.58 ? '#241F1C' : '#FAF6EE';
+      }
+
+      function renderMotifSvg(pattern, ink) {
+        const stroke = ink;
+        if (pattern === 'botanical') {
+          return `<svg viewBox="0 0 80 110" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.22;pointer-events:none" aria-hidden="true">
+            <path d="M40 95 C40 60 40 35 40 16" stroke="${stroke}" stroke-width="1.6" fill="none"/>
+            <path d="M40 68 C22 60 18 46 26 40 C34 45 38 56 40 68Z" stroke="${stroke}" stroke-width="1.2" fill="none"/>
+            <path d="M40 52 C58 44 62 30 54 24 C46 29 42 40 40 52Z" stroke="${stroke}" stroke-width="1.2" fill="none"/>
+            <circle cx="40" cy="14" r="3" fill="${stroke}"/>
+          </svg>`;
+        }
+        if (pattern === 'celestial') {
+          return `<svg viewBox="0 0 80 110" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.24;pointer-events:none" aria-hidden="true">
+            <circle cx="44" cy="42" r="18" stroke="${stroke}" stroke-width="1.3" fill="none"/>
+            <path d="M52 26 A14 14 0 1 0 58 54 A11 11 0 1 1 52 26Z" fill="${stroke}" opacity="0.45"/>
+            <path d="M22 26 L24 31 L29 33 L24 35 L22 40 L20 35 L15 33 L20 31 Z" fill="${stroke}"/>
+            <circle cx="62" cy="78" r="2" fill="${stroke}"/>
+          </svg>`;
+        }
+        if (pattern === 'arch') {
+          return `<svg viewBox="0 0 80 110" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.24;pointer-events:none" aria-hidden="true">
+            <path d="M16 96 V46 A24 24 0 0 1 64 46 V96" stroke="${stroke}" stroke-width="1.6" fill="none"/>
+            <path d="M24 96 V48 A16 16 0 0 1 56 48 V96" stroke="${stroke}" stroke-width="1.1" fill="none"/>
+          </svg>`;
+        }
+        if (pattern === 'waves') {
+          return `<svg viewBox="0 0 80 110" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.22;pointer-events:none" aria-hidden="true">
+            <path d="M0 36 Q20 26 40 36 T80 36" stroke="${stroke}" stroke-width="1.5" fill="none"/>
+            <path d="M0 52 Q20 42 40 52 T80 52" stroke="${stroke}" stroke-width="1.5" fill="none"/>
+            <path d="M0 68 Q20 58 40 68 T80 68" stroke="${stroke}" stroke-width="1.5" fill="none"/>
+            <path d="M0 84 Q20 74 40 84 T80 84" stroke="${stroke}" stroke-width="1.5" fill="none"/>
+          </svg>`;
+        }
+        if (pattern === 'emblem') {
+          return `<svg viewBox="0 0 80 110" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.24;pointer-events:none" aria-hidden="true">
+            <rect x="14" y="16" width="52" height="78" rx="3" stroke="${stroke}" stroke-width="1.4" fill="none"/>
+            <polygon points="40,36 52,55 40,74 28,55" stroke="${stroke}" stroke-width="1.4" fill="none"/>
+          </svg>`;
+        }
+        // editorial
+        return `<svg viewBox="0 0 80 110" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.22;pointer-events:none" aria-hidden="true">
+          <rect x="10" y="12" width="60" height="86" stroke="${stroke}" stroke-width="1.3" fill="none"/>
+          <line x1="18" y1="26" x2="62" y2="26" stroke="${stroke}" stroke-width="1.4"/>
+          <line x1="18" y1="86" x2="62" y2="86" stroke="${stroke}" stroke-width="1.2"/>
+        </svg>`;
+      }
+
+      function renderMiniBarcode(ink) {
+        const widths = [1.5, 1, 2.5, 1, 1.5, 2, 1, 1.5, 2.5, 1, 1.5];
+        let x = 2;
+        const rects = widths.map((w) => {
+          const r = `<rect x="${x}" y="0" width="${w}" height="10" fill="${ink}" opacity="0.72"/>`;
+          x += w + 2.2;
+          return r;
+        }).join('');
+        return `<svg viewBox="0 0 44 10" style="width:36px;height:8px" aria-hidden="true">${rects}</svg>`;
+      }
+
+      function renderBackPanelContent(book, draftText, ink) {
+        const resolved = book.backCoverStyle || 'bookplate';
+        if (resolved === 'bookplate') {
+          return `
+            <div class="back-panel-inner" style="padding:6px">
+              <div class="back-bookplate-box" style="border-color:${ink}">
+                <span style="font-family:var(--bs-font-mono);font-size:4.5px;letter-spacing:0.14em">EX LIBRIS</span>
+                <div>
+                  <div style="font-family:var(--bs-font-serif);font-size:7px;font-weight:600">${escHtml(book.finishMonth)}</div>
+                  <div style="font-size:6px;margin-top:1px">${'★'.repeat(Math.round(book.rating))}${'☆'.repeat(5 - Math.round(book.rating))}</div>
+                </div>
+                <span style="font-family:var(--bs-font-mono);font-size:4.5px;opacity:0.8">${book.pageCount} PP</span>
+              </div>
+              <div class="mini-barcode">${renderMiniBarcode(ink)}</div>
+            </div>
+          `;
+        }
+        if (resolved === 'minimal') {
+          return `
+            <div class="back-panel-inner">
+              <div class="back-minimal-box">
+                <span style="display:inline-block;width:6px;height:6px;transform:rotate(45deg);background:${ink};opacity:0.65"></span>
+                <span style="font-family:var(--bs-font-mono);font-size:5px;letter-spacing:0.12em;opacity:0.8">EX LIBRIS · ${book.finishYear}</span>
+              </div>
+              <div class="mini-barcode">${renderMiniBarcode(ink)}</div>
+            </div>
+          `;
+        }
+        const liveQuote = (draftText || '').trim() || 'Add a favorite quote or reading note...';
+        return `
+          <div class="back-panel-inner">
+            <div>
+              <span class="back-genre">${escHtml(book.genre)}</span>
+              <p class="back-quote-text">“${escHtml(liveQuote)}”</p>
+            </div>
+            <div class="back-meta-foot">
+              <span>${book.isKindleUnlimited ? 'KU EDITION' : 'EX LIBRIS'}</span>
+              <span>${book.rating.toFixed(1)}/5</span>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderFrontPanelContent(book, ink) {
+        const mode = book.coverMode;
+        const customBg = mode === 'custom'
+          ? 'linear-gradient(145deg, #D98E6E 0%, #6D4339 55%, #2D2624 100%)'
+          : mode === 'publisher'
+            ? 'linear-gradient(155deg, #21303E 0%, #3E5B6B 52%, #C99D6B 100%)'
+            : book.spineColor;
+        const badge = mode === 'publisher'
+          ? 'PUBLISHER ED.'
+          : mode === 'custom'
+            ? (book.customCoverUrl ? 'CUSTOM URL' : 'UPLOADED PHOTO')
+            : `CLOTH · ${book.coverPattern.toUpperCase()}`;
+
+        return `
+          <div class="front-panel-inner" style="background:${customBg};color:${ink}">
+            ${mode === 'studio' ? renderMotifSvg(book.coverPattern, ink) : ''}
+            <span class="front-publisher-badge">${escHtml(badge)}</span>
+            <div class="front-title-block">
+              <div class="front-cover-title">${escHtml(book.title)}</div>
+              <div class="front-cover-author">${escHtml(book.author)}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderFlatWrap(state, large) {
+        const book = state.books[state.bookIndex];
+        const draftText = state.backDrafts[state.bookIndex];
+        const tier = TIER_SPEC[book.thicknessTier];
+        const ink = getContrastInk(book.spineColor);
+        const bleedBg = `${book.spineColor}22`;
+
+        return `
+          <div class="wrap-bleed-frame ${large ? 'large' : ''}" style="background:${bleedBg}">
+            <div class="flat-wrap-3up" role="group" aria-label="Interactive flat wrap preview: Back Cover, Spine, Front Cover">
+              <button type="button"
+                class="wrap-panel-btn ${state.activeTab === 'back' ? 'is-active-panel' : ''}"
+                data-action="tab" data-tab="back"
+                aria-label="Inspect or edit Back Cover"
+                style="width:${tier.backPct}%;background:${book.spineColor};color:${ink}">
+                ${renderBackPanelContent(book, draftText, ink)}
+              </button>
+
+              <div class="crease-line" style="background:${ink}" aria-hidden="true"></div>
+
+              <button type="button"
+                class="wrap-panel-btn ${state.activeTab === 'spine' ? 'is-active-panel' : ''}"
+                data-action="tab" data-tab="spine"
+                aria-label="Inspect or edit Spine"
+                style="width:${tier.spinePct}%;background:${book.spineColor};color:${ink}">
+                <div class="spine-panel-inner">
+                  <span class="spine-band" style="background:${ink}"></span>
+                  <span class="spine-title-vertical style-${book.spineStyle} layout-${book.spineLayout}">${escHtml(book.title)}</span>
+                  <span class="spine-year">${String(book.finishYear).slice(-2)}${book.rating >= 4.5 ? '★' : ''}</span>
+                </div>
+              </button>
+
+              <div class="crease-line" style="background:${ink}" aria-hidden="true"></div>
+
+              <button type="button"
+                class="wrap-panel-btn ${state.activeTab === 'front' ? 'is-active-panel' : ''}"
+                data-action="tab" data-tab="front"
+                aria-label="Inspect or edit Front Cover"
+                style="width:${tier.frontPct}%;background:${book.spineColor};color:${ink}">
+                ${renderFrontPanelContent(book, ink)}
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderTopBar(state, showSheetControls) {
+        const book = state.books[state.bookIndex];
+        return `
+          <header class="compact-topbar">
+            <button type="button" class="icon-btn" data-action="toast" data-msg="Returned to Craft Lane sheet" aria-label="Close wrap editor">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+            </button>
+
+            <div class="topbar-center">
+              <div class="topbar-title-row">
+                <span class="topbar-title">${escHtml(book.title)}</span>
+              </div>
+              <div class="book-stepper">
+                <button type="button" class="step-mini-btn" data-action="step-book" data-delta="-1" aria-label="Previous book">‹</button>
+                <span>${state.bookIndex + 1} of ${state.books.length} · Checked</span>
+                <button type="button" class="step-mini-btn" data-action="step-book" data-delta="1" aria-label="Next book">›</button>
+              </div>
+            </div>
+
+            <button type="button" class="save-pill-btn ${state.savedFlash ? 'saved' : ''}" data-action="save">
+              ${state.savedFlash ? 'Saved ✓' : 'Save'}
+            </button>
+          </header>
+        `;
+      }
+
+      function renderControlsForTab(state, optId) {
+        const book = state.books[state.bookIndex];
+        const draftText = state.backDrafts[state.bookIndex];
+        const activeTab = state.activeTab;
+
+        if (activeTab === 'back') {
+          const requestedStyle = book.backCoverStyle;
+          const isQuoteActive = (requestedStyle ?? 'bookplate') === 'quote';
+          const isDirty = draftText.trim() !== book.backCoverText.trim();
+
+          return `
+            <div class="controls-section">
+              <div class="field-group">
+                <div class="field-head">
+                  <span class="field-label">Back Cover Style</span>
+                  <span class="field-meta">${requestedStyle ? 'Custom choice' : 'Default: Bookplate'}</span>
+                </div>
+                <div class="grid-4">
+                  ${BACK_STYLES.map((opt) => {
+                    const active = (book.backCoverStyle ?? null) === opt.id;
+                    return `
+                      <button type="button" class="choice-card centered"
+                        data-action="back-style" data-style="${opt.id === null ? 'null' : opt.id}"
+                        aria-pressed="${active}">
+                        <span class="choice-title">${opt.label}</span>
+                        <span class="choice-sub">${opt.sub}</span>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+
+              ${isQuoteActive ? `
+                <div class="warm-box">
+                  <div class="field-head">
+                    <label for="quote-input-${optId}" class="field-label" style="color:var(--bs-ink);text-transform:none;letter-spacing:0;font-size:12px">
+                      Back Cover Quote or Note
+                    </label>
+                    <span class="field-meta">${draftText.length}/180 chars</span>
+                  </div>
+                  <textarea id="quote-input-${optId}" class="quote-textarea" maxlength="180"
+                    data-action="quote-input"
+                    placeholder="Type a favorite quote or reading memory to print on the back cover...">${escHtml(draftText)}</textarea>
+                  <div class="quote-actions">
+                    <span class="field-meta">Live-updates wrap preview</span>
+                    <div class="mini-btn-row">
+                      <button type="button" class="btn-sm-outline" data-action="clear-quote">Clear</button>
+                      <button type="button" class="btn-sm-ink" data-action="apply-quote" ${isDirty ? '' : 'disabled'}>Apply Note</button>
+                    </div>
+                  </div>
+                </div>
+              ` : `
+                <div class="warm-box" style="font-size:12px;color:var(--bs-ink-muted);line-height:1.45">
+                  ${(requestedStyle ?? 'bookplate') === 'bookplate'
+                    ? 'Prints a framed Ex Libris bookplate with finish month, star rating, and barcode.'
+                    : 'Prints a quiet minimalist colophon and barcode matching your spine color.'}
+                </div>
+              `}
+            </div>
+          `;
+        }
+
+        if (activeTab === 'spine') {
+          return `
+            <div class="controls-section">
+              <div class="field-group">
+                <div class="field-head">
+                  <span class="field-label">Spine Color</span>
+                  <span class="field-meta">${escHtml(book.spineColor.toUpperCase())}</span>
+                </div>
+                <div class="swatches-row">
+                  ${book.paletteSwatches.map((hex) => {
+                    const active = book.spineColor.toLowerCase() === hex.toLowerCase();
+                    return `
+                      <button type="button" class="swatch-btn"
+                        data-action="spine-color" data-color="${hex}"
+                        aria-label="Select spine color ${hex}"
+                        aria-pressed="${active}"
+                        style="background:${hex}">
+                        ${active ? '<span class="swatch-check" aria-hidden="true">✓</span>' : ''}
+                      </button>
+                    `;
+                  }).join('')}
+                  <label class="custom-color-label" title="Custom spine color" aria-label="Pick custom spine color">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/>
+                      <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6Z"/>
+                    </svg>
+                    <input type="color" class="custom-color-input" data-action="custom-color" value="${book.spineColor}" aria-label="Custom spine color picker" />
+                  </label>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <div class="field-head">
+                  <span class="field-label">Spine Typography</span>
+                </div>
+                <div class="grid-3">
+                  ${SPINE_STYLES.map((st) => {
+                    const active = book.spineStyle === st.id;
+                    const fontCss = st.id === 'classic-serif'
+                      ? 'font-family:var(--bs-font-serif)'
+                      : st.id === 'modern-bold'
+                        ? 'text-transform:uppercase;font-weight:700;font-size:10.5px'
+                        : '';
+                    return `
+                      <button type="button" class="choice-card"
+                        data-action="spine-style" data-style="${st.id}"
+                        aria-pressed="${active}">
+                        <span class="choice-title" style="${fontCss}">${st.label}</span>
+                        <span class="choice-sub">${st.sample}</span>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+
+              <div class="field-group">
+                <div class="field-head">
+                  <span class="field-label">Spine Text Fit</span>
+                </div>
+                <div class="grid-3">
+                  ${SPINE_LAYOUTS.map((ly) => {
+                    const active = book.spineLayout === ly.id;
+                    return `
+                      <button type="button" class="choice-card"
+                        data-action="spine-layout" data-layout="${ly.id}"
+                        aria-pressed="${active}">
+                        <span class="choice-title">${ly.label}</span>
+                        <span class="choice-sub">${ly.sample}</span>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+
+              <div class="field-group">
+                <div class="field-head">
+                  <span class="field-label">Matching Blank Size</span>
+                  <span class="field-meta">${book.pageCount} pages</span>
+                </div>
+                <div class="grid-3">
+                  ${(['thin', 'standard', 'brick']).map((tierId) => {
+                    const spec = TIER_SPEC[tierId];
+                    const active = book.thicknessTier === tierId;
+                    return `
+                      <button type="button" class="choice-card centered"
+                        data-action="thickness" data-tier="${tierId}"
+                        aria-pressed="${active}">
+                        <span class="choice-title">${spec.label}</span>
+                        <span class="choice-sub">${spec.feel}</span>
+                        <span class="choice-sub">${spec.pages}</span>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        // Front Cover Tab
+        const recheckSpinIcon = `<svg class="${state.recheckState === 'checking' ? 'spin-anim' : ''}" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>`;
+        const checkDoneIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
+
+        const recheckLabel = state.recheckState === 'checking'
+          ? 'Checking Publisher...'
+          : state.recheckState === 'done'
+            ? 'Publisher Checked'
+            : 'Re-check Publisher Cover';
+
+        return `
+          <div class="controls-section">
+            <div class="field-group">
+              <div class="field-head">
+                <span class="field-label">Front Cover Artwork</span>
+                <span class="field-meta">${book.coverMode === 'publisher' ? 'ISBN lookup' : book.coverMode === 'custom' ? 'Custom image' : 'Linen motif'}</span>
+              </div>
+              <div class="cover-mode-bar">
+                ${COVER_MODES.map((m) => `
+                  <button type="button" class="cover-mode-btn"
+                    data-action="cover-mode" data-mode="${m.id}"
+                    aria-pressed="${book.coverMode === m.id}">
+                    ${m.label}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            ${book.coverMode === 'publisher' ? `
+              <div class="warm-box">
+                <p style="font-size:12px;color:var(--bs-ink-muted);line-height:1.45">
+                  Auto-fetches the publisher edition by ISBN (<span style="font-family:var(--bs-font-mono)">${book.isbn}</span>) and falls back smoothly to Studio Cloth if an edition isn't indexed.
+                </p>
+                <button type="button"
+                  class="recheck-btn ${state.recheckState === 'done' ? 'is-checked' : ''}"
+                  data-action="recheck-publisher"
+                  ${state.recheckState === 'checking' ? 'disabled' : ''}>
+                  ${state.recheckState === 'done' ? checkDoneIcon : recheckSpinIcon}
+                  <span>${recheckLabel}</span>
+                </button>
+              </div>
+            ` : book.coverMode === 'custom' ? `
+              <div class="warm-box">
+                <button type="button" class="btn-sm-outline" data-action="simulate-upload"
+                  style="height:40px;border-color:var(--bs-terracotta);color:var(--bs-terracotta);width:100%">
+                  Upload Cover Photo (Demo)
+                </button>
+                <div class="url-row">
+                  <input type="url" class="url-input" data-action="url-input"
+                    value="${escHtml(state.urlDraft)}"
+                    placeholder="Or paste cover image URL..." aria-label="Paste cover image URL" />
+                  <button type="button" class="btn-sm-ink" data-action="apply-url" ${state.urlDraft.trim() ? '' : 'disabled'}>
+                    Apply
+                  </button>
+                </div>
+              </div>
+            ` : `
+              <div class="warm-box">
+                <span style="font-size:12px;color:var(--bs-ink-muted)">Choose a linen motif for your Studio Cloth cover:</span>
+                <div class="motif-chips">
+                  ${STUDIO_MOTIFS.map((mt) => `
+                    <button type="button" class="motif-pill"
+                      data-action="cover-pattern" data-pattern="${mt.id}"
+                      aria-pressed="${book.coverPattern === mt.id}">
+                      ${mt.label}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            `}
+          </div>
+        `;
+      }
+
+      /* =====================================================================
+         RENDER OPTION A — FULL-SCREEN STUDIO
+         ===================================================================== */
+      function renderOptionA(state) {
+        const book = state.books[state.bookIndex];
+        return `
+          <div class="app-shell">
+            ${renderTopBar(state, true)}
+
+            <div class="wrap-stage" style="height:176px">
+              ${renderFlatWrap(state, false)}
+              <div class="stage-caption-row">
+                <span>Tap a panel:</span>
+                <div class="panel-order-chips">
+                  <button type="button" class="panel-chip ${state.activeTab === 'back' ? 'active' : ''}" data-action="tab" data-tab="back">Back</button>
+                  <span>→</span>
+                  <button type="button" class="panel-chip ${state.activeTab === 'spine' ? 'active' : ''}" data-action="tab" data-tab="spine">Spine</button>
+                  <span>→</span>
+                  <button type="button" class="panel-chip ${state.activeTab === 'front' ? 'active' : ''}" data-action="tab" data-tab="front">Front</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="tabs-bar-wrap">
+              <div class="segmented-tabs" role="tablist" aria-label="Option A wrap sections">
+                <button type="button" class="seg-tab-btn" role="tab" data-action="tab" data-tab="back" aria-selected="${state.activeTab === 'back'}">Back Cover</button>
+                <button type="button" class="seg-tab-btn" role="tab" data-action="tab" data-tab="spine" aria-selected="${state.activeTab === 'spine'}">Spine &amp; Size</button>
+                <button type="button" class="seg-tab-btn" role="tab" data-action="tab" data-tab="front" aria-selected="${state.activeTab === 'front'}">Front Cover</button>
+              </div>
+            </div>
+
+            <div class="controls-scroll">
+              ${renderControlsForTab(state, 'a')}
+            </div>
+
+            <footer class="opta-footer">
+              <button type="button" class="opta-remove-btn" data-action="toast" data-msg="Removed from current sheet">Remove from Sheet</button>
+              <span style="font-family:var(--bs-font-mono);font-size:10px">${TIER_SPEC[book.thicknessTier].label} blank · 515px body</span>
+            </footer>
+
+            <div class="phone-toast ${state.toastText ? 'visible' : ''}" role="status">${escHtml(state.toastText)}</div>
+          </div>
+        `;
+      }
+
+      /* =====================================================================
+         RENDER OPTION B — FOCUSED PANEL ZOOM + THUMB DOCK
+         ===================================================================== */
+      function renderOptionB(state) {
+        const book = state.books[state.bookIndex];
+        const draftText = state.backDrafts[state.bookIndex];
+        const ink = getContrastInk(book.spineColor);
+
+        let zoomedHtml = '';
+        if (state.bZoomMode === 'full') {
+          zoomedHtml = renderFlatWrap(state, false);
+        } else if (state.activeTab === 'back') {
+          zoomedHtml = `
+            <div class="zoomed-card panel-back" style="background:${book.spineColor};color:${ink}">
+              ${renderBackPanelContent(book, draftText, ink)}
+            </div>
+          `;
+        } else if (state.activeTab === 'spine') {
+          zoomedHtml = `
+            <div class="zoomed-card panel-spine" style="background:${book.spineColor};color:${ink};box-shadow:inset 0 3px 5px rgba(255,255,255,0.16), inset 0 -3px 5px rgba(0,0,0,0.2)">
+              <span style="width:2px;height:62%;background:${ink};opacity:0.45;border-radius:99px"></span>
+              <span class="zoomed-spine-title" style="${
+                book.spineStyle === 'classic-serif'
+                  ? 'font-family:var(--bs-font-serif);font-weight:600;font-size:13px'
+                  : book.spineStyle === 'modern-bold'
+                    ? 'font-family:var(--bs-font-sans);font-weight:700;text-transform:uppercase;font-size:11.5px;letter-spacing:0.06em'
+                    : 'font-family:var(--bs-font-sans);font-weight:500;font-size:12px'
+              }">${escHtml(book.title)}</span>
+              <span style="font-family:var(--bs-font-mono);font-size:10px;opacity:0.85">${String(book.finishYear).slice(-2)}★</span>
+            </div>
+          `;
+        } else {
+          zoomedHtml = `
+            <div class="zoomed-card panel-front" style="background:${book.spineColor};color:${ink}">
+              ${renderFrontPanelContent(book, ink)}
+            </div>
+          `;
+        }
+
+        const activePanelLabel = state.activeTab === 'back'
+          ? 'Zoom: Back Cover'
+          : state.activeTab === 'spine'
+            ? 'Zoom: Spine'
+            : 'Zoom: Front Cover';
+
+        return `
+          <div class="app-shell">
+            ${renderTopBar(state, true)}
+
+            <div class="optb-stage">
+              <div class="optb-stage-bar">
+                <span style="font-family:var(--bs-font-mono);font-size:10px;color:var(--bs-ink-muted)">
+                  ${state.bZoomMode === 'zoom' ? activePanelLabel : 'Back → Spine → Front'}
+                </span>
+                <div class="optb-mode-pill" role="group" aria-label="Preview zoom toggle">
+                  <button type="button" class="optb-toggle-btn" data-action="b-zoom" data-mode="zoom" aria-pressed="${state.bZoomMode === 'zoom'}">Focused Panel</button>
+                  <button type="button" class="optb-toggle-btn" data-action="b-zoom" data-mode="full" aria-pressed="${state.bZoomMode === 'full'}">Full Wrap</button>
+                </div>
+              </div>
+              <div class="optb-preview-center">
+                ${zoomedHtml}
+              </div>
+            </div>
+
+            <div class="controls-scroll">
+              ${renderControlsForTab(state, 'b')}
+            </div>
+
+            <nav class="thumb-dock" role="tablist" aria-label="Option B thumb dock">
+              <button type="button" class="dock-btn" role="tab" data-action="tab" data-tab="back" aria-selected="${state.activeTab === 'back'}">
+                <span class="dock-dot" aria-hidden="true"></span>
+                <span>Back Cover</span>
+              </button>
+              <button type="button" class="dock-btn" role="tab" data-action="tab" data-tab="spine" aria-selected="${state.activeTab === 'spine'}">
+                <span class="dock-dot" aria-hidden="true"></span>
+                <span>Spine</span>
+              </button>
+              <button type="button" class="dock-btn" role="tab" data-action="tab" data-tab="front" aria-selected="${state.activeTab === 'front'}">
+                <span class="dock-dot" aria-hidden="true"></span>
+                <span>Front Cover</span>
+              </button>
+            </nav>
+
+            <div class="phone-toast ${state.toastText ? 'visible' : ''}" role="status" style="bottom:86px">${escHtml(state.toastText)}</div>
+          </div>
+        `;
+      }
+
+      /* =====================================================================
+         RENDER OPTION C — SCROLL-TOGETHER ATELIER (COLLAPSIBLE STICKY PREVIEW)
+         ===================================================================== */
+      function renderOptionC(state) {
+        const book = state.books[state.bookIndex];
+        const tier = TIER_SPEC[book.thicknessTier];
+        const ink = getContrastInk(book.spineColor);
+
+        return `
+          <div class="app-shell sheet-mode">
+            <div class="tall-sheet">
+              <div class="sheet-grabber-wrap"><div class="sheet-grabber"></div></div>
+              ${renderTopBar(state, true)}
+
+              <div class="optc-scroll-wrap">
+                <div class="optc-sticky-mini ${state.cCollapsed ? '' : 'is-hidden'}" id="optc-sticky-mini" aria-hidden="${!state.cCollapsed}">
+                  <div class="mini-strip-wrap">
+                    <div class="mini-wrap-thumb" aria-label="Mini wrap preview: Back, Spine, Front">
+                      <span style="width:${tier.backPct}%;background:${book.spineColor};opacity:0.92"></span>
+                      <span style="width:1px;background:${ink};opacity:0.25"></span>
+                      <span style="width:${tier.spinePct}%;background:${book.spineColor}"></span>
+                      <span style="width:1px;background:${ink};opacity:0.25"></span>
+                      <span style="width:${tier.frontPct}%;background:${book.coverMode === 'publisher' ? '#3E5B6B' : book.spineColor}"></span>
+                    </div>
+                    <div style="min-width:0">
+                      <div style="font-size:11px;font-weight:700;color:var(--bs-ink)">Mini Wrap (Back | Spine | Front)</div>
+                      <div style="font-family:var(--bs-font-mono);font-size:9.5px;color:var(--bs-ink-muted)">
+                        ${escHtml(book.spineColor.toUpperCase())} · ${tier.label}
+                      </div>
+                    </div>
+                  </div>
+                  <button type="button" class="mini-expand-btn" data-action="c-expand">
+                    Expand ↑
+                  </button>
+                </div>
+
+                <div class="optc-scroll-container" id="optc-scroll">
+                  <div class="wrap-stage" id="optc-hero-wrap" style="padding-top:12px;padding-bottom:12px">
+                    ${renderFlatWrap(state, true)}
+                    <div class="stage-caption-row">
+                      <span>Back → Spine → Front (scrolls away)</span>
+                      <button type="button" class="scroll-helper-pill" data-action="c-scroll-controls">
+                        Scroll to controls ↓
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="tabs-bar-wrap" style="border-bottom:1px solid var(--bs-border)">
+                    <div class="segmented-tabs" role="tablist" aria-label="Option C wrap sections">
+                      <button type="button" class="seg-tab-btn" role="tab" data-action="tab" data-tab="back" aria-selected="${state.activeTab === 'back'}">Back Cover</button>
+                      <button type="button" class="seg-tab-btn" role="tab" data-action="tab" data-tab="spine" aria-selected="${state.activeTab === 'spine'}">Spine &amp; Size</button>
+                      <button type="button" class="seg-tab-btn" role="tab" data-action="tab" data-tab="front" aria-selected="${state.activeTab === 'front'}">Front Cover</button>
+                    </div>
+                  </div>
+
+                  <div class="optc-inline-controls">
+                    ${renderControlsForTab(state, 'c')}
+                    <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--bs-border);display:flex;justify-content:space-between;align-items:center">
+                      <button type="button" class="opta-remove-btn" data-action="toast" data-msg="Removed from current sheet">Remove from Sheet</button>
+                      <span style="font-family:var(--bs-font-mono);font-size:10px;color:var(--bs-ink-muted)">~620px control space</span>
+                    </div>
+                    <div style="margin-top:20px;border:1px dashed var(--bs-border);border-radius:12px;padding:12px;background:var(--bs-canvas);font-size:11px;color:var(--bs-ink-muted);line-height:1.45">
+                      <strong style="color:var(--bs-ink)">Scroll &amp; Keyboard Runway:</strong> Scroll down (or click <em>Scroll to controls ↓</em>) to collapse the full wrap into the 52px sticky mini-bar above. Leaves ~75% of the sheet free while typing with an on-screen keyboard.
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="phone-toast ${state.toastText ? 'visible' : ''}" role="status" style="bottom:18px">${escHtml(state.toastText)}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      /* =====================================================================
+         RENDERING & EVENT WIRING (PRESERVING FOCUS/SCROLL/CARET CLEANLY)
+         ===================================================================== */
+      function showPhoneToast(state, msg) {
+        state.toastText = msg;
+        const host = document.getElementById(`phone-${state.optionId}`);
+        const toastEl = host && host.querySelector('.phone-toast');
+        if (toastEl) {
+          toastEl.textContent = msg;
+          toastEl.classList.add('visible');
+        }
+        clearTimeout(state._toastTimer);
+        state._toastTimer = setTimeout(() => {
+          state.toastText = '';
+          const currentHost = document.getElementById(`phone-${state.optionId}`);
+          const currentToast = currentHost && currentHost.querySelector('.phone-toast');
+          if (currentToast) {
+            currentToast.classList.remove('visible');
+          }
+        }, 1600);
+      }
+
+      function renderPhone(optId) {
+        const host = document.getElementById(`phone-${optId}`);
+        if (!host) return;
+        const state = states[optId];
+
+        // Preserve active textarea/input selection & scroll position across re-render
+        const activeEl = document.activeElement;
+        const wasTextarea = activeEl && host.contains(activeEl) && activeEl.tagName === 'TEXTAREA';
+        const selStart = wasTextarea ? activeEl.selectionStart : null;
+        const selEnd = wasTextarea ? activeEl.selectionEnd : null;
+
+        const scrollEl = host.querySelector('.controls-scroll') || host.querySelector('#optc-scroll');
+        const prevScrollTop = scrollEl ? scrollEl.scrollTop : 0;
+
+        if (optId === 'a') host.innerHTML = renderOptionA(state);
+        else if (optId === 'b') host.innerHTML = renderOptionB(state);
+        else host.innerHTML = renderOptionC(state);
+
+        const nextScrollEl = host.querySelector('.controls-scroll') || host.querySelector('#optc-scroll');
+        if (nextScrollEl && prevScrollTop > 0) {
+          nextScrollEl.scrollTop = prevScrollTop;
+        }
+
+        if (optId === 'c') {
+          attachOptionCScrollListener(host, state);
+        }
+
+        if (wasTextarea) {
+          const nextTa = host.querySelector('textarea');
+          if (nextTa) {
+            nextTa.focus();
+            if (selStart !== null && selEnd !== null) {
+              nextTa.setSelectionRange(selStart, selEnd);
+            }
+          }
+        }
+      }
+
+      function attachOptionCScrollListener(host, state) {
+        const scroller = host.querySelector('#optc-scroll');
+        const stickyMini = host.querySelector('#optc-sticky-mini');
+        if (!scroller || !stickyMini) return;
+
+        const updateSticky = () => {
+          const shouldCollapse = scroller.scrollTop > 135;
+          if (shouldCollapse !== state.cCollapsed) {
+            state.cCollapsed = shouldCollapse;
+            stickyMini.classList.toggle('is-hidden', !shouldCollapse);
+            stickyMini.setAttribute('aria-hidden', String(!shouldCollapse));
+          }
+        };
+
+        scroller.addEventListener('scroll', updateSticky, { passive: true });
+        updateSticky();
+      }
+
+      // Live DOM patch when typing quote so we don't lose focus or jank while typing
+      function syncLiveQuotePreview(host, state) {
+        const book = state.books[state.bookIndex];
+        const draftText = state.backDrafts[state.bookIndex];
+        const liveQuote = (draftText || '').trim() || 'Add a favorite quote or reading note...';
+        const quoteEl = host.querySelector('.back-quote-text');
+        if (quoteEl) {
+          quoteEl.textContent = `“${liveQuote}”`;
+        }
+        const metaEl = host.querySelector('.warm-box .field-meta');
+        if (metaEl) {
+          metaEl.textContent = `${draftText.length}/180 chars`;
+        }
+        const applyBtn = host.querySelector('[data-action="apply-quote"]');
+        if (applyBtn) {
+          applyBtn.disabled = draftText.trim() === book.backCoverText.trim();
+        }
+      }
+
+      function bindPhoneEvents(optId) {
+        const host = document.getElementById(`phone-${optId}`);
+        if (!host) return;
+        const state = states[optId];
+
+        host.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-action]');
+          if (!btn) return;
+          const action = btn.getAttribute('data-action');
+          const book = state.books[state.bookIndex];
+
+          if (action === 'tab') {
+            state.activeTab = btn.getAttribute('data-tab');
+            renderPhone(optId);
+          } else if (action === 'step-book') {
+            const delta = parseInt(btn.getAttribute('data-delta'), 10);
+            state.bookIndex = (state.bookIndex + delta + state.books.length) % state.books.length;
+            state.recheckState = 'idle';
+            clearTimeout(state.recheckTimer);
+            renderPhone(optId);
+          } else if (action === 'save') {
+            state.savedFlash = true;
+            renderPhone(optId);
+            showPhoneToast(state, 'Wrap changes saved');
+            setTimeout(() => {
+              state.savedFlash = false;
+              renderPhone(optId);
+            }, 1300);
+          } else if (action === 'toast') {
+            showPhoneToast(state, btn.getAttribute('data-msg') || 'Updated');
+          } else if (action === 'spine-color') {
+            book.spineColor = btn.getAttribute('data-color');
+            renderPhone(optId);
+          } else if (action === 'spine-style') {
+            book.spineStyle = btn.getAttribute('data-style');
+            renderPhone(optId);
+          } else if (action === 'spine-layout') {
+            book.spineLayout = btn.getAttribute('data-layout');
+            renderPhone(optId);
+          } else if (action === 'thickness') {
+            book.thicknessTier = btn.getAttribute('data-tier');
+            renderPhone(optId);
+          } else if (action === 'back-style') {
+            const val = btn.getAttribute('data-style');
+            book.backCoverStyle = val === 'null' ? null : val;
+            renderPhone(optId);
+          } else if (action === 'clear-quote') {
+            state.backDrafts[state.bookIndex] = '';
+            book.backCoverText = '';
+            renderPhone(optId);
+            showPhoneToast(state, 'Cleared back cover note');
+          } else if (action === 'apply-quote') {
+            book.backCoverText = state.backDrafts[state.bookIndex].trim();
+            renderPhone(optId);
+            showPhoneToast(state, 'Updated back cover note');
+          } else if (action === 'cover-mode') {
+            book.coverMode = btn.getAttribute('data-mode');
+            if (book.coverMode !== 'publisher') {
+              state.recheckState = 'idle';
+              clearTimeout(state.recheckTimer);
+            }
+            renderPhone(optId);
+          } else if (action === 'cover-pattern') {
+            book.coverPattern = btn.getAttribute('data-pattern');
+            renderPhone(optId);
+          } else if (action === 'simulate-upload') {
+            book.coverMode = 'custom';
+            book.customCoverUrl = '';
+            renderPhone(optId);
+            showPhoneToast(state, 'Applied uploaded cover photo');
+          } else if (action === 'apply-url') {
+            if (state.urlDraft.trim()) {
+              book.coverMode = 'custom';
+              book.customCoverUrl = state.urlDraft.trim();
+              state.urlDraft = '';
+              renderPhone(optId);
+              showPhoneToast(state, 'Applied custom cover URL');
+            }
+          } else if (action === 'recheck-publisher') {
+            if (state.recheckState === 'checking') return;
+            state.recheckState = 'checking';
+            renderPhone(optId);
+            clearTimeout(state.recheckTimer);
+            state.recheckTimer = setTimeout(() => {
+              state.recheckState = 'done';
+              renderPhone(optId);
+              showPhoneToast(state, 'Checked publisher cover');
+              state.recheckTimer = setTimeout(() => {
+                state.recheckState = 'idle';
+                renderPhone(optId);
+              }, 1800);
+            }, 650);
+          } else if (action === 'b-zoom') {
+            state.bZoomMode = btn.getAttribute('data-mode');
+            renderPhone(optId);
+          } else if (action === 'c-scroll-controls') {
+            const scroller = host.querySelector('#optc-scroll');
+            if (scroller) scroller.scrollTo({ top: 176, behavior: 'smooth' });
+          } else if (action === 'c-expand') {
+            const scroller = host.querySelector('#optc-scroll');
+            if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        });
+
+        host.addEventListener('input', (e) => {
+          const target = e.target;
+          const action = target.getAttribute('data-action');
+          const book = state.books[state.bookIndex];
+
+          if (action === 'quote-input') {
+            state.backDrafts[state.bookIndex] = target.value;
+            syncLiveQuotePreview(host, state);
+          } else if (action === 'custom-color') {
+            book.spineColor = target.value;
+            renderPhone(optId);
+          } else if (action === 'url-input') {
+            state.urlDraft = target.value;
+            const applyUrlBtn = host.querySelector('[data-action="apply-url"]');
+            if (applyUrlBtn) applyUrlBtn.disabled = !state.urlDraft.trim();
+          }
+        });
+      }
+
+      // Gallery View Switcher (Compare All 3 vs Focus A / B / C)
+      const grid = document.getElementById('optionsGrid');
+      const viewButtons = document.querySelectorAll('.view-btn');
+      viewButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.getAttribute('data-view');
+          grid.setAttribute('data-focus', mode);
+          viewButtons.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        });
+      });
+
+      // Boot all 3 interactive prototypes
+      ['a', 'b', 'c'].forEach((id) => {
+        renderPhone(id);
+        bindPhoneEvents(id);
+      });
+    })();
+  </script>
+</body>
+</html>

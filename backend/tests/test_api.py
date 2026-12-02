@@ -131,7 +131,7 @@ def test_bambu_restock_safety_guard(client: TestClient):
 
 def test_sheet_capacity_enforcement_on_inkjet_print(client: TestClient):
     # Initial sheet has 2 used slots [0, 1] out of 8 -> capacity is 6.
-    # Sending 10 book IDs must print & mark ONLY 6 books, leaving the rest queued.
+    # Sending 10 book IDs must print & mark ONLY 6 books, and auto-reset the full sheet.
     all_ids = [b["id"] for b in client.get("/api/books").json()]
     resp = client.post(
         "/api/print/inkjet",
@@ -140,7 +140,63 @@ def test_sheet_capacity_enforcement_on_inkjet_print(client: TestClient):
     assert resp.status_code == 200
     body = resp.json()
     assert len(body["printedBookIds"]) == 6
-    assert body["usedSlots"] == [0, 1, 2, 3, 4, 5, 6, 7]
+    assert body["usedSlots"] == []
+    assert body["sheetAutoReset"] is True
+    assert client.get("/api/print/slots").json()["usedSlots"] == []
+
+
+def test_full_sheet_auto_reset_confirm_partial_and_get_slots(client: TestClient):
+    all_ids = [b["id"] for b in client.get("/api/books").json()]
+
+    # 1) Partial /api/print/confirm keeps used slots intact and sheetAutoReset is False
+    # Seeded DB starts with usedSlots=[0, 1] on avery-94237; confirming 2 books fills 2 and 3.
+    partial = client.post(
+        "/api/print/confirm",
+        json={"bookIds": all_ids[:2], "mode": "avery-94237"},
+    )
+    assert partial.status_code == 200
+    partial_body = partial.json()
+    assert partial_body["usedSlots"] == [0, 1, 2, 3]
+    assert partial_body["sheetAutoReset"] is False
+    assert client.get("/api/print/slots").json()["usedSlots"] == [0, 1, 2, 3]
+
+    # 2) Filling remaining 4 spots on avery-94237 (8-up) via /api/print/confirm auto-resets to []
+    fill_8 = client.post(
+        "/api/print/confirm",
+        json={"bookIds": all_ids[2:6], "mode": "avery-94237"},
+    )
+    assert fill_8.status_code == 200
+    fill_8_body = fill_8.json()
+    assert fill_8_body["committedBookIds"] == all_ids[2:6]
+    assert fill_8_body["usedSlots"] == []
+    assert fill_8_body["sheetAutoReset"] is True
+    assert client.get("/api/print/slots").json()["usedSlots"] == []
+
+    # 3) Filling all 10 spots on letter-10up via /api/print/confirm auto-resets to []
+    client.put("/api/print/slots", json={"usedSlots": [0, 1], "mode": "letter-10up"})
+    fill_10 = client.post(
+        "/api/print/confirm",
+        json={"bookIds": all_ids[:8], "mode": "letter-10up"},
+    )
+    assert fill_10.status_code == 200
+    fill_10_body = fill_10.json()
+    assert len(fill_10_body["committedBookIds"]) == 8
+    assert fill_10_body["usedSlots"] == []
+    assert fill_10_body["sheetAutoReset"] is True
+    slots_after_10 = client.get("/api/print/slots").json()
+    assert slots_after_10["usedSlots"] == []
+    assert slots_after_10["mode"] == "letter-10up"
+
+    # 4) GET /api/print/slots auto-resets when DB already has all 8 slots used for avery-94237
+    client.put(
+        "/api/print/slots",
+        json={"usedSlots": [0, 1, 2, 3, 4, 5, 6, 7], "mode": "avery-94237"},
+    )
+    healed_slots = client.get("/api/print/slots")
+    assert healed_slots.status_code == 200
+    assert healed_slots.json() == {"usedSlots": [], "mode": "avery-94237"}
+    # Confirm persistence in DB as well
+    assert client.get("/api/print/slots").json()["usedSlots"] == []
 
 
 def test_goodreads_import_destination_and_bulk_status(client: TestClient):

@@ -30,9 +30,14 @@ def _set_setting(conn, key: str, value) -> None:
 @router.get("/slots")
 def get_slots():
     with db_session() as conn:
+        used_slots = _get_setting(conn, "used_slots", [0, 1])
+        mode = _get_setting(conn, "sheet_mode", "avery-94237")
+        if _is_sheet_full(mode, used_slots):
+            used_slots = []
+            _set_setting(conn, "used_slots", used_slots)
         return {
-            "usedSlots": _get_setting(conn, "used_slots", [0, 1]),
-            "mode": _get_setting(conn, "sheet_mode", "avery-94237"),
+            "usedSlots": used_slots,
+            "mode": mode,
         }
 
 
@@ -65,6 +70,13 @@ def _load_ordered_books(conn, book_ids: list[str]) -> list[dict]:
     rows = conn.execute(f"SELECT * FROM books WHERE id IN ({placeholders})", book_ids).fetchall()
     by_id = {r["id"]: row_to_book_dict(conn, r) for r in rows}
     return [by_id[bid] for bid in book_ids if bid in by_id]
+
+
+def _is_sheet_full(mode: str, used_slots: list[int]) -> bool:
+    if mode == "4x6":
+        return False
+    cap = 10 if mode == "letter-10up" else 8
+    return len({idx for idx in used_slots if 0 <= idx < cap}) >= cap
 
 
 def _sheet_capacity(mode: str, used_slots: list[int]) -> int:
@@ -111,8 +123,9 @@ def _commit_printed_sheet(
     used_slots: list[int],
     nfc_enabled: bool,
     now_iso: str,
-) -> tuple[list[int], list[str]]:
+) -> tuple[list[int], list[str], bool]:
     next_slots = list(used_slots)
+    sheet_auto_reset = False
     if mode != "4x6":
         cap = 10 if mode == "letter-10up" else 8
         remaining = len(sheet_books)
@@ -123,6 +136,9 @@ def _commit_printed_sheet(
                 next_slots.append(idx)
                 remaining -= 1
         next_slots = sorted(next_slots)
+        if _is_sheet_full(mode, next_slots):
+            next_slots = []
+            sheet_auto_reset = True
         _set_setting(conn, "used_slots", next_slots)
 
     committed_ids: list[str] = []
@@ -143,7 +159,7 @@ def _commit_printed_sheet(
         )
         committed_ids.append(book["id"])
 
-    return next_slots, committed_ids
+    return next_slots, committed_ids, sheet_auto_reset
 
 
 @router.post("/inkjet")
@@ -197,6 +213,7 @@ def send_to_inkjet(payload: PrintRequest):
             return {
                 **result,
                 "usedSlots": used_slots,
+                "sheetAutoReset": False,
                 "printedBookIds": [],
                 "pendingBookIds": candidate_ids,
                 "pendingCommit": True,
@@ -210,7 +227,7 @@ def send_to_inkjet(payload: PrintRequest):
 
     with db_session() as conn:
         if payload.commitImmediately:
-            next_slots, committed_ids = _commit_printed_sheet(
+            next_slots, committed_ids, sheet_auto_reset = _commit_printed_sheet(
                 conn, sheet_books, payload.mode, used_slots, nfc_enabled, now_iso
             )
             pending_ids: list[str] = []
@@ -220,6 +237,7 @@ def send_to_inkjet(payload: PrintRequest):
             committed_ids = []
             pending_ids = candidate_ids
             pending_commit = True
+            sheet_auto_reset = False
 
         conn.execute(
             "INSERT INTO print_jobs (job_id, mode, book_ids_json, status, created_at) VALUES (?, ?, ?, ?, ?)",
@@ -227,6 +245,7 @@ def send_to_inkjet(payload: PrintRequest):
         )
 
     result["usedSlots"] = next_slots
+    result["sheetAutoReset"] = sheet_auto_reset
     result["printedBookIds"] = committed_ids
     result["pendingBookIds"] = pending_ids
     result["pendingCommit"] = pending_commit
@@ -244,7 +263,7 @@ def confirm_printed_sheet(payload: ConfirmPrintRequest):
 
         sheet_cap = _sheet_capacity(payload.mode, used_slots)
         sheet_books = books[:sheet_cap] if sheet_cap > 0 else []
-        next_slots, committed_ids = _commit_printed_sheet(
+        next_slots, committed_ids, sheet_auto_reset = _commit_printed_sheet(
             conn, sheet_books, payload.mode, used_slots, nfc_enabled, now_iso
         )
         if payload.jobId:
@@ -257,6 +276,7 @@ def confirm_printed_sheet(payload: ConfirmPrintRequest):
         "ok": True,
         "usedSlots": next_slots,
         "committedBookIds": committed_ids,
+        "sheetAutoReset": sheet_auto_reset,
     }
 
 

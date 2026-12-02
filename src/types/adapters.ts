@@ -34,7 +34,7 @@ export interface StickerPrintAdapter {
     bookIds: string[],
     mode: SheetMode,
     jobId?: string
-  ) => Promise<{ usedSlots: number[]; committedBookIds: string[] }>;
+  ) => Promise<{ usedSlots: number[]; committedBookIds: string[]; sheetAutoReset?: boolean }>;
 }
 
 export interface BambuPrinterAdapter {

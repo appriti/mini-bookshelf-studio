@@ -1,14 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Library, Nfc, PenLine, Plus } from 'lucide-react';
+import { Library, PenLine, Plus } from 'lucide-react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useStudio } from '../../state/StudioContext';
-import { TapBookSheet } from '../common/TapBookSheet';
 import { QuickAddSheet } from '../shelf/QuickAddSheet';
 
 export const BottomNav: React.FC = () => {
   const { books, queuedCount, nfcEnabled } = useStudio();
   const location = useLocation();
-  const [tapSheetOpen, setTapSheetOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
 
   const printedCount = useMemo(
@@ -60,13 +58,7 @@ export const BottomNav: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => {
-              if (nfcEnabled) {
-                setTapSheetOpen(true);
-              } else {
-                setQuickAddOpen(true);
-              }
-            }}
+            onClick={() => setQuickAddOpen(true)}
             className="-mt-3.5 inline-flex min-h-[48px] min-w-[116px] items-center justify-center gap-1.5 rounded-full border-[3px] px-4 text-[13px] font-semibold text-[#FFFDF9] transition-transform active:scale-95"
             style={{
               backgroundColor: 'var(--accent-primary)',
@@ -74,17 +66,8 @@ export const BottomNav: React.FC = () => {
               boxShadow: '0 8px 18px rgba(184, 93, 59, 0.30)',
             }}
           >
-            {nfcEnabled ? (
-              <>
-                <Nfc className="h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
-                <span>Tap Book</span>
-              </>
-            ) : (
-              <>
-                <Plus className="h-4 w-4 shrink-0" strokeWidth={2.4} aria-hidden="true" />
-                <span>Add Book</span>
-              </>
-            )}
+            <Plus className="h-4 w-4 shrink-0" strokeWidth={2.4} aria-hidden="true" />
+            <span>Add Book</span>
           </button>
 
           <NavLink
@@ -118,7 +101,6 @@ export const BottomNav: React.FC = () => {
         </div>
       </nav>
 
-      <TapBookSheet open={tapSheetOpen} onClose={() => setTapSheetOpen(false)} />
       <QuickAddSheet open={quickAddOpen} onClose={() => setQuickAddOpen(false)} />
     </>
   );

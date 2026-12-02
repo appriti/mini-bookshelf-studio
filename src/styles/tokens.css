@@ -112,6 +112,33 @@ dialog[open].center-dialog {
   box-shadow: 0 24px 48px rgba(36, 31, 28, 0.24);
 }
 
+dialog[open].fullscreen-dialog {
+  display: flex;
+  flex-direction: column;
+  margin: 0 auto;
+  padding: 0;
+  width: min(100vw, 390px);
+  height: 100dvh;
+  max-height: 100dvh;
+  background: var(--bg-canvas);
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+@media (min-width: 640px) {
+  dialog[open].fullscreen-dialog {
+    margin: auto;
+    width: min(calc(100vw - 32px), 390px);
+    height: min(844px, calc(100dvh - 32px));
+    max-height: min(844px, calc(100dvh - 32px));
+    border-radius: 28px;
+    border: 1px solid var(--border-hairline);
+    box-shadow: 0 24px 60px rgba(36, 31, 28, 0.24);
+  }
+}
+
 /* Native <details> accordion with rotating marker & intrinsic animation (modern-web-guidance: accordion) */
 .studio-accordion summary {
   list-style: none;

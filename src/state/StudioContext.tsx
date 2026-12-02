@@ -281,10 +281,12 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             if (!active) return;
             setBooks(apiBooks);
             const initMode = slotsRes.mode || 'avery-94237';
+            const initCap = initMode === 'letter-10up' ? 10 : 8;
+            const initUsedCount = slotsRes.usedSlots.filter(
+              (idx) => idx >= 0 && idx < initCap
+            ).length;
             const initOpen =
-              initMode === '4x6'
-                ? 2
-                : Math.max(0, (initMode === 'letter-10up' ? 10 : 8) - slotsRes.usedSlots.length);
+              initMode === '4x6' ? 2 : Math.max(0, initCap - initUsedCount);
             setSelectedPrintIds(
               apiBooks
                 .filter((b) => b.status === 'queued')
@@ -561,6 +563,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }));
 
     let committedIds = bookIds;
+    let sheetAutoReset = false;
     if (backendConnected && apiPrintAdapter.confirmPrintedSheet) {
       try {
         const res = await apiPrintAdapter.confirmPrintedSheet(bookIds, mode, jobId);
@@ -570,6 +573,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         if (Array.isArray(res.committedBookIds)) {
           committedIds = res.committedBookIds;
         }
+        sheetAutoReset = Boolean(res.sheetAutoReset);
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Could not update printed sheet';
         setPrintError(msg);
@@ -580,6 +584,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const res = await mockPrintAdapter.confirmPrintedSheet(bookIds, mode, jobId);
       setUsedSlots(res.usedSlots);
       committedIds = res.committedBookIds;
+      sheetAutoReset = Boolean(res.sheetAutoReset);
     }
 
     const nowIso = new Date().toISOString();
@@ -606,7 +611,10 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
 
     const count = committedIds.length;
-    pushToast(`Marked ${count} cover${count === 1 ? '' : 's'} printed & updated sheet`, {
+    const toastMessage = sheetAutoReset
+      ? `Marked ${count} cover${count === 1 ? '' : 's'} printed — sheet finished, ready for a fresh sheet`
+      : `Marked ${count} cover${count === 1 ? '' : 's'} printed & updated sheet`;
+    pushToast(toastMessage, {
       tone: 'sage',
       durationMs: 5000,
       action: {

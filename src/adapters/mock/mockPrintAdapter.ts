@@ -93,6 +93,7 @@ export const mockPrintAdapter: StickerPrintAdapter = {
   },
 
   async confirmPrintedSheet(bookIds: string[], mode: SheetMode) {
+    let sheetAutoReset = false;
     if (mode !== '4x6') {
       const cap = mode === 'letter-10up' ? 10 : 8;
       let remaining = bookIds.length;
@@ -102,10 +103,18 @@ export const mockPrintAdapter: StickerPrintAdapter = {
           remaining -= 1;
         }
       }
+      const activeUsedCount = new Set(
+        mockUsedSlots.filter((slot) => slot >= 0 && slot < cap)
+      ).size;
+      if (activeUsedCount >= cap) {
+        mockUsedSlots = [];
+        sheetAutoReset = true;
+      }
     }
     return {
       usedSlots: [...mockUsedSlots],
       committedBookIds: bookIds,
+      sheetAutoReset,
     };
   },
 };

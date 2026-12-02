@@ -34,16 +34,22 @@ const MiniBarcode: React.FC<{ seed: string; color: string; compact?: boolean }> 
   );
 };
 
+type WrapPanelId = 'back' | 'spine' | 'front';
+
 interface FlatWrapPreviewProps {
   book: Book;
   showBleedGuide?: boolean;
   compact?: boolean;
+  activePanel?: WrapPanelId;
+  onSelectPanel?: (panel: WrapPanelId) => void;
 }
 
 export const FlatWrapPreview: React.FC<FlatWrapPreviewProps> = ({
   book,
   showBleedGuide,
   compact = false,
+  activePanel,
+  onSelectPanel,
 }) => {
   const { bookSizeMode, defaultBackCoverStyle, wrapBleedMm } = useStudio();
   const effectiveBleedMm =
@@ -207,6 +213,22 @@ export const FlatWrapPreview: React.FC<FlatWrapPreviewProps> = ({
                 </div>
               </>
             )}
+            {onSelectPanel && (
+              <button
+                type="button"
+                aria-label="Edit Back Cover"
+                aria-pressed={activePanel === 'back'}
+                onClick={() => onSelectPanel('back')}
+                className={`absolute inset-0 z-20 cursor-pointer transition-all focus-visible:outline-offset-[-2px] ${
+                  activePanel === 'back' ? '' : 'hover:bg-white/10'
+                }`}
+                style={
+                  activePanel === 'back'
+                    ? { boxShadow: 'inset 0 0 0 2px var(--accent-primary)' }
+                    : undefined
+                }
+              />
+            )}
           </div>
 
           {/* Left hinge crease guide (10% opacity) */}
@@ -245,6 +267,22 @@ export const FlatWrapPreview: React.FC<FlatWrapPreviewProps> = ({
               {String(book.finishYear).slice(-2)}
               {book.rating >= 4.5 ? '★' : ''}
             </span>
+            {onSelectPanel && (
+              <button
+                type="button"
+                aria-label="Edit Spine"
+                aria-pressed={activePanel === 'spine'}
+                onClick={() => onSelectPanel('spine')}
+                className={`absolute inset-0 z-20 cursor-pointer transition-all focus-visible:outline-offset-[-2px] ${
+                  activePanel === 'spine' ? '' : 'hover:bg-white/10'
+                }`}
+                style={
+                  activePanel === 'spine'
+                    ? { boxShadow: 'inset 0 0 0 2px var(--accent-primary)' }
+                    : undefined
+                }
+              />
+            )}
           </div>
 
           {/* Right hinge crease guide (10% opacity) */}
@@ -268,6 +306,22 @@ export const FlatWrapPreview: React.FC<FlatWrapPreviewProps> = ({
               compact={compact}
               className="h-full w-full"
             />
+            {onSelectPanel && (
+              <button
+                type="button"
+                aria-label="Edit Front Cover"
+                aria-pressed={activePanel === 'front'}
+                onClick={() => onSelectPanel('front')}
+                className={`absolute inset-0 z-20 cursor-pointer transition-all focus-visible:outline-offset-[-2px] ${
+                  activePanel === 'front' ? '' : 'hover:bg-white/10'
+                }`}
+                style={
+                  activePanel === 'front'
+                    ? { boxShadow: 'inset 0 0 0 2px var(--accent-primary)' }
+                    : undefined
+                }
+              />
+            )}
           </div>
         </div>
       </div>
