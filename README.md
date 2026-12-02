@@ -24,6 +24,24 @@ Every push to `main` builds and publishes `ghcr.io/appriti/mini-bookshelf-studio
 3. Optional: set `INKJET_IPP_URI=ipp://<printer-ip>:631/ipp/print` so built-in CUPS (`:631`) registers your printer automatically and relays `CUPS_PRINTER_NAME` into **Workshop → Studio Setup & Hardware Connections**.
 4. Open `http://<unraid-ip>:8000` on your phone to use and install the PWA. To clear your books later for a fresh rollout without losing printer settings, use **Workshop → Studio Setup → Clear Library (Start Fresh)**.
 
+### HTTPS on Unraid (Nginx Proxy Manager + DuckDNS — No Port Forwarding)
+
+Android Chrome enables Web NFC tag writing (`NDEFReader`), camera ISBN barcode scanning, and standalone PWA install automatically on trusted `https://` origins. You can get a valid Let's Encrypt certificate completely inside your home LAN with zero open router ports:
+
+1. **Create a private DuckDNS subdomain** at [duckdns.org](https://www.duckdns.org) (e.g. `my-bookshelf.duckdns.org`) and set its IP to the **private LAN IP** (`192.168.x.x`) of Nginx Proxy Manager (or your Unraid server if using bridge port mapping).
+   - *Note:* If your router blocks private-IP DNS responses (**DNS Rebinding Protection**), add `<subdomain>.duckdns.org` to your router's DNS rebind whitelist or add a local DNS / AdGuard / Pi-hole rewrite pointing `<subdomain>.duckdns.org` to that LAN IP.
+2. **Install `Nginx-Proxy-Manager-Official`** from Unraid Community Applications using either option:
+   - **`Custom: br0`** with a static LAN IP (recommended for clean `https://<subdomain>.duckdns.org` URLs on standard port `443`). Enable **Unraid Settings → Docker → Host access to custom networks: Enabled** so NPM can proxy to `http://<unraid-ip>:8000`.
+   - **`bridge`** mapping container port `443` → host `18443` (zero Unraid network changes; access via `https://<subdomain>.duckdns.org:18443`).
+3. **Request a Let's Encrypt SSL certificate** in NPM (**SSL Certificates → Add SSL Certificate → Let's Encrypt**):
+   - Enable **Use a DNS Challenge**, choose **DuckDNS**, paste your token (`dns_duckdns_token=<your-token>`), and set **Propagation Seconds** to `30`. Zero router port forwarding is needed.
+4. **Create the Proxy Host** in NPM (**Hosts → Proxy Hosts → Add Proxy Host**):
+   - **Domain Names:** `<subdomain>.duckdns.org`
+   - **Scheme / Forward Hostname / Port:** `http` → `<unraid-ip>` → `8000`
+   - Enable **`Websockets Support`**, and leave **`Cache Assets` disabled**.
+   - On the **SSL** tab, select your DuckDNS certificate and enable **`Force SSL`** and **`HTTP/2 Support`**.
+5. **Open on Android Chrome:** Visit `https://<subdomain>.duckdns.org` (or `:18443` in bridge mode) to unlock 1-tap Web NFC tag writing, camera barcode scanning, and standalone PWA installation without `chrome://flags`.
+
 ## Hardware & Crafting Setup
 
 - **Sticker Paper:** Pre-cut Avery 94237 2" × 3" Print-to-the-Edge Matte White Labels (zero cutting) or 4" × 6" matte sticker card backup.

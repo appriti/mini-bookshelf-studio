@@ -39,4 +39,4 @@ if command -v cupsd >/dev/null 2>&1; then
   fi
 fi
 
-exec uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000
+exec uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips="*"
