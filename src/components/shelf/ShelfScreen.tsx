@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { apiIntakeAdapter } from '../../adapters/api/apiIntakeAdapter';
 import { useStudio } from '../../state/StudioContext';
+import { setNfcCraftSessionActive } from '../../utils/nfcCraftSession';
 import { RecoveryBookmarkCard } from '../common/RecoveryBookmarkCard';
 import { CalendarView } from './CalendarView';
 import { CoverGridView } from './CoverGridView';
@@ -26,6 +27,10 @@ export const ShelfScreen: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
   const handledShareRef = useRef(false);
+
+  useEffect(() => {
+    setNfcCraftSessionActive(false);
+  }, []);
 
   // Handle Android PWA Web Share Target parameters (/shelf?share=1&title=...&text=...&url=...)
   useEffect(() => {

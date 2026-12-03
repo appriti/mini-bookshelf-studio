@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Loader2, Wrench } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useStudio } from '../../state/StudioContext';
 import type { Book } from '../../types/book';
 import { RecoveryBookmarkCard } from '../common/RecoveryBookmarkCard';
@@ -24,6 +24,7 @@ const WIZARD_STEPS: WizardStep[] = [1, 2, 3, 4];
 
 export const PrintStudioScreen: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
     books,
     sheetMode,
@@ -36,6 +37,27 @@ export const PrintStudioScreen: React.FC = () => {
     craftStep,
     setCraftStep,
   } = useStudio();
+
+  const rawQueryStep = searchParams.get('step');
+  const queryStep: WizardStep | null =
+    rawQueryStep === '1' ||
+    rawQueryStep === '2' ||
+    rawQueryStep === '3' ||
+    rawQueryStep === '4'
+      ? (Number(rawQueryStep) as WizardStep)
+      : null;
+
+  useEffect(() => {
+    if (queryStep === null) return;
+    if (craftStep !== queryStep) {
+      setCraftStep(queryStep);
+    }
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('step');
+    setSearchParams(nextParams, { replace: true });
+  }, [craftStep, queryStep, searchParams, setCraftStep, setSearchParams]);
+
+  const activeCraftStep: WizardStep = queryStep ?? craftStep;
 
   const [customizingBookId, setCustomizingBookId] = useState<string | null>(null);
   const [paperSheetOpen, setPaperSheetOpen] = useState(false);
@@ -82,7 +104,7 @@ export const PrintStudioScreen: React.FC = () => {
               className="font-mono-stamp mt-1 truncate text-[11px] leading-none"
               style={{ color: 'var(--ink-secondary)' }}
             >
-              Step {craftStep} of 4 · {STEP_LABELS[craftStep]}
+              Step {activeCraftStep} of 4 · {STEP_LABELS[activeCraftStep]}
             </p>
           </div>
 
@@ -122,8 +144,8 @@ export const PrintStudioScreen: React.FC = () => {
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1" role="group" aria-label="Wizard progress">
             {WIZARD_STEPS.map((stepNum) => {
-              const isCurrent = stepNum === craftStep;
-              const isDone = stepNum < craftStep;
+              const isCurrent = stepNum === activeCraftStep;
+              const isDone = stepNum < activeCraftStep;
               return (
                 <button
                   key={stepNum}
@@ -160,7 +182,7 @@ export const PrintStudioScreen: React.FC = () => {
       <div className="flex-1 px-4 py-4 space-y-4">
         <RecoveryBookmarkCard onResume={(step) => setCraftStep(step)} />
 
-        {craftStep === 1 && (
+        {activeCraftStep === 1 && (
           <CraftStepPick
             queuedBooks={queuedBooks}
             printedBooks={printedBooks}
@@ -169,14 +191,14 @@ export const PrintStudioScreen: React.FC = () => {
           />
         )}
 
-        {craftStep === 2 && (
+        {activeCraftStep === 2 && (
           <CraftStepPeek
             sheetBooks={sheetBooks}
             onOpenFullEditor={(bookId) => setCustomizingBookId(bookId)}
           />
         )}
 
-        {craftStep === 3 && (
+        {activeCraftStep === 3 && (
           <CraftStepPrint
             sheetBooks={sheetBooks}
             printedBooks={printedBooks}
@@ -186,7 +208,7 @@ export const PrintStudioScreen: React.FC = () => {
           />
         )}
 
-        {craftStep === 4 && (
+        {activeCraftStep === 4 && (
           <CraftStepWrap
             printedBooks={printedBooks}
             queuedCount={queuedBooks.length}

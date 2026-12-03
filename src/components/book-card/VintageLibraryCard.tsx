@@ -1,14 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Nfc, SlidersHorizontal, Star, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Nfc, SlidersHorizontal, Star, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useStudio } from '../../state/StudioContext';
 import type { BackCoverStyle, Book } from '../../types/book';
 import { getEffectiveTier, PLAIN_TIER_LABELS, TIER_DIMENSIONS } from '../../utils/bookGeometry';
 import { getSpineInkColor } from '../../utils/colorContrast';
+import { readNfcCraftSession } from '../../utils/nfcCraftSession';
 import {
   buildTagUrl,
   getNextAvailableTagId,
   getWebNfcCapability,
+  isNfcInvalidStateError,
+  startNfcForegroundGuard,
   writeUrlToNfcTag,
   type WebNfcCapability,
 } from '../../utils/webNfc';
@@ -21,6 +24,7 @@ import { QuotesScratchpad } from './QuotesScratchpad';
 
 interface VintageLibraryCardProps {
   book: Book;
+  openedFromTagId?: string;
 }
 
 const PLAIN_BACK_STYLE_LABELS: Record<BackCoverStyle, string> = {
@@ -41,9 +45,13 @@ function formatStarsSummary(rating: number): string {
   return `${stars} ${rating.toFixed(1)}`;
 }
 
-export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) => {
+export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({
+  book,
+  openedFromTagId,
+}) => {
   const navigate = useNavigate();
   const {
+    books,
     updateBook,
     deleteBook,
     stageSingleBookForCraft,
@@ -62,6 +70,8 @@ export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) 
   const [tagDraft, setTagDraft] = useState(book.nfcTagId || '042');
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const guardControllerRef = useRef<AbortController | null>(null);
+  const guardTimerRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
   const [writeState, setWriteState] = useState<NfcWriteState>('idle');
   const [writeError, setWriteError] = useState<string | null>(null);
@@ -74,11 +84,20 @@ export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) 
   useEffect(() => {
     return () => {
       abortControllerRef.current?.abort();
+      guardControllerRef.current?.abort();
+      if (guardTimerRef.current) {
+        window.clearTimeout(guardTimerRef.current);
+      }
       if (closeTimerRef.current) {
         window.clearTimeout(closeTimerRef.current);
       }
     };
   }, []);
+
+  const printedCount = books.filter((b) => b.status === 'printed').length;
+  const recentCraftSession = readNfcCraftSession();
+  const hasRecentCraftBatch =
+    nfcEnabled && (printedCount > 0 || Boolean(recentCraftSession?.active));
 
   const targetDefaultTagId = getNextAvailableTagId(nfcBindings, book.nfcTagId);
 
@@ -135,8 +154,20 @@ export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) 
     setRepairOpen(false);
   };
 
+  const stopTempForegroundGuard = () => {
+    if (guardTimerRef.current) {
+      window.clearTimeout(guardTimerRef.current);
+      guardTimerRef.current = null;
+    }
+    if (guardControllerRef.current) {
+      guardControllerRef.current.abort();
+      guardControllerRef.current = null;
+    }
+  };
+
   const handleCancelWrite = () => {
     abortControllerRef.current?.abort();
+    stopTempForegroundGuard();
     if (closeTimerRef.current) {
       window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
@@ -151,6 +182,7 @@ export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) 
       window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
+    stopTempForegroundGuard();
 
     const cap = getWebNfcCapability();
     setSheetCapability(cap);
@@ -168,17 +200,41 @@ export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) 
     abortControllerRef.current = controller;
     setWriteState('writing');
 
+    const guardCtrl = new AbortController();
+    guardControllerRef.current = guardCtrl;
+
     try {
-      await writeUrlToNfcTag(buildTagUrl(targetTagId), controller.signal);
+      await startNfcForegroundGuard(guardCtrl.signal);
+      if (controller.signal.aborted) return;
+
+      const tagUrl = buildTagUrl(targetTagId);
+      try {
+        await writeUrlToNfcTag(tagUrl, controller.signal);
+      } catch (writeErr) {
+        if (isNfcInvalidStateError(writeErr)) {
+          stopTempForegroundGuard();
+          await writeUrlToNfcTag(tagUrl, controller.signal);
+          const postGuardCtrl = new AbortController();
+          guardControllerRef.current = postGuardCtrl;
+          void startNfcForegroundGuard(postGuardCtrl.signal);
+        } else {
+          throw writeErr;
+        }
+      }
+
       if (controller.signal.aborted) return;
       await claimNfcTag(targetTagId, book.id);
       setWriteState('success');
+      guardTimerRef.current = window.setTimeout(() => {
+        stopTempForegroundGuard();
+      }, 3000);
       closeTimerRef.current = window.setTimeout(() => {
         setWriteSheetOpen(false);
         setWriteState('idle');
         setWriteError(null);
       }, 650);
     } catch (err) {
+      stopTempForegroundGuard();
       const isAbort =
         controller.signal.aborted ||
         (err &&
@@ -213,19 +269,40 @@ export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) 
           borderColor: 'var(--border-hairline)',
         }}
       >
-        <button
-          type="button"
-          onClick={() => navigate('/shelf')}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-hairline)',
-            color: 'var(--ink-primary)',
-          }}
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span>Bookcase</span>
-        </button>
+        {hasRecentCraftBatch ? (
+          <button
+            type="button"
+            onClick={() => {
+              setCraftStep(4);
+              navigate('/print?step=4');
+            }}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors hover:bg-[#FFFDF9]"
+            style={{
+              backgroundColor: 'var(--accent-sage-soft)',
+              borderColor: 'var(--accent-sage)',
+              color: 'var(--accent-sage-ink)',
+            }}
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>
+              Craft Lane{printedCount > 0 ? ` (${printedCount})` : ''}
+            </span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => navigate('/shelf')}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-hairline)',
+              color: 'var(--ink-primary)',
+            }}
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>Bookcase</span>
+          </button>
+        )}
 
         <span
           className="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold"
@@ -240,6 +317,42 @@ export const VintageLibraryCard: React.FC<VintageLibraryCardProps> = ({ book }) 
 
       {/* Main Journal-First Body */}
       <div className="flex-1 px-4 py-4 space-y-4">
+        {openedFromTagId && hasRecentCraftBatch && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5"
+            style={{
+              backgroundColor: 'var(--accent-sage-soft)',
+              borderColor: 'var(--accent-sage)',
+            }}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <CheckCircle2
+                className="h-4 w-4 shrink-0"
+                style={{ color: 'var(--accent-sage-ink)' }}
+                aria-hidden="true"
+              />
+              <span
+                className="font-mono-stamp text-xs font-semibold"
+                style={{ color: 'var(--accent-sage-ink)' }}
+              >
+                Tag #{openedFromTagId} scanned ✓
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setCraftStep(4);
+                navigate('/print?step=4');
+              }}
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-white transition-transform active:scale-[0.98]"
+              style={{ backgroundColor: 'var(--accent-sage)' }}
+            >
+              <span>Next Book in Craft Lane</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
         {/* Vintage Catalog Card + 3D Hero */}
         <article
           className="rounded-3xl border overflow-hidden"

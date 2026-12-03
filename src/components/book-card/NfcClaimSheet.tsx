@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Nfc, Search, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Nfc, Search, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useStudio } from '../../state/StudioContext';
 import type { Book } from '../../types/book';
 import { getEffectiveTier, PLAIN_TIER_LABELS } from '../../utils/bookGeometry';
+import { readNfcCraftSession } from '../../utils/nfcCraftSession';
 import { BookCoverArt } from '../common/BookCoverArt';
 
 interface NfcClaimSheetProps {
@@ -11,9 +13,17 @@ interface NfcClaimSheetProps {
 }
 
 export const NfcClaimSheet: React.FC<NfcClaimSheetProps> = ({ tagId, onClaimed }) => {
-  const { books, claimNfcTag, bookSizeMode } = useStudio();
+  const navigate = useNavigate();
+  const { books, claimNfcTag, bookSizeMode, nfcEnabled, setCraftStep } = useStudio();
   const [search, setSearch] = useState('');
   const [claimingId, setClaimingId] = useState<string | null>(null);
+
+  const printedCount = useMemo(
+    () => books.filter((b) => b.status === 'printed').length,
+    [books]
+  );
+  const showReturnToCraft =
+    nfcEnabled && (printedCount > 0 || Boolean(readNfcCraftSession()?.active));
 
   const recentPrintedBooks = useMemo(() => {
     const candidates = [...books].sort((a, b) => {
@@ -46,6 +56,27 @@ export const NfcClaimSheet: React.FC<NfcClaimSheetProps> = ({ tagId, onClaimed }
 
   return (
     <div className="px-4 py-5 pb-12 space-y-5">
+      {showReturnToCraft && (
+        <button
+          type="button"
+          onClick={() => {
+            setCraftStep(4);
+            navigate('/print?step=4');
+          }}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-colors hover:bg-[#FFFDF9]"
+          style={{
+            backgroundColor: 'var(--accent-sage-soft)',
+            borderColor: 'var(--accent-sage)',
+            color: 'var(--accent-sage-ink)',
+          }}
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <span>
+            Back to Craft Lane{printedCount > 0 ? ` (${printedCount} left)` : ''}
+          </span>
+        </button>
+      )}
+
       {/* Cozy NFC Hero Banner */}
       <div
         className="rounded-3xl border p-5 text-center space-y-2.5"

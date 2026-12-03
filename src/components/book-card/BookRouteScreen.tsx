@@ -1,24 +1,114 @@
-import React, { useEffect } from 'react';
-import { BookOpen } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { BookOpen, CheckCircle2 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useStudio } from '../../state/StudioContext';
+import {
+  checkImmediatePostWriteBounce,
+  markNfcWriteVerified,
+} from '../../utils/nfcCraftSession';
 import { NfcClaimSheet } from './NfcClaimSheet';
 import { VintageLibraryCard } from './VintageLibraryCard';
 
 export const BookRouteScreen: React.FC = () => {
   const { id, tagId } = useParams<{ id?: string; tagId?: string }>();
   const navigate = useNavigate();
-  const { initialLoaded, books, nfcBindings, setLastViewedBookId } = useStudio();
+  const {
+    initialLoaded,
+    books,
+    nfcBindings,
+    setLastViewedBookId,
+    claimNfcTag,
+    setCraftStep,
+    pushToast,
+  } = useStudio();
 
   const cleanTagId = tagId?.replace(/^#/, '').trim();
   const resolvedBookId = cleanTagId ? nfcBindings[cleanTagId] : id;
   const book = books.find((b) => b.id === resolvedBookId);
+
+  const immediateBounce = cleanTagId ? checkImmediatePostWriteBounce(cleanTagId) : null;
+  const [bouncingTagId, setBouncingTagId] = useState<string | null>(() =>
+    immediateBounce?.shouldReturn && cleanTagId ? cleanTagId : null
+  );
+
+  useEffect(() => {
+    if (!cleanTagId) return;
+    const bounce = checkImmediatePostWriteBounce(cleanTagId);
+    if (!bounce?.shouldReturn) return;
+    if (bounce.needsClaim && !initialLoaded) return;
+
+    setBouncingTagId(cleanTagId);
+    let cancelled = false;
+
+    (async () => {
+      if (bounce.needsClaim && !nfcBindings[cleanTagId]) {
+        try {
+          await claimNfcTag(cleanTagId, bounce.bookId);
+        } catch {
+          // Best-effort rescue claim; still return user to Craft Lane
+        }
+      }
+      if (cancelled) return;
+
+      markNfcWriteVerified(cleanTagId, { autoReturned: true });
+      setCraftStep(4);
+      pushToast(
+        `Tag #${cleanTagId} confirmed for "${bounce.bookTitle}" — ready for next book`,
+        'sage'
+      );
+      navigate('/print?step=4', { replace: true });
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    claimNfcTag,
+    cleanTagId,
+    initialLoaded,
+    navigate,
+    nfcBindings,
+    pushToast,
+    setCraftStep,
+  ]);
 
   useEffect(() => {
     if (book) {
       setLastViewedBookId(book.id);
     }
   }, [book, setLastViewedBookId]);
+
+  if (cleanTagId && (immediateBounce?.shouldReturn || bouncingTagId === cleanTagId)) {
+    return (
+      <div className="px-4 py-10">
+        <div
+          role="status"
+          className="rounded-3xl border p-6 text-center space-y-2.5"
+          style={{
+            backgroundColor: 'var(--accent-sage-soft)',
+            borderColor: 'var(--accent-sage)',
+          }}
+        >
+          <span
+            className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl text-white"
+            style={{ backgroundColor: 'var(--accent-sage)' }}
+            aria-hidden="true"
+          >
+            <CheckCircle2 className="h-6 w-6" />
+          </span>
+          <p
+            className="font-serif-editorial text-lg font-semibold"
+            style={{ color: 'var(--ink-primary)' }}
+          >
+            Tag #{cleanTagId} confirmed
+          </p>
+          <p className="text-xs" style={{ color: 'var(--accent-sage-ink)' }}>
+            Returning to Craft Lane for your next book...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (!initialLoaded && (cleanTagId || id) && !book) {
     return (
@@ -108,5 +198,5 @@ export const BookRouteScreen: React.FC = () => {
     );
   }
 
-  return <VintageLibraryCard book={fallbackBook} />;
+  return <VintageLibraryCard book={fallbackBook} openedFromTagId={cleanTagId} />;
 };

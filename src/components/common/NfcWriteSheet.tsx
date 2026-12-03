@@ -19,6 +19,7 @@ interface NfcWriteSheetProps {
   capability: WebNfcCapability;
   writeState: NfcWriteState;
   errorMessage: string | null;
+  stayInCraftHint?: boolean;
   onStartWrite: () => void;
   onCancelWrite: () => void;
   onClose: () => void;
@@ -32,6 +33,7 @@ export const NfcWriteSheet: React.FC<NfcWriteSheetProps> = ({
   capability,
   writeState,
   errorMessage,
+  stayInCraftHint = false,
   onStartWrite,
   onCancelWrite,
   onClose,
@@ -164,6 +166,11 @@ export const NfcWriteSheet: React.FC<NfcWriteSheetProps> = ({
                   {book.title}
                 </p>
               )}
+              <p className="text-[11.5px] pt-0.5" style={{ color: 'var(--ink-secondary)' }}>
+                {stayInCraftHint
+                  ? 'Lift mini book away — staying in Craft Lane for the next tag'
+                  : 'Lift mini book away'}
+              </p>
             </div>
           </div>
         )}

@@ -1,14 +1,27 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
-import { Check, Nfc, Sparkles } from 'lucide-react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Check, Nfc, ShieldCheck, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useStudio } from '../../state/StudioContext';
 import type { Book } from '../../types/book';
 import {
+  clearNfcCraftLog,
+  clearPendingNfcWrite,
+  markNfcWriteVerified,
+  type NfcCraftLogEntry,
+  readNfcCraftSession,
+  recordCompletedNfcWrite,
+  recordPendingNfcWrite,
+  setNfcCraftSessionActive,
+} from '../../utils/nfcCraftSession';
+import {
   buildTagUrl,
+  type ForegroundTagReadInfo,
   getNextAvailableTagId,
   getWebNfcCapability,
-  writeUrlToNfcTag,
+  isNfcInvalidStateError,
+  startNfcForegroundGuard,
   type WebNfcCapability,
+  writeUrlToNfcTag,
 } from '../../utils/webNfc';
 import { NfcWriteSheet, type NfcWriteState } from '../common/NfcWriteSheet';
 import { BottomSheet } from '../layout/BottomSheet';
@@ -24,6 +37,110 @@ function normalizeTagNumber(raw: string): string {
   if (!digits) return '';
   return digits.padStart(3, '0');
 }
+
+const TaggedSessionLogCard: React.FC<{
+  entries: NfcCraftLogEntry[];
+  onViewBook: (bookId: string) => void;
+  onClear: () => void;
+}> = ({ entries, onViewBook, onClear }) => {
+  if (entries.length === 0) return null;
+
+  return (
+    <section
+      aria-label="Tagged this session"
+      className="rounded-2xl border p-3.5 space-y-2.5 text-left"
+      style={{
+        backgroundColor: 'var(--bg-surface)',
+        borderColor: 'var(--border-hairline)',
+      }}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <span
+            className="font-mono-stamp text-[11px] font-semibold uppercase tracking-wide"
+            style={{ color: 'var(--ink-secondary)' }}
+          >
+            Tagged This Session ({entries.length})
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={onClear}
+          className="min-h-[36px] rounded-lg px-2.5 text-[11px] font-semibold transition-colors hover:bg-[#F6F2E9]"
+          style={{ color: 'var(--ink-secondary)' }}
+        >
+          Clear
+        </button>
+      </div>
+
+      <ul className="space-y-1.5">
+        {entries.map((entry) => (
+          <li
+            key={`${entry.tagId}-${entry.bookId}`}
+            className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2"
+            style={{
+              backgroundColor: 'var(--bg-canvas)',
+              borderColor: 'var(--border-hairline)',
+            }}
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <span
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white"
+                style={{ backgroundColor: 'var(--accent-sage)' }}
+                aria-hidden="true"
+              >
+                <Check className="h-3 w-3" strokeWidth={2.8} />
+              </span>
+              <span
+                className="font-mono-stamp shrink-0 rounded px-1.5 py-0.5 text-[10.5px] font-semibold"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--ink-primary)',
+                }}
+              >
+                Tag #{entry.tagId}
+              </span>
+              <span
+                className="truncate text-xs font-medium"
+                style={{ color: 'var(--ink-primary)' }}
+              >
+                {entry.bookTitle}
+              </span>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              <span
+                className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                style={{
+                  backgroundColor: entry.verified
+                    ? 'var(--accent-sage-soft)'
+                    : 'var(--bg-surface)',
+                  color: entry.verified
+                    ? 'var(--accent-sage-ink)'
+                    : 'var(--ink-secondary)',
+                }}
+              >
+                {entry.verified ? 'Verified ✓' : 'Paired'}
+              </span>
+              <button
+                type="button"
+                onClick={() => onViewBook(entry.bookId)}
+                className="min-h-[34px] rounded-lg border px-2 text-[11px] font-semibold transition-colors hover:bg-[#FFFDF9]"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--ink-primary)',
+                }}
+              >
+                View →
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+};
 
 export const CraftStepWrap: React.FC<CraftStepWrapProps> = ({
   printedBooks,
@@ -48,7 +165,9 @@ export const CraftStepWrap: React.FC<CraftStepWrapProps> = ({
   const [isSavingTag, setIsSavingTag] = useState(false);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const guardControllerRef = useRef<AbortController | null>(null);
   const closeTimerRef = useRef<number | null>(null);
+  const cooldownTimerRef = useRef<number | null>(null);
   const [writeState, setWriteState] = useState<NfcWriteState>('idle');
   const [writeError, setWriteError] = useState<string | null>(null);
   const [writeSheetOpen, setWriteSheetOpen] = useState(false);
@@ -57,15 +176,90 @@ export const CraftStepWrap: React.FC<CraftStepWrapProps> = ({
     getWebNfcCapability()
   );
   const [activeWriteBook, setActiveWriteBook] = useState<Book | null>(null);
+  const [shieldActive, setShieldActive] = useState(false);
+  const [sessionLog, setSessionLog] = useState<NfcCraftLogEntry[]>(
+    () => readNfcCraftSession()?.recentWrites ?? []
+  );
+
+  const stopForegroundShield = useCallback(() => {
+    if (guardControllerRef.current) {
+      guardControllerRef.current.abort();
+      guardControllerRef.current = null;
+    }
+    setShieldActive(false);
+  }, []);
+
+  const handleForegroundTagRead = useCallback(
+    (info: ForegroundTagReadInfo) => {
+      const currentSession = readNfcCraftSession();
+      if (!currentSession) return;
+
+      for (const readTagId of info.tagIds) {
+        const existing = currentSession.recentWrites.find((e) => e.tagId === readTagId);
+        if (existing) {
+          const alreadyVerified = Boolean(existing.verified);
+          const updated = markNfcWriteVerified(readTagId);
+          if (updated) {
+            setSessionLog(updated.recentWrites);
+          }
+          if (!alreadyVerified) {
+            pushToast(`Verified Tag #${readTagId} for "${existing.bookTitle}"`, 'sage');
+          }
+          break;
+        }
+      }
+    },
+    [pushToast]
+  );
+
+  const ensureForegroundShield = useCallback(async () => {
+    if (guardControllerRef.current && !guardControllerRef.current.signal.aborted) {
+      return true;
+    }
+    const ctrl = new AbortController();
+    guardControllerRef.current = ctrl;
+    const started = await startNfcForegroundGuard(ctrl.signal, handleForegroundTagRead);
+    if (started && !ctrl.signal.aborted) {
+      setShieldActive(true);
+      return true;
+    }
+    if (guardControllerRef.current === ctrl) {
+      guardControllerRef.current = null;
+    }
+    setShieldActive(false);
+    return false;
+  }, [handleForegroundTagRead]);
+
+  useEffect(() => {
+    if (cooldownTimerRef.current) {
+      window.clearTimeout(cooldownTimerRef.current);
+      cooldownTimerRef.current = null;
+    }
+
+    if (nfcEnabled && printedBooks.length > 0) {
+      setNfcCraftSessionActive(true);
+      return;
+    }
+
+    cooldownTimerRef.current = window.setTimeout(() => {
+      setNfcCraftSessionActive(false);
+      stopForegroundShield();
+      cooldownTimerRef.current = null;
+    }, 2500);
+  }, [nfcEnabled, printedBooks.length, stopForegroundShield]);
 
   useEffect(() => {
     return () => {
       abortControllerRef.current?.abort();
+      stopForegroundShield();
       if (closeTimerRef.current) {
         window.clearTimeout(closeTimerRef.current);
       }
+      if (cooldownTimerRef.current) {
+        window.clearTimeout(cooldownTimerRef.current);
+      }
     };
-  }, []);
+  }, [stopForegroundShield]);
 
   const currentBook = printedBooks[0];
   const nextTagId = getNextAvailableTagId(nfcBindings, currentBook?.nfcTagId);
@@ -104,6 +298,7 @@ export const CraftStepWrap: React.FC<CraftStepWrapProps> = ({
 
   const handleCancelWrite = () => {
     abortControllerRef.current?.abort();
+    clearPendingNfcWrite();
     if (closeTimerRef.current) {
       window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
@@ -135,14 +330,45 @@ export const CraftStepWrap: React.FC<CraftStepWrapProps> = ({
       return;
     }
 
+    recordPendingNfcWrite({
+      tagId: targetTagId,
+      bookId: bookToWrite.id,
+      bookTitle: bookToWrite.title,
+    });
+
     abortControllerRef.current?.abort();
     const controller = new AbortController();
     abortControllerRef.current = controller;
     setWriteState('writing');
 
     try {
-      await writeUrlToNfcTag(buildTagUrl(targetTagId), controller.signal);
+      await ensureForegroundShield();
       if (controller.signal.aborted) return;
+
+      const tagUrl = buildTagUrl(targetTagId);
+      try {
+        await writeUrlToNfcTag(tagUrl, controller.signal);
+      } catch (writeErr) {
+        if (isNfcInvalidStateError(writeErr) && guardControllerRef.current) {
+          // Fallback: if Chromium rejects concurrent scan() + write(), drop guard for write then re-arm immediately
+          stopForegroundShield();
+          await writeUrlToNfcTag(tagUrl, controller.signal);
+          void ensureForegroundShield();
+        } else {
+          throw writeErr;
+        }
+      }
+
+      if (controller.signal.aborted) return;
+
+      const updatedSession = recordCompletedNfcWrite({
+        tagId: targetTagId,
+        bookId: bookToWrite.id,
+        bookTitle: bookToWrite.title,
+        keepActive: true,
+      });
+      setSessionLog(updatedSession.recentWrites);
+
       await claimNfcTag(targetTagId, bookToWrite.id);
       incrementCraftSessionCount();
       setWriteState('success');
@@ -151,8 +377,10 @@ export const CraftStepWrap: React.FC<CraftStepWrapProps> = ({
         setWriteState('idle');
         setWriteError(null);
         setActiveWriteBook(null);
-      }, 650);
+        pushToast(`Tag #${targetTagId} written & paired — ready for next book`, 'sage');
+      }, 900);
     } catch (err) {
+      clearPendingNfcWrite();
       const isAbort =
         controller.signal.aborted ||
         (err &&
@@ -171,6 +399,11 @@ export const CraftStepWrap: React.FC<CraftStepWrapProps> = ({
     }
   };
 
+  const handleClearSessionLog = () => {
+    clearNfcCraftLog();
+    setSessionLog([]);
+  };
+
   const nfcWriteSheetNode = (
     <NfcWriteSheet
       open={writeSheetOpen}
@@ -179,17 +412,20 @@ export const CraftStepWrap: React.FC<CraftStepWrapProps> = ({
       capability={sheetCapability}
       writeState={writeState}
       errorMessage={writeError}
+      stayInCraftHint
       onStartWrite={() => {
         void beginPhysicalTagWrite(pendingTagId || nextTagId, activeWriteBook ?? currentBook);
       }}
       onCancelWrite={handleCancelWrite}
       onClose={() => {
+        clearPendingNfcWrite();
         setWriteSheetOpen(false);
         setWriteState('idle');
         setWriteError(null);
         setActiveWriteBook(null);
       }}
       onSkipWithoutTag={async () => {
+        clearPendingNfcWrite();
         const target = activeWriteBook ?? currentBook;
         setWriteSheetOpen(false);
         setWriteState('idle');
@@ -204,7 +440,7 @@ export const CraftStepWrap: React.FC<CraftStepWrapProps> = ({
 
   if (printedBooks.length === 0) {
     return (
-      <>
+      <div className="space-y-4">
         <section
           aria-label="Wrapping session complete"
           className="rounded-2xl border px-4 py-6 text-center space-y-4"
@@ -262,8 +498,14 @@ export const CraftStepWrap: React.FC<CraftStepWrapProps> = ({
           </div>
         </section>
 
+        <TaggedSessionLogCard
+          entries={sessionLog}
+          onViewBook={(bookId) => navigate(`/book/${bookId}`)}
+          onClear={handleClearSessionLog}
+        />
+
         {nfcWriteSheetNode}
-      </>
+      </div>
     );
   }
 
@@ -278,6 +520,13 @@ export const CraftStepWrap: React.FC<CraftStepWrapProps> = ({
     if (!isTagValid || isSavingTag) return;
     setIsSavingTag(true);
     try {
+      const updated = recordCompletedNfcWrite({
+        tagId: normalizedTag,
+        bookId: currentBook.id,
+        bookTitle: currentBook.title,
+        keepActive: true,
+      });
+      setSessionLog(updated.recentWrites);
       await claimNfcTag(normalizedTag, currentBook.id);
       incrementCraftSessionCount();
       setTagInput('');
@@ -297,22 +546,36 @@ export const CraftStepWrap: React.FC<CraftStepWrapProps> = ({
           borderColor: 'var(--border-hairline)',
         }}
       >
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span
             className="font-mono-stamp text-[11.5px] font-semibold uppercase tracking-wide"
             style={{ color: 'var(--accent-sage-ink)' }}
           >
             WRAP 1 OF {printedBooks.length}
           </span>
-          <span
-            className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-            style={{
-              backgroundColor: 'var(--accent-sage-soft)',
-              color: 'var(--accent-sage-ink)',
-            }}
-          >
-            {printedBooks.length} left in tray
-          </span>
+          <div className="flex items-center gap-1.5">
+            {shieldActive && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold"
+                style={{
+                  backgroundColor: 'var(--accent-sage-soft)',
+                  color: 'var(--accent-sage-ink)',
+                }}
+              >
+                <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                <span>NFC stay-on-page shield active</span>
+              </span>
+            )}
+            <span
+              className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+              style={{
+                backgroundColor: 'var(--accent-sage-soft)',
+                color: 'var(--accent-sage-ink)',
+              }}
+            >
+              {printedBooks.length} left in tray
+            </span>
+          </div>
         </div>
 
         <div className="flex items-center gap-3">
@@ -416,6 +679,12 @@ export const CraftStepWrap: React.FC<CraftStepWrapProps> = ({
           </p>
         )}
       </section>
+
+      <TaggedSessionLogCard
+        entries={sessionLog}
+        onViewBook={(bookId) => navigate(`/book/${bookId}`)}
+        onClear={handleClearSessionLog}
+      />
 
       {/* Bottom Wizard Nav Row */}
       <div className="grid grid-cols-[1fr_1.4fr] gap-2.5">

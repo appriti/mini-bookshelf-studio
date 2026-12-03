@@ -27,6 +27,22 @@ import type {
   UploadedPlate,
 } from '../types/workshop';
 import { inferThicknessTier, SHEET_CONFIGS } from '../utils/bookGeometry';
+import { clearNfcCraftLog } from '../utils/nfcCraftSession';
+
+const CRAFT_STEP_STORAGE_KEY = 'exlibris_craft_step';
+
+function readStoredCraftStep(): CraftLaneStep {
+  if (typeof window === 'undefined') return 1;
+  try {
+    const raw = window.sessionStorage.getItem(CRAFT_STEP_STORAGE_KEY);
+    if (raw === '1' || raw === '2' || raw === '3' || raw === '4') {
+      return Number(raw) as CraftLaneStep;
+    }
+  } catch {
+    // ignore storage access errors
+  }
+  return 1;
+}
 
 export interface ToastAction {
   label: string;
@@ -213,7 +229,17 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [checkedBookIds, setCheckedBookIds] = useState<string[]>([]);
   const [pendingPrintSheet, setPendingPrintSheet] = useState<PendingPrintSheet | null>(null);
   const [printError, setPrintError] = useState<string | null>(null);
-  const [craftStep, setCraftStep] = useState<CraftLaneStep>(1);
+  const [craftStep, setCraftStepState] = useState<CraftLaneStep>(() => readStoredCraftStep());
+  const setCraftStep = useCallback((step: CraftLaneStep) => {
+    setCraftStepState(step);
+    if (typeof window !== 'undefined') {
+      try {
+        window.sessionStorage.setItem(CRAFT_STEP_STORAGE_KEY, String(step));
+      } catch {
+        // ignore storage access errors
+      }
+    }
+  }, []);
   const [craftPeekIndex, setCraftPeekIndex] = useState<number>(0);
   const [craftCompletedSessionCount, setCraftCompletedSessionCount] = useState<number>(0);
   const [recoveryBookmark, setRecoveryBookmark] = useState<RecoveryBookmark | null>(null);
@@ -1488,6 +1514,14 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setPendingPrintSheet(null);
       setPrintError(null);
       setRecoveryBookmark(null);
+      clearNfcCraftLog();
+      if (typeof window !== 'undefined') {
+        try {
+          window.sessionStorage.removeItem(CRAFT_STEP_STORAGE_KEY);
+        } catch {
+          // ignore
+        }
+      }
       setCraftStep(1);
       setCraftPeekIndex(0);
       setCraftCompletedSessionCount(0);
